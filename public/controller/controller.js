@@ -510,8 +510,10 @@ function renderScreen(screen) {
     wrap.append(opts);
   }
 
-  if (screen.hand) {
-    const { key, cards = [] } = screen.hand;
+  // One hand, or several titled rows of them (a market and your own cards, say).
+  for (const h of screen.hands ?? (screen.hand ? [screen.hand] : [])) {
+    const { key, cards = [] } = h;
+    if (h.title) wrap.append(el('div', 'htitle', h.title));
     const hand = el('div', 'hand');
     for (const c of cards) {
       const drawn = !!(art?.drawHandCard && c.art);

@@ -48,7 +48,7 @@ server/
   arena.js              1600x900 logical canvas shared by all games
   games/index.js        game registry + the game contract (read this first)
   games/<id>.js         one per game: shed, fuse, gala, tint, hoard, tunein, tidewake,
-                        stickup, bumper, sumo, potato, pillowfort, sandbox
+                        deepdive, bazaar, stickup, bumper, sumo, potato, pillowfort, sandbox
   games/hoard-words.js, games/tunein-deck.js   word lists and cards
 public/
   tv/tv.js              TV core: lobby/results screens, interpolation, render loop
@@ -70,7 +70,7 @@ docs/screenshots/       images for the README
 
 1. **Rules:** `server/games/<id>.js` exports `{ id, title, description, tab, icon, minPlayers, maxPlayers, controller, rules, create }`. The full contract is documented at the top of `server/games/index.js`; read it first.
    - `tab` puts the game under **Board & Card** (`'board'`, turn-based games played on phone screens) or **Arcade** (`'arcade'`, real-time joystick games). Leave it out and phone-screen games go to Board & Card, joystick games to Arcade. `icon` is one emoji for the picker tile.
-   - `controller: { buttons: [...] }` gives the phone a joystick plus up to two buttons (ids `a` and `b`). `controller: { type: 'screens' }` is for turn-based or hidden-information games: the phone shows whatever `playerView(id).screen` describes (title, role badge, cards, a hand, choices, a text box, a color wheel, a hex map, a dial, a word grid, buttons), and taps come back to the game's `onAction(id, { key, value })`. Never trust an action: check the phase, the player and the value.
+   - `controller: { buttons: [...] }` gives the phone a joystick plus up to two buttons (ids `a` and `b`). `controller: { type: 'screens' }` is for turn-based or hidden-information games: the phone shows whatever `playerView(id).screen` describes (title, role badge, cards, a hand or several titled rows of cards, choices, a text box, a color wheel, a hex map, a dial, a word grid, buttons), and taps come back to the game's `onAction(id, { key, value })`. Never trust an action: check the phase, the player and the value.
 2. **Drawing:** `public/tv/games/<id>.js` exports `{ draw(ctx, { prev, cur, alpha, arena, now }) }`, and optionally `onSnapshot(prev, cur, audio)` for sound effects and narration. If a sound needs an event the snapshot doesn't show (a collision, say), add it to the snapshot (see `fx` in Bumper Arena).
 3. **Register** it in `server/games/index.js` (the order there is the order in the picker) and `public/tv/games/index.js`.
 4. **How-to-play intro:** list `rules: [{ title, text, art?, seconds? }]`, a few short steps (30 to 60 seconds in all) that the TV plays at the start while the game waits; the narrator reads them and the phones show them too. Every game has one, and turn-based and card games need one: new players can't learn a game from card text alone. `art` names a picture drawn by the renderer's optional `drawRules(ctx, art, t, box)`, or by a module in `public/tv/games/rules/<id>.js` (registered in its `index.js`, with helpers in `kit.js`).
