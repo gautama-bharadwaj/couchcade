@@ -656,7 +656,7 @@ function champion(ctx, s, now) {
   const k = easeBack(clamp01(t / 0.4));
   if (Math.random() < 0.35) fx.burst(rnd(100, 1500), -20, 6, { colors: [GOLD, '#b8323a', '#1d5c63', CREAM, p.color], kind: 'confetti', speed: [40, 160], angle: Math.PI / 2, spread: 1, life: [2.5, 4], size: [5, 9], gravity: 120, drag: 0.97 });
   ctx.save();
-  ctx.fillStyle = `rgba(10,4,4,${0.5 * clamp01(t * 2)})`;
+  ctx.fillStyle = `rgba(10,4,4,${0.7 * clamp01(t * 2)})`;
   ctx.fillRect(0, 0, 1600, 900);
   ctx.translate(800, 420);
   ctx.scale(k, k);
