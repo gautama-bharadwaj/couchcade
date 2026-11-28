@@ -73,6 +73,14 @@ An island trading board game. Settle a volcanic island that grows Driftwood, Coc
   <img src="docs/screenshots/tidewake-phone.webp" alt="Choosing where to build on a phone in Tidewake" height="315">
 </p>
 
+#### Bazaar · 2 players
+A trading duel between two merchants at one market. On your turn take a good, take all the camels, swap cards with the market, or sell a set of one good for coins: the first sales of each good pay the most, and big sets earn bonus coins. The bigger camel herd earns a bonus too. Win two rounds to win the bazaar.
+
+<p>
+  <img src="docs/screenshots/bazaar-tv.webp" alt="Bazaar on the TV" width="560">
+  <img src="docs/screenshots/bazaar-phone.webp" alt="Picking cards to sell on a phone in Bazaar" height="315">
+</p>
+
 ### Arcade
 
 In every arcade game the phone is a controller: drag anywhere on the left half to move, and tap the buttons on the right. Turn the phone sideways.

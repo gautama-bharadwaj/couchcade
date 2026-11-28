@@ -49,6 +49,8 @@
 //       key: 'play', cards: [{ id, label, color, small?, playable?, dim?, selected? }],
 //       // playable:false = dimmed, not tappable; dim:true = dimmed but still tappable; selected:true = raised
 //     },
+//     hands: [{ title?, key, cards }],     // instead of `hand`: several rows of cards, each with an
+//                                          //   optional caption (a market row above your own hand, say)
 //     input: { key: 'msg', placeholder, maxLength, submitLabel },  // text box; sends { key, value: text }
 //     wheel: {                             // tappable color wheel; sends { key, value: String(cell) }
 //       key: 'cell', hues: 24, rings: 6,   // cell = ring * hues + hue; ring 0 is the middle, hue 0 at the top
@@ -135,10 +137,11 @@ import tint from './tint.js';
 import hoard from './hoard.js';
 import tunein from './tunein.js';
 import tidewake from './tidewake.js';
+import bazaar from './bazaar.js';
 import sandbox from './sandbox.js';
 
 // Order within each tab is the order here. The first Board & Card game is picked when the server starts.
-export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, stickup, bumper, sumo, potato, pillowfort, sandbox];
+export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, bazaar, stickup, bumper, sumo, potato, pillowfort, sandbox];
 
 export const gamesById = new Map(GAMES.map((g) => [g.id, g]));
 
