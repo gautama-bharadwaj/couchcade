@@ -11,6 +11,7 @@ import bumper from './bumper.js';
 import sumo from './sumo.js';
 import potato from './potato.js';
 import pillowfort from './pillowfort.js';
+import deepdive from './deepdive.js';
 import bazaar from './bazaar.js';
 
-export const rulesArt = { shed, gala, hoard, stickup, bumper, sumo, potato, pillowfort, bazaar };
+export const rulesArt = { shed, gala, hoard, stickup, bumper, sumo, potato, pillowfort, deepdive, bazaar };
