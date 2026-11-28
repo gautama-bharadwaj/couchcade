@@ -73,6 +73,14 @@ An island trading board game. Settle a volcanic island that grows Driftwood, Coc
   <img src="docs/screenshots/tidewake-phone.webp" alt="Choosing where to build on a phone in Tidewake" height="315">
 </p>
 
+#### Deep Dive · 2 players
+A two-player card game across five dive sites: Coral Reef, Kelp Forest, Shipwreck, Ice Caves and The Abyss. Play numbered cards on your side of a site, always deeper (each card higher than the last), or discard them for your rival to pick up. Every dive you start costs 20 points, so only start the ones you can finish; Treasure Maps played first double or triple a dive, losses too. Three rounds, highest total wins.
+
+<p>
+  <img src="docs/screenshots/deepdive-tv.webp" alt="Deep Dive on the TV: five dive sites with both players' dives" width="560">
+  <img src="docs/screenshots/deepdive-phone.webp" alt="A Deep Dive hand on a phone" height="315">
+</p>
+
 ### Arcade
 
 In every arcade game the phone is a controller: drag anywhere on the left half to move, and tap the buttons on the right. Turn the phone sideways.
