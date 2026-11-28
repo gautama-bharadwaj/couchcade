@@ -17,6 +17,7 @@ import { log } from './log.js';
 const RESULTS_MS = 8000;
 // How long a rules step stays up when it doesn't say: about the time the narrator takes to read
 // the text, plus a beat to look at the picture.
+const playerRange = (g) => (g.minPlayers === g.maxPlayers ? `${g.minPlayers}` : `${g.minPlayers}–${g.maxPlayers}`);
 const stepMs = (step) => 1000 * (step.seconds ?? Math.min(14, 2.5 + 0.4 * String(step.text).split(/\s+/).length));
 
 export class Session {
@@ -73,6 +74,7 @@ export class Session {
     if (this.phase !== 'lobby') return { error: 'already playing' };
     const n = this.lobby.connectedCount();
     if (n < this.def.minPlayers) return { error: `${this.def.title} needs at least ${this.def.minPlayers} player(s)` };
+    if (n > this.def.maxPlayers) return { error: `${this.def.title} is for ${playerRange(this.def)} players` };
     this.game = this.def.create({ players: this.lobby.players, arena: ARENA });
     this.results = null;
     this.phase = 'playing';

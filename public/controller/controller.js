@@ -233,9 +233,10 @@ function renderPicker(isHost) {
     b.querySelector('.icon').textContent = g.icon || g.title[0];
     b.querySelector('.t').textContent = g.title;
     const short = players < g.minPlayers;
+    const over = players > g.maxPlayers;
     const m = b.querySelector('.m');
-    m.textContent = short ? `needs ${g.minPlayers}+` : `${playerRange(g)} players`;
-    m.classList.toggle('short', short);
+    m.textContent = short ? `needs ${g.minPlayers}+` : over ? `${playerRange(g)} players only` : `${playerRange(g)} players`;
+    m.classList.toggle('short', short || over);
     b.addEventListener('click', () => cmd({ t: 'select', gameId: g.id }));
     list.append(b);
   }
@@ -244,7 +245,7 @@ function renderPicker(isHost) {
   $('pickFoot').classList.toggle('guest', !isHost);
   $('gameDetail').querySelector('.t').textContent = sel ? `${isHost ? '' : 'Up next: '}${sel.icon ? `${sel.icon} ` : ''}${sel.title}` : '';
   $('gameDetail').querySelector('.d').textContent = sel
-    ? `${sel.description}${players < sel.minPlayers ? ` Needs ${sel.minPlayers}+ players.` : ''}`
+    ? `${sel.description}${players < sel.minPlayers ? ` Needs ${sel.minPlayers}+ players.` : players > sel.maxPlayers ? ` For ${playerRange(sel)} players only.` : ''}`
     : '';
 }
 

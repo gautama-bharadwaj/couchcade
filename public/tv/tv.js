@@ -169,9 +169,10 @@ function renderGames(msg) {
     li.querySelector('.icon').textContent = g.icon || g.title[0];
     li.querySelector('.t').textContent = g.title;
     const short = players > 0 && players < g.minPlayers;
+    const over = players > g.maxPlayers;
     const m = li.querySelector('.m');
-    m.textContent = short ? `needs ${g.minPlayers}+` : `${playerRange(g)} players`;
-    m.classList.toggle('short', short);
+    m.textContent = short ? `needs ${g.minPlayers}+` : over ? `${playerRange(g)} players only` : `${playerRange(g)} players`;
+    m.classList.toggle('short', short || over);
     li.addEventListener('click', () => sendCmd({ t: 'select', gameId: g.id }));
     list.append(li);
   }
@@ -187,6 +188,8 @@ function renderGames(msg) {
   $('hint').textContent = host ? `${host.name} picks the game and presses Start on their phone.` : 'Scan the code to join.';
   if (sel && host && players < sel.minPlayers) {
     $('hint').textContent = `${sel.title} needs ${sel.minPlayers}+ players.`;
+  } else if (sel && players > sel.maxPlayers) {
+    $('hint').textContent = `${sel.title} is for ${playerRange(sel)} players. ${players} are in the lobby.`;
   }
 }
 

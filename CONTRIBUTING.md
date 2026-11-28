@@ -158,6 +158,7 @@ To build only for the machine you're on: `npm run build:release` (needs Node 25.
 - [x] Sumo Spin (spinning, tilting sumo ring)
 - [x] Bots for every game; sound effects and a narrator on the TV
 - [x] Tint & Tell, Dragon Hoard, Tune In and Tidewake (board and party games on phone screens)
+- [x] Deep Dive (2-player card game); games can be limited to an exact player count with maxPlayers
 - [x] Game picker tabs (Board & Card, Arcade) and a how-to-play intro for every game
 - [x] Drawn art for the card and board games, shared by the TV and phones
 - [x] M5 Portable: any OS with a browser; downloads for macOS, Windows and Linux, `npx`, Docker; smarter QR address; v0.1.0 on GitHub Releases and npm
