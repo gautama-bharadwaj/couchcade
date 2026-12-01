@@ -19,6 +19,7 @@ import tunein from './tunein.js';
 import tidewake from './tidewake.js';
 import deepdive from './deepdive.js';
 import bazaar from './bazaar.js';
+import tales from './tales.js';
 import sandbox from './sandbox.js';
 
-export const renderers = { bumper, stickup, sumo, gala, shed, fuse, potato, pillowfort, tint, hoard, tunein, tidewake, deepdive, bazaar, sandbox };
+export const renderers = { bumper, stickup, sumo, gala, shed, fuse, potato, pillowfort, tint, hoard, tunein, tidewake, deepdive, bazaar, tales, sandbox };
