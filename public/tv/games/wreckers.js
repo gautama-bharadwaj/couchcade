@@ -168,13 +168,13 @@ export default {
       lit = 0.4;
     }
 
-    scenery(ctx, W, H, T, { waiting: !rv && s.phase !== 'end' && s.phase !== 'hunt', lit, red, wrecks: rv && !rv.safe ? wrecks - 1 : wrecks, docked: rv && rv.safe ? ships - 1 : ships });
+    scenery(ctx, W, H, T, { waiting: !rv && s.phase !== 'end' && s.phase !== 'hunt', lit, red, wrecks: rv && !rv.safe ? wrecks - 1 : wrecks, docked: rv && rv.safe ? ships - 1 : ships, ship: rv ? () => revealShip(ctx, rv, rt, times, T, ships - 1) : null });
     header(ctx, s, W, T);
     track(ctx, s, T);
     stormMeter(ctx, s, W);
     sailors(ctx, s, T, pt);
     if (s.phase === 'voyage') tray(ctx, s, T);
-    if (rv) revealShow(ctx, rv, rt, times, T);
+    if (rv) revealCards(ctx, rv, rt, times, T);
     status(ctx, s, rv, rt, times);
     fx.draw(ctx, dt);
     if (s.phase === 'end') {
@@ -190,7 +190,7 @@ function celebrate(winner) {
 
 // ---- Scenery ---------------------------------------------------------------------------------------
 
-function scenery(ctx, W, H, T, { waiting, lit, red, wrecks, docked }) {
+function scenery(ctx, W, H, T, { waiting, lit, red, wrecks, docked, ship }) {
   // sky
   const sky = ctx.createLinearGradient(0, 0, 0, SEA_Y);
   sky.addColorStop(0, '#08101e');
@@ -233,6 +233,8 @@ function scenery(ctx, W, H, T, { waiting, lit, red, wrecks, docked }) {
   // pier, with the ships that came home
   for (let i = 0; i < Math.min(3, docked); i++) drawShip(ctx, PIER_X - 30 + i * 68, SHIP_Y - 12 + Math.sin(T * 1.4 + i) * 2, 80, { dir: -1, t: T + i });
   pier(ctx, T);
+
+  ship?.();
 
   // cliff and lighthouse
   ctx.fillStyle = '#1a2230';
@@ -403,13 +405,22 @@ function track(ctx, s, T) {
         const dx = cx + (k - (n - 1) / 2) * 17;
         ctx.fillStyle = p?.color ?? '#888';
         ctx.beginPath();
-        ctx.arc(dx, TRACK_Y + r + 16, 7, 0, Math.PI * 2);
+        ctx.arc(dx, TRACK_Y + r + 20, 7, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = INK;
         ctx.lineWidth = 2;
         ctx.stroke();
       });
-      if (x.result === 'wreck') outlined(ctx, x.douses === 1 ? '1 douse' : `${x.douses} douses`, cx, TRACK_Y + r + 42, { size: 16, color: '#ff8c80', line: 4 });
+      if (x.result === 'wreck') {
+        // how many douses, on a tag across the medallion's rim
+        roundRect(ctx, cx - 38, TRACK_Y + r - 14, 76, 22, 11);
+        ctx.fillStyle = '#7a1520';
+        ctx.fill();
+        ctx.strokeStyle = CREAM;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        outlined(ctx, x.douses === 1 ? '1 douse' : `${x.douses} douses`, cx, TRACK_Y + r - 3, { size: 14, color: CREAM, line: 3 });
+      }
     }
   });
 }
@@ -580,7 +591,7 @@ function tray(ctx, s, T) {
   }
 }
 
-function revealShow(ctx, rv, rt, times, T) {
+function revealCards(ctx, rv, rt, times, T) {
   const n = rv.cards.length;
   rv.cards.forEach((c, k) => {
     const x = cardX(k, n);
@@ -593,10 +604,13 @@ function revealShow(ctx, rv, rt, times, T) {
     drawPlayCard(ctx, face ? c : 'back', 0, 0, CARD_W, CARD_H, { t: T, flip: Math.cos(q * Math.PI), glow: face && c === 'douse' ? '#4fa3ff' : null });
     ctx.restore();
   });
-  // the ship sails in from the right: to the pier, or onto the rocks
+}
+
+/** The night's ship sails in from the right: to the pier, or onto the rocks. Drawn under the quay. */
+function revealShip(ctx, rv, rt, times, T, slot) {
   const k = clamp01((rt - times.shipFrom) / (times.shipTo - times.shipFrom));
   if (rt < times.shipFrom - 0.2) return;
-  const to = rv.safe ? PIER_X + 40 + 0 : ROCKS_X + 20;
+  const to = rv.safe ? PIER_X - 30 + Math.min(2, slot) * 68 : ROCKS_X + 20;
   const x = 1700 + (to - 1700) * ease(k);
   let tilt = Math.sin(T * 1.5) * 0.03;
   let broken = 0;
@@ -609,7 +623,7 @@ function revealShow(ctx, rv, rt, times, T) {
     if (hit > 0 && hit < 0.12) fx.burst(x - 20, SHIP_Y, 40, { colors: ['#e8f6ff', '#9fd8ff', '#4f7fa6'], kind: 'drop', speed: [150, 480], angle: -Math.PI / 2, spread: 2, life: [0.6, 1.2], size: [4, 8], gravity: 700 });
   }
   if (rv.safe && k >= 1 && rt - times.shipTo < 0.05) fx.burst(x, SHIP_Y - 80, 40, { colors: [GOLD, CREAM, '#7fc8ff'], kind: 'confetti', speed: [150, 420], angle: -Math.PI / 2, spread: 2, life: [1, 2], size: [5, 9], gravity: 300 });
-  drawShip(ctx, x, y, 150, { dir: -1, tilt, broken, t: T, flag: rv.safe ? '#4cc3ff' : RED });
+  drawShip(ctx, x, y, rv.safe ? 80 + 50 * (1 - ease(k)) : 130, { dir: -1, tilt, broken, t: T, flag: rv.safe ? '#4cc3ff' : RED });
 }
 
 // ---- The status ribbon ---------------------------------------------------------------------------
