@@ -34,7 +34,9 @@ test('a new round deals 5 to the market and 5 to each merchant', () => {
 });
 
 test('tapping a good and Take moves it into the hand', () => {
-  const g = make();
+  // The market can start as five camels; deal again until it has a good to take.
+  let g = make();
+  while (g._debug.R.market.every((c) => c.type === 'camel')) g = make();
   const { R, st, order } = g._debug;
   const id = order[st.turn];
   const good = R.market.find((c) => c.type !== 'camel');
