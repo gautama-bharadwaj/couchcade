@@ -194,7 +194,8 @@ export class Session {
     if (this.phase !== 'playing' || this.intro || !this.game?.onAction) return false;
     const player = this.lobby.players.get(id);
     if (!player || typeof action?.key !== 'string') return false;
-    this.game.onAction(id, { key: action.key.slice(0, 40), value: typeof action.value === 'string' ? action.value.slice(0, 200) : undefined });
+    const max = this.def.maxActionValue ?? 200; // a game that takes drawings allows more (see games/index.js)
+    this.game.onAction(id, { key: action.key.slice(0, 40), value: typeof action.value === 'string' ? action.value.slice(0, max) : undefined });
     return true;
   }
 

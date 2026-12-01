@@ -109,6 +109,18 @@
     #screen .pcard.drawn.sel { box-shadow: 0 0 0 3px #f2f4f8, 0 8px 18px rgba(0,0,0,.5); }
     #screen .pcard.drawn:not(:disabled):active { transform: scale(.95); }
     #screen .pcard.wild { background: linear-gradient(90deg, #e8484d 0 25%, #2f8fe6 0 50%, #2fb866 0 75%, #e6a817 0) bottom 10px center / 70% 8px no-repeat, #141824; }
+    #screen .sketch { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    #screen .sketch canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; border-radius: 10px; box-shadow: 0 0 0 3px #3a2f22, 0 6px 16px rgba(0,0,0,.45); touch-action: none; background: #fbf5e6; }
+    #screen .sketch.view canvas { box-shadow: 0 0 0 3px #3a2f22, 0 4px 12px rgba(0,0,0,.4); }
+    #screen .sketch .empty { color: var(--muted); font-size: .9rem; margin-top: -4px; }
+    #screen .sketch .pens, #screen .sketch .sizes { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+    #screen .sketch .pen { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #0d0f14; padding: 0; }
+    #screen .sketch .pen.sel { outline: 3px solid #f2f4f8; outline-offset: 1px; }
+    #screen .sketch .size { width: 38px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); display: grid; place-items: center; padding: 0; }
+    #screen .sketch .size i { display: block; border-radius: 50%; background: #f2f4f8; }
+    #screen .sketch .size.sel, #screen .sketch .tool.sel { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+    #screen .sketch .tool { height: 40px; padding: 0 9px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: inherit; font-weight: 700; font-size: .9rem; }
+    #screen .sketch .note { min-height: 1em; color: #ffc93c; font-weight: 700; font-size: .9rem; text-align: center; }
     #screen .row { display: flex; gap: 8px; }
     #screen .row input { flex: 1; min-width: 0; font-size: 1.1rem; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: inherit; user-select: text; -webkit-user-select: text; }
     #screen .acts { display: grid; gap: 8px; }

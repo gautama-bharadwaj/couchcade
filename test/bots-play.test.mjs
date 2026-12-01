@@ -22,6 +22,7 @@ Date.now = () => now;
 const { Lobby, MAX_PLAYERS } = await import('../server/lobby.js');
 const { Session } = await import('../server/session.js');
 const { GAMES } = await import('../server/games/index.js');
+const { encodeInk } = await import('../public/art/ink.js');
 
 const DT = 1 / 20; // the server ticks at 60 Hz (dt capped at 0.1 s); 20 Hz keeps the test quick
 // Longest a game may run in simulated time before it counts as stuck. Generous: a human who never
@@ -46,12 +47,21 @@ function tapsOn(screen) {
   if (screen.hexmap && !screen.hexmap.locked) each(screen.hexmap.key, screen.hexmap.spots);
   if (screen.wheel && !screen.wheel.locked) out.push({ key: screen.wheel.key, value: String(Math.floor(Math.random() * screen.wheel.colors.length)) });
   if (screen.dial && !screen.dial.locked) out.push({ key: screen.dial.key, value: String(Math.floor(Math.random() * 101)) });
+  if (screen.sketch && !screen.sketch.locked) out.push({ key: screen.sketch.key, value: pick([scribble(), scribble(), 'not ink!', '']) });
   if (screen.input) out.push({ key: screen.input.key, value: pick(['ocean 2', 'fire', 'moon 0', 'x 9', '', 'two words 1']) });
   if (screen.tally && !screen.tally.locked) {
     for (const g of screen.tally.groups) for (const r of g.rows) out.push({ key: screen.tally.key, value: `${g.id}:${r.id}:${pick(['+', '-'])}` });
   }
   screen.actions?.forEach((a) => !a.disabled && out.push({ key: a.key }));
   return out;
+}
+
+/** A random drawing, as a phone's sketch pad sends it. */
+function scribble() {
+  const strokes = Array.from({ length: 1 + Math.floor(Math.random() * 5) }, () => ({
+    pen: Math.floor(Math.random() * 11), width: Math.floor(Math.random() * 4), pts: Array.from({ length: 2 * (1 + Math.floor(Math.random() * 30)) }, () => Math.random() * 1000),
+  }));
+  return encodeInk(strokes);
 }
 
 /**
