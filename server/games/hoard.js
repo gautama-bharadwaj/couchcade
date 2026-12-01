@@ -1,4 +1,4 @@
-// Dragon Hoard: a team word-clue game for 2–10. Twenty-five words lie on the TV, face down. Each
+// Dragon Hoard: a team word-clue game for 2–8. Twenty-five words lie on the TV, face down. Each
 // word hides a gem for team Ember, a gem for team Frost, a pile of dust, or the sleeping dragon.
 //
 // Each team has a Keeper, who sees the hidden key on their phone. On their team's turn the Keeper
@@ -55,7 +55,7 @@ export default {
   icon: '🐉',
   description: 'Two teams, 25 words, one sleeping dragon. Clue your team to its gems in one word.',
   minPlayers: 2,
-  maxPlayers: 10,
+  maxPlayers: 8,
   controller: { type: 'screens' },
   // How to play, shown on the TV at the start (host can skip). Pictures: public/tv/games/rules/hoard.js.
   rules: [
