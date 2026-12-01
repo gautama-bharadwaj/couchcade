@@ -25,6 +25,7 @@ export class Lobby {
       const existing = [...this.players.values()].find((p) => p.token && p.token === token);
       if (existing) {
         existing.connected = true;
+        delete existing.gone; // back in time or not, the game waits for them again from now on
         existing.lastSeen = Date.now();
         if (name) existing.name = cleanName(name);
         return { player: existing, rejoined: true };
