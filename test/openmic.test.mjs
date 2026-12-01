@@ -122,7 +122,7 @@ test('the final: everyone answers one prompt and votes for someone else', () => 
   }
   assert.equal(g.snapshot().phase, 'finalWrite');
   g.onAction('p0', { key: 'answer', value: 'My final answer' });
-  run(g, 40);
+  for (let i = 0; i < 800 && g.snapshot().phase === 'finalWrite'; i++) g.update(0.1); // until the bots have answered
   const s = g.snapshot();
   assert.equal(s.phase, 'finalVote');
   const screen = g.playerView('p0').screen;

@@ -69,6 +69,7 @@ export default {
       over: false,
       lastPlayed: null, // { by, card } for the TV animation
       seq: 0,
+      stuckTurns: 0, // turns in a row with no card played while nothing is left to draw
     };
 
     const name = (id) => players.get(id)?.name ?? '?';
@@ -128,7 +129,17 @@ export default {
       st.turn = (st.turn + st.dir * n + order.length * 4) % order.length;
     }
 
-    function nextTurn(skip = 0) {
+    function nextTurn(skip = 0, played = false) {
+      // Every card can end up in hands (someone who never plays keeps drawing). If two whole
+      // rounds go by with no card played and nothing left to draw, nobody can ever go out:
+      // end the game, and the lowest hand wins.
+      st.stuckTurns = played || drawPile.length || discard.length > 1 ? 0 : st.stuckTurns + 1;
+      if (st.stuckTurns >= order.length * 2) {
+        st.winner = order.reduce((best, id) => (handPoints(hands.get(id)) < handPoints(hands.get(best)) ? id : best));
+        st.endLeft = 8;
+        say(`The deck is empty and nobody can play. ${name(st.winner)} has the lowest hand and wins!`);
+        return;
+      }
       step(1 + skip);
       botWait = clock + rand(1, 2.2);
       st.left = TURN_SECONDS;
@@ -172,7 +183,7 @@ export default {
         say(`${name(id)} is out of cards!`);
         return;
       }
-      nextTurn(skip);
+      nextTurn(skip, true);
     }
 
     function takePenalty(id) {
