@@ -49,6 +49,7 @@ function tapsOn(screen) {
   screen.hands?.forEach((h) => each(h.key, h.cards, (c) => c.playable !== false));
   if (screen.grid && !screen.grid.locked) each(screen.grid.key, screen.grid.cells, (c) => !c.disabled);
   if (screen.hexmap && !screen.hexmap.locked) each(screen.hexmap.key, screen.hexmap.spots);
+  if (screen.netmap && !screen.netmap.locked) screen.netmap.spots?.forEach((id) => out.push({ key: screen.netmap.key, value: String(id) }));
   if (screen.wheel && !screen.wheel.locked) out.push({ key: screen.wheel.key, value: String(Math.floor(Math.random() * screen.wheel.colors.length)) });
   if (screen.dial && !screen.dial.locked) out.push({ key: screen.dial.key, value: String(Math.floor(Math.random() * 101)) });
   if (screen.input) out.push({ key: screen.input.key, value: pick(['ocean 2', 'fire', 'moon 0', 'x 9', '', 'two words 1']) });

@@ -97,6 +97,14 @@ A hidden-team voting game. Most of you are hens; a few are foxes in chicken suit
   <img src="docs/screenshots/henhouse-phone.webp" alt="Tossing one of three cards on a phone in Fox in the Henhouse" height="315">
 </p>
 
+#### Peak Hour · 2–5 players
+Build Bengaluru's metro. The TV shows the city, from the Airport and Yelahanka down to Electronic City and Bannerghatta, with six metro lines between its stations. Collect line cards (an Auto stands in for any line), then lay your metro cars on a route by paying cards of its line; longer routes score far more. Your phone holds your secret trips, like Majestic to Whitefield: join both stations with your own routes by the end to score them, or lose their points. The longest unbroken line earns 10 more.
+
+<p>
+  <img src="docs/screenshots/metro-tv.webp" alt="Peak Hour on the TV: the metro map of Bengaluru with routes being built" width="560">
+  <img src="docs/screenshots/metro-phone.webp" alt="A Peak Hour hand, trips and the map on a phone" height="315">
+</p>
+
 ### Arcade
 
 In every arcade game the phone is a controller: drag anywhere on the left half to move, and tap the buttons on the right. Turn the phone sideways.

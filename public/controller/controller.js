@@ -580,6 +580,7 @@ function renderScreen(screen) {
   }
 
   if (screen.hexmap) wrap.append(buildHexmap(screen.hexmap, el, art));
+  if (screen.netmap) wrap.append(buildNetmap(screen.netmap, el, art));
   if (screen.grid) {
     const { key, cols = 5, cells = [], locked } = screen.grid;
     const grid = el('div', `grid${locked ? ' locked' : ''}`);
@@ -900,6 +901,148 @@ function buildHexmap(m, el, art) {
       for (const s of spots) {
         const d = Math.hypot(s.x - x, s.y - y);
         if (d < bd) [best, bd] = [s, d];
+      }
+      if (!best || best.id === sel) return;
+      sel = best.id;
+      draw();
+      act(key, best.id);
+    });
+  }
+  draw();
+  box.append(canvas);
+  return box;
+}
+
+// Network map (see "netmap" in server/games/index.js): stations joined by routes, fitted to the
+// screen width. Tap near a route to pick it; the pick is drawn at once and sent as
+// { key, value: link.id }, and the server echoes it back as `selected`. With an art module that
+// has the net* hooks, the map is pictures; otherwise plain lines and dots.
+function buildNetmap(m, el, art) {
+  const { key, nodes = [], links = [], spots = [], locked = false } = m;
+  let sel = m.selected ?? null;
+  const box = el('div', 'netmap');
+  const canvas = el('canvas');
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const pad = 46;
+  const minX = Math.min(...nodes.map((n) => n.x)) - pad, maxX = Math.max(...nodes.map((n) => n.x)) + pad;
+  const minY = Math.min(...nodes.map((n) => n.y)) - pad * 0.8, maxY = Math.max(...nodes.map((n) => n.y)) + pad * 0.8;
+  const W = Math.min(560, (document.getElementById('screenBody').clientWidth || 340) - 2);
+  const k = W / (maxX - minX);
+  const H = Math.round((maxY - minY) * k);
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  canvas.style.width = `${W}px`;
+  canvas.style.height = `${H}px`;
+  const X = (x) => (x - minX) * k;
+  const Y = (y) => (y - minY) * k;
+  const g = canvas.getContext('2d');
+  const pics = !!(art?.netLink && art?.netNode);
+  const tappable = new Set(locked ? [] : spots);
+  const ends = (l) => {
+    const a = byId.get(l.a);
+    const b = byId.get(l.b);
+    return a && b ? [X(a.x), Y(a.y), X(b.x), Y(b.y)] : null;
+  };
+  // The backdrop doesn't change while this map is up: draw it once.
+  let back = null;
+  if (pics && art.netBackdrop) {
+    back = document.createElement('canvas');
+    back.width = canvas.width;
+    back.height = canvas.height;
+    const bg = back.getContext('2d');
+    bg.scale(dpr, dpr);
+    try {
+      art.netBackdrop(bg, X, Y, k, W, H);
+    } catch (err) {
+      console.error('map art failed', err);
+    }
+  }
+  function draw() {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (back) g.drawImage(back, 0, 0, W, H);
+    else {
+      g.fillStyle = '#1b2233';
+      g.fillRect(0, 0, W, H);
+    }
+    for (const l of links) {
+      const e = ends(l);
+      if (!e) continue;
+      const on = l.id === sel;
+      if (pics) {
+        try {
+          art.netLink(g, ...e, l, k, on);
+        } catch (err) {
+          console.error('map art failed', err);
+        }
+        continue;
+      }
+      const [x1, y1, x2, y2] = e;
+      const off = (l.lane ?? 0) * 3;
+      const d = Math.hypot(x2 - x1, y2 - y1) || 1;
+      const ox = (-(y2 - y1) / d) * off;
+      const oy = ((x2 - x1) / d) * off;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(x1 + ox, y1 + oy);
+      g.lineTo(x2 + ox, y2 + oy);
+      if (on || l.hot) {
+        g.lineWidth = on ? 9 : 6;
+        g.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.6)';
+        g.stroke();
+      }
+      g.lineWidth = l.owner ? 5 : 3;
+      g.setLineDash(l.owner ? [] : [Math.max(3, d / Math.max(1, l.len) - 3), 3]);
+      g.strokeStyle = l.owner ?? l.color ?? '#9a9a9a';
+      g.stroke();
+      g.setLineDash([]);
+    }
+    for (const n of nodes) {
+      if (pics) art.netNode(g, X(n.x), Y(n.y), n, k);
+      else {
+        if (n.ring) {
+          g.beginPath();
+          g.arc(X(n.x), Y(n.y), 7, 0, Math.PI * 2);
+          g.strokeStyle = n.ring;
+          g.lineWidth = 2;
+          g.stroke();
+        }
+        g.beginPath();
+        g.arc(X(n.x), Y(n.y), 3.5, 0, Math.PI * 2);
+        g.fillStyle = '#f2f4f8';
+        g.fill();
+      }
+    }
+    for (const n of nodes) {
+      if (pics && art.netLabel) art.netLabel(g, X(n.x), Y(n.y), n, k);
+      else {
+        g.font = '700 9px system-ui, sans-serif';
+        g.fillStyle = '#d5d9e4';
+        g.textAlign = 'center';
+        g.textBaseline = 'top';
+        g.fillText(n.label ?? '', X(n.x), Y(n.y) + 5);
+      }
+    }
+  }
+  if (tappable.size) {
+    canvas.addEventListener('pointerdown', (e) => {
+      const b = canvas.getBoundingClientRect();
+      const px = e.clientX - b.left;
+      const py = e.clientY - b.top;
+      // The nearest tappable route (distance to its middle stretch), within a finger's width.
+      let best = null;
+      let bd = 22;
+      for (const l of links) {
+        if (!tappable.has(l.id)) continue;
+        const [x1, y1, x2, y2] = ends(l) ?? [];
+        if (x1 == null) continue;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len2 = dx * dx + dy * dy || 1;
+        const t = Math.max(0.1, Math.min(0.9, ((px - x1) * dx + (py - y1) * dy) / len2));
+        const off = (l.lane ?? 0) * 9.5 * k;
+        const d = Math.hypot(x1 + dx * t - (dy / Math.sqrt(len2)) * off - px, y1 + dy * t + (dx / Math.sqrt(len2)) * off - py);
+        if (d < bd) [best, bd] = [l, d];
       }
       if (!best || best.id === sel) return;
       sel = best.id;
