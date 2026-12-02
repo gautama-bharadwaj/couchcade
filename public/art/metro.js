@@ -631,9 +631,19 @@ export function drawRoute(g, x1, y1, x2, y2, len, k, opts = {}) {
   const fill = line === 'grey' ? GREY : LINE_COLORS[line] ?? GREY;
   g.save();
   if (dim) g.globalAlpha *= 0.35;
+  if (hot && !selected) {
+    // A dark rim round the glow, so it shows on the pale map.
+    g.strokeStyle = 'rgba(40,28,14,.75)';
+    g.lineWidth = thick + 14 * Math.max(0.6, k);
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(ax, ay);
+    g.lineTo(ax + ux * span, ay + uy * span);
+    g.stroke();
+  }
   if (selected || hot) {
-    g.strokeStyle = selected ? '#fff36b' : 'rgba(255,255,255,.85)';
-    g.lineWidth = thick + (selected ? 20 : 7) * Math.max(0.5, k);
+    g.strokeStyle = selected ? '#fff36b' : 'rgba(255,255,255,.9)';
+    g.lineWidth = thick + (selected ? 20 : 9) * Math.max(0.6, k);
     g.lineCap = 'round';
     g.beginPath();
     g.moveTo(ax, ay);
@@ -758,6 +768,9 @@ export function drawStationName(g, x, y, name, side, k, size) {
   else if (side === 'l') cx = x - gap - w / 2;
   else if (side === 't') cy = y - gap - px * 0.35;
   else cy = y + gap + px * 0.35;
+  // Keep the name on the canvas (a phone's map is tight at the edges).
+  const room = g.canvas.width / (Math.abs(g.getTransform().a) || 1);
+  cx = Math.max(w / 2 + px * 0.4, Math.min(room - w / 2 - px * 0.4, cx));
   g.fillStyle = 'rgba(251,244,224,.88)';
   roundRect(g, cx - w / 2 - px * 0.3, cy - px * 0.62, w + px * 0.6, px * 1.24, px * 0.4);
   g.fill();
