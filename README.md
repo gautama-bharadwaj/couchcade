@@ -89,6 +89,14 @@ A trading duel between two merchants at one market. On your turn take a good, ta
   <img src="docs/screenshots/bazaar-phone.webp" alt="Picking cards to sell on a phone in Bazaar" height="315">
 </p>
 
+#### Fox in the Henhouse · 5–8 players
+A hidden-team voting game. Most of you are hens; a few are foxes in chicken suits, and one is the Boss Fox. Each round the Rooster picks a Keeper and everyone votes on the pair. The Rooster draws three cards, secretly tosses one and passes two; the Keeper plays one, an Egg for the nest or a Tunnel under the fence, and then both say what they saw (foxes fib). Five eggs or chasing off the Boss Fox wins for the hens; six tunnels, or the Boss Fox voted in as Keeper after three, wins for the foxes. Tunnels give the Rooster powers: peek, sniff out a team, pick the next Rooster, or chase someone out.
+
+<p>
+  <img src="docs/screenshots/henhouse-tv.webp" alt="Fox in the Henhouse on the TV: the nest, the fence and the coop on its perch" width="560">
+  <img src="docs/screenshots/henhouse-phone.webp" alt="Tossing one of three cards on a phone in Fox in the Henhouse" height="315">
+</p>
+
 ### Arcade
 
 In every arcade game the phone is a controller: drag anywhere on the left half to move, and tap the buttons on the right. Turn the phone sideways.
