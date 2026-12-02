@@ -4,10 +4,12 @@
 // Keys (any keyboard on the computer driving the TV):
 //   arrows pick a game · B add bot (Shift+B remove) · Enter start · M mute · N narrator on/off · L latency overlay · Esc twice end game, once skip results · F full screen · J join card during a game · I switch join address
 //   During a game's how-to-play: S, Esc or Enter skip · ←/→ step · R replays it mid-game
+//   While the game waits for a dropped phone: S plays on without them
 
 import { renderers } from './games/index.js';
 import audio from './audio.js';
 import { drawRulesOverlay } from './rules.js';
+import { drawWaitOverlay } from './wait.js';
 import { rulesArt } from './games/rules/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,6 +30,7 @@ let renderDelayMs = 1.5 * (1000 / 60);
 const snapshots = [];
 let net = null; // latest {t:'net'} latency stats
 let intro = null; // { step, id, at, until } the how-to-play step showing (performance.now() times)
+let waiting = null; // { ids, until } the game is paused for phones that dropped (performance.now() time)
 let showNet = false;
 
 // --- Join info -----------------------------------------------------------------
@@ -117,6 +120,7 @@ function onPhase(msg) {
   phaseSounds(prevPhase, msg, prevCount);
   if (msg.phase === 'playing' && prevPhase !== 'playing') snapshots.length = 0;
   onIntro(msg);
+  onWaiting(msg);
 
   $('lobby').classList.toggle('show', msg.phase === 'lobby');
   $('results').classList.toggle('show', msg.phase === 'results');
@@ -255,6 +259,24 @@ function onIntro(msg) {
   if (isNew && step && msg.rulesVoice !== false) audio.say(step.text, { interrupt: true, rate: 1, delay: 0.25 });
 }
 
+// --- Waiting for a dropped phone ---------------------------------------------------
+// The server pauses the game and says who it is waiting for and how long; the TV counts down.
+function onWaiting(msg) {
+  const w = msg.phase === 'playing' ? msg.waiting : null;
+  if (!w?.players?.length) {
+    waiting = null;
+    return;
+  }
+  const isNew = !waiting || w.players.some((id) => !waiting.ids.includes(id));
+  waiting = { ids: w.players, until: performance.now() + w.msLeft };
+  if (isNew && !intro) {
+    const names = w.players.map((id) => msg.players.find((p) => p.id === id)?.name).filter(Boolean);
+    if (names.length) audio.say(`Waiting for ${listNames(names)} to reconnect.`, { interrupt: true });
+  }
+}
+
+const listNames = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
 // --- Rendering -------------------------------------------------------------------
 // The canvas is drawn at most 1.6x the 1600x900 arena (2560x1440 pixels). A 4K TV on a laptop
 // would otherwise get a 3840x2160 canvas: 2.25x the pixels to fill every frame, for detail
@@ -303,6 +325,15 @@ function frame() {
   } else {
     ctx.fillStyle = '#0d0f14';
     ctx.fillRect(0, 0, arena.w, arena.h);
+  }
+  if (waiting && !intro && phase?.phase === 'playing') {
+    drawWaitOverlay(ctx, {
+      players: waiting.ids.map((id) => phase.players.find((p) => p.id === id)).filter(Boolean),
+      msLeft: waiting.until - performance.now(),
+      hostName: phase.players.find((p) => p.id === phase.hostId)?.name,
+      now: performance.now(),
+      arena,
+    });
   }
   if (intro && phase?.phase === 'playing' && phase.rules) {
     const now = performance.now();
@@ -464,6 +495,7 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
+  if (waiting && phase.phase === 'playing' && key === 's') return sendCmd({ t: 'skipWait' });
   if (key === 'r' && phase.phase === 'playing' && phase.rules) sendCmd({ t: 'rules', do: 'show' });
   if (key === 'escape') endFromTv();
 });

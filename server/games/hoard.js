@@ -28,7 +28,7 @@ const PARCHMENT = '#efe6d0';
 const INK = '#2b2418';
 
 const T = { brief: 45, clue: 120, guess: 150, end: 14 };
-const AWAY_S = 5; // a Keeper (or a whole team of Seekers) whose phones dropped gets moved along after this
+const AWAY_S = 5; // a team of Seekers whose phones all dropped (and didn't come back in time) gets moved along after this
 const COOP_CLUES = 8; // with a human Keeper
 const COOP_CLUES_BOT = 11; // bot Keepers mostly clue one word at a time
 const MAX_NUMBER = 9;
@@ -449,7 +449,8 @@ export default {
             if (st.left <= 0 || humansNotReady() === 0) startTurn();
             break;
           case 'clue':
-            if (st.left <= 0 || (!connected(t.keeper) && clock - st.phaseAt > AWAY_S)) autoClue();
+            // The Keeper's phone dropped and didn't come back while the TV counted down (see waitingOn).
+            if (st.left <= 0 || players.get(t.keeper)?.gone) autoClue();
             break;
           case 'guess':
             if (st.left <= 0 || (!voters(t).length && clock - st.phaseAt > AWAY_S)) endTurn();
@@ -516,6 +517,16 @@ export default {
         return { screen: { ...screenFor(id), art: 'hoard' } };
       },
 
+      // The Keeper's clue; or the Seekers, when every human Seeker on the team has dropped (else
+      // their bots would vote for them, or the turn would end).
+      waitingOn: () => {
+        if (st.over) return [];
+        const t = active();
+        if (st.phase === 'clue') return [t.keeper];
+        if (st.phase !== 'guess') return [];
+        const humans = t.members.filter((id) => id !== t.keeper && !isBot(id));
+        return humans.some(connected) ? [] : humans;
+      },
       isOver: () => st.over,
 
       results() {

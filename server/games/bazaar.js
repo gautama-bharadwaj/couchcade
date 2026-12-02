@@ -488,8 +488,9 @@ export default {
         if (st.phase === 'play') {
           botThink();
           if (tick) st.left--;
-          // A merchant whose phone dropped off the Wi-Fi gets a short turn, so the other isn't stuck.
-          if (!players.get(current())?.connected) st.left = Math.min(st.left, AWAY_TURN_SECONDS);
+          // A merchant whose phone dropped off the Wi-Fi, and didn't come back while the TV counted
+          // down (see waitingOn), gets a short turn, so the other isn't stuck.
+          if (players.get(current())?.gone) st.left = Math.min(st.left, AWAY_TURN_SECONDS);
           if (st.phase === 'play' && st.left <= 0) autoMove();
         } else if (tick) {
           st.phaseLeft--;
@@ -573,6 +574,7 @@ export default {
         return { status: '', screen: screenFor(id) };
       },
 
+      waitingOn: () => (st.phase === 'play' ? [current()] : []),
       isOver: () => !!st.over,
 
       results() {

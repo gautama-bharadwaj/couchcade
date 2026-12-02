@@ -61,6 +61,7 @@ function connect() {
         phase = msg;
         if (msg.phase === 'lobby') keepAwake.stop();
         if (me) render();
+        showWaiting();
         break;
       case 'you':
         $('hudStatus').textContent = msg.data.status ?? '';
@@ -289,6 +290,29 @@ function disarmEnd() {
 }
 
 // --- How to play ------------------------------------------------------------------
+// The game is paused because a player's phone dropped (they may be reading this after rejoining).
+// Everyone sees who and the countdown; the host can play on without them.
+let waitUntil = 0;
+let waitTimer = 0;
+function showWaiting() {
+  const w = phase?.phase === 'playing' && !phase.intro ? phase.waiting : null;
+  const names = (w?.players ?? []).filter((id) => id !== me?.id).map((id) => phase.players.find((p) => p.id === id)?.name).filter(Boolean);
+  $('waitBar').classList.toggle('show', names.length > 0);
+  document.body.classList.toggle('waiting', names.length > 0);
+  clearInterval(waitTimer);
+  if (!names.length) return;
+  waitUntil = performance.now() + w.msLeft;
+  const who = names.length < 2 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  const tick = () => {
+    const s = Math.max(0, Math.ceil((waitUntil - performance.now()) / 1000));
+    $('waitText').innerHTML = `Waiting for <span></span> to reconnect · <b>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b>`;
+    $('waitText').querySelector('span').textContent = who;
+  };
+  tick();
+  waitTimer = setInterval(tick, 250);
+}
+$('waitSkip').addEventListener('click', () => cmd({ t: 'skipWait' }));
+
 // While the TV plays a game's rules, every phone shows the same step; the host can step or skip.
 function gameTitle() {
   return phase.games.find((g) => g.id === phase.gameId)?.title ?? '';

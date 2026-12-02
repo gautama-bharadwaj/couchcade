@@ -89,6 +89,14 @@ A trading duel between two merchants at one market. On your turn take a good, ta
   <img src="docs/screenshots/bazaar-phone.webp" alt="Picking cards to sell on a phone in Bazaar" height="315">
 </p>
 
+#### Fox in the Henhouse · 5–8 players
+A hidden-team voting game. Most of you are hens; a few are foxes in chicken suits, and one is the Boss Fox. Each round the Rooster picks a Keeper and everyone votes on the pair. The Rooster draws three cards, secretly tosses one and passes two; the Keeper plays one, an Egg for the nest or a Tunnel under the fence, and then both say what they saw (foxes fib). Five eggs or chasing off the Boss Fox wins for the hens; six tunnels, or the Boss Fox voted in as Keeper after three, wins for the foxes. Tunnels give the Rooster powers: peek, sniff out a team, pick the next Rooster, or chase someone out.
+
+<p>
+  <img src="docs/screenshots/henhouse-tv.webp" alt="Fox in the Henhouse on the TV: the nest, the fence and the coop on its perch" width="560">
+  <img src="docs/screenshots/henhouse-phone.webp" alt="Tossing one of three cards on a phone in Fox in the Henhouse" height="315">
+</p>
+
 #### Wreckers · 5–8 players
 Hidden loyalties at a lighthouse. Most of you are Keepers; two or three are secret Wreckers who know each other. Each night the Captain picks a crew, everyone votes Aye or Nay on their phone, and the crew secretly lights the lamp or douses it: one douse (two on the fourth ship with 7 or more) and the ship hits the rocks. Three ships home safe and the Keepers win; three wrecks, or five crews turned down in a row, and the Wreckers win. One Keeper is the Lookout, who knows the Wreckers, but if the Keepers win the Wreckers' Ringleader gets one guess at the Lookout to steal it.
 
@@ -225,7 +233,7 @@ Flags work with the downloads, `npx couchcade` and `npm start --`; `couchcade --
 1. Everyone scans the code on the TV and types a name. The first person to join is the **host**.
 2. The host picks a game on their phone (Board & Card or Arcade tab) and taps **Start**. Tap **+ Add bot** to fill empty seats with computer players; bots play every game.
 3. Games with something to learn open with a short animated how-to-play on the TV, under a minute, with every phone showing the same step. The host can step through it or tap **Skip rules**. Mid-game, **? Rules** on any phone shows the rules again.
-4. When the game ends, everyone sees the results, then it goes back to the lobby. Anyone who drops off can scan again and gets their seat back.
+4. When the game ends, everyone sees the results, then it goes back to the lobby. Anyone who drops off can scan again and gets their seat back. If it's their move in a board or card game, the game pauses and the TV counts down 45 seconds for them to come back before it plays on without them (the host can play on sooner).
 
 Sound plays on the TV: synthesized effects and a narrator using the browser's built-in voice. Browsers only allow sound after you interact, so press any key or click on the TV page once. The narrator sounds best in Chrome, Edge or Safari on macOS and Windows.
 
@@ -240,6 +248,7 @@ Sound plays on the TV: synthesized effects and a narrator using the browser's bu
 | **M** / **N** | Mute / narrator on or off (remembered per browser) |
 | **S**, **Esc** or **Enter**; **←/→** | Skip the how-to-play; step through it |
 | **R** | Replay the how-to-play mid-game |
+| **S** | Play on without a player whose phone dropped (while the TV waits for them) |
 | **J** | Show a join QR code during a game |
 | **I** | Switch the join address (when the computer has more than one) |
 | **L** | Latency overlay |

@@ -38,7 +38,6 @@ const pointsFor = (d) => POINTS[d] ?? 0;
 const CALLED_IT = 1;
 
 const T = { pick: 20, clue: 50, guess1: 35, guess2: 30, reveal: 10 };
-const AWAY_S = 4; // a Teller whose phone dropped gets an automatic clue after this long
 
 // Basic color words (and -ish / -y forms) can't be clues.
 const BANNED = new Set(
@@ -326,7 +325,7 @@ export default {
           st.left = Math.max(0, st.left - 1);
         }
         botThink();
-        const tellerAway = !connected(st.teller) && clock - st.phaseAt > AWAY_S;
+        const tellerAway = !!players.get(st.teller)?.gone; // dropped, and not back while the TV counted down
         switch (st.phase) {
           case 'pick':
             if (st.left <= 0 || tellerAway) choose(st.offers[Math.floor(Math.random() * st.offers.length)]);
@@ -397,6 +396,7 @@ export default {
         return { screen: { art: 'tint', ...screenFor(id) } }; // drawn pins, paint chips (public/art/tint.js)
       },
 
+      waitingOn: () => (!st.over && ['pick', 'clue1', 'clue2'].includes(st.phase) ? [st.teller] : []),
       isOver: () => st.over,
 
       results() {

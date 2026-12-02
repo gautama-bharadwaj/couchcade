@@ -22,7 +22,7 @@ const COLORS = [
 const colorById = new Map(COLORS.map((c) => [c.id, c]));
 
 const TURN_SECONDS = 30;
-const AWAY_TURN_SECONDS = 5; // turn length for a player whose phone is disconnected
+const AWAY_TURN_SECONDS = 5; // turn length for a player whose phone dropped and didn't come back in time
 const HAND_SIZE = 7;
 const CATCH_PENALTY = 2;
 const CATCH_GRACE_S = 3; // time to say "Last card!" before anyone can catch you
@@ -69,6 +69,7 @@ export default {
       over: false,
       lastPlayed: null, // { by, card } for the TV animation
       seq: 0,
+      dry: 0, // draws that found no card (all of them in hands) since a card was last played
     };
 
     const name = (id) => players.get(id)?.name ?? '?';
@@ -97,7 +98,10 @@ export default {
           const keep = discard.pop();
           drawPile = shuffle(discard.splice(0));
           discard.push(keep);
-          if (!drawPile.length) break; // every card is in someone's hand
+          if (!drawPile.length) {
+            st.dry++; // every card is in someone's hand
+            break;
+          }
         }
         const c = drawPile.pop();
         hands.get(id).push(c);
@@ -140,6 +144,7 @@ export default {
       const hand = hands.get(id);
       hand.splice(hand.indexOf(card), 1);
       discard.push(card);
+      st.dry = 0;
       st.color = card.color ?? chosenColor;
       st.lastPlayed = { by: id, card, seq: ++st.seq };
       trackOne(id);
@@ -320,9 +325,17 @@ export default {
           if (st.endLeft <= 0) st.over = true;
           return;
         }
-        // Whoever's turn it is has dropped off the Wi-Fi: don't make the table wait the full 30 s.
-        if (!players.get(current())?.connected) st.left = Math.min(st.left, AWAY_TURN_SECONDS);
+        // Whoever's turn it is dropped off the Wi-Fi and didn't come back while the TV counted down
+        // (see waitingOn): don't make the table wait the full 30 s.
+        if (players.get(current())?.gone) st.left = Math.min(st.left, AWAY_TURN_SECONDS);
         if (st.left <= 0) autoMove();
+        // Nobody can draw and nobody has played for two rounds (someone sat on most of the deck):
+        // the fewest points in hand wins, so the table isn't stuck for good.
+        if (!st.winner && st.dry >= 2 * order.length) {
+          st.winner = order.reduce((a, b) => (handPoints(hands.get(b)) < handPoints(hands.get(a)) ? b : a));
+          st.endLeft = 8;
+          say(`The deck ran dry. ${name(st.winner)} wins with the fewest points in hand!`);
+        }
       },
 
       onAction(id, { key, value }) {
@@ -409,6 +422,7 @@ export default {
         return { status: '', screen: screenFor(id) };
       },
 
+      waitingOn: () => (st.winner ? [] : [current()]),
       isOver: () => st.over,
 
       results() {

@@ -97,3 +97,20 @@ test('three safe ships go to the hunt; naming the Lookout steals it', () => {
     assert.equal(t.snap().winner, right ? 'wreckers' : 'keepers');
   }
 });
+
+test('a dropped Captain is waited for, then moved along once gone', () => {
+  const players = new Map();
+  for (let i = 1; i <= 5; i++) players.set(String(i), { id: String(i), name: `P${i}`, color: '#ff5a5f', connected: true });
+  const g = wreckers.create({ players });
+  for (const id of players.keys()) g.onAction(id, { key: 'ready' });
+  g.update(0.01);
+  const cap = g.snapshot().captain;
+  assert.deepEqual(g.waitingOn(), [cap]);
+  players.get(cap).connected = false;
+  g.update(5);
+  assert.equal(g.snapshot().phase, 'propose'); // still the Captain's to pick
+  players.get(cap).gone = true;
+  g.update(0.1);
+  assert.equal(g.snapshot().phase, 'vote');
+  assert.deepEqual(g.waitingOn(), []); // votes never hold the table up
+});

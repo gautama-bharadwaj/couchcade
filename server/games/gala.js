@@ -549,6 +549,9 @@ export default {
         return { status: '', screen: { ...screenFor(id), art: 'gala' } };
       },
 
+      // Night picks, votes and the caught Thief's last guess get filled in for anyone who hasn't
+      // chosen, so wait for a dropped phone there. Ready buttons don't hold anyone up.
+      waitingOn: () => (st.over || !['night', 'vote', 'lastGuess'].includes(st.phase) ? [] : needed().filter((id) => !isDone(id))),
       isOver: () => st.over,
 
       results() {

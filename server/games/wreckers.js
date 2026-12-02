@@ -44,7 +44,6 @@ export const ROLES = {
 
 // Phase lengths in seconds. Most end early once everyone is done.
 const T = { roles: 40, propose: 90, vote: 45, tally: 7, voyage: 30, reveal: 8, hunt: 75, end: 16 };
-const AWAY_S = 5; // a Captain, crew member or Ringleader whose phone dropped is moved along after this
 
 export default {
   id: 'wreckers',
@@ -545,7 +544,9 @@ export default {
     }
 
     const humansNotReady = () => roster.filter((id) => !isBot(id) && connected(id) && !st.ready.has(id)).length;
-    const waited = () => clock - st.phaseAt > AWAY_S;
+    // A Captain, crew member or Ringleader whose phone dropped and didn't come back while the TV
+    // counted down (see waitingOn) is moved along.
+    const gone = (id) => !!players.get(id)?.gone;
 
     const api = {
       update(dt) {
@@ -562,7 +563,7 @@ export default {
             if (st.left <= 0 || humansNotReady() === 0) startProposal();
             break;
           case 'propose':
-            if (st.left <= 0 || (!connected(captainId()) && waited())) {
+            if (st.left <= 0 || gone(captainId())) {
               // Out of time (or the Captain's phone dropped): fill the crew for them.
               const auto = botCrew(captainId());
               for (const id of auto) if (st.crew.length < night().size && !st.crew.includes(id)) st.crew.push(id);
@@ -577,13 +578,13 @@ export default {
             break;
           case 'voyage':
             if (st.left <= 0) closeVoyage();
-            else if (waited()) for (const id of st.crew) if (!connected(id) && !st.plays.has(id)) play(id, isBot(id) ? botPlay(id) : 'light');
+            else for (const id of st.crew) if (gone(id) && !st.plays.has(id)) play(id, isBot(id) ? botPlay(id) : 'light');
             break;
           case 'reveal':
             if (st.left <= 0) afterReveal();
             break;
           case 'hunt':
-            if (st.left <= 0 || (!connected(hunter()) && waited())) huntGuess(botHunt());
+            if (st.left <= 0 || gone(hunter())) huntGuess(botHunt());
             break;
           case 'end':
             if (st.left <= 0) st.over = true;
@@ -646,7 +647,8 @@ export default {
         return { screen: { ...screenFor(id), art: 'wreckers' } };
       },
 
-      // Whose move the game is waiting for (a dropped phone here can be waited for, not skipped).
+      // Whose move the game needs: the TV waits for these if their phone drops (votes are left out:
+      // a majority decides those, and a missing vote counts as Aye).
       waitingOn() {
         if (st.phase === 'propose') return [captainId()];
         if (st.phase === 'voyage') return st.crew.filter((id) => !st.plays.has(id));
