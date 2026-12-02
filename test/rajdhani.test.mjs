@@ -1,11 +1,11 @@
-// Peak Hour: the map, paying for routes, double tracks, drawing, trips, the last round and scoring.
+// Tatkal: the map, paying for routes, double tracks, drawing, trips, the last round and scoring.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import metro from '../server/games/metro.js';
-import { LONG_TRIPS, ROUTES, SHORT_TRIPS, STATIONS } from '../server/games/metro-map.js';
+import rajdhani from '../server/games/rajdhani.js';
+import { LONG_TRIPS, ROUTES, SHORT_TRIPS, STATIONS } from '../server/games/rajdhani-map.js';
 
 const player = (id, bot = false) => ({ id, name: id, color: '#fff', connected: true, bot, input: { x: 0, y: 0, a: false, b: false } });
-const game = (n = 2) => metro.create({ players: new Map(Array.from({ length: n }, (_, i) => [`p${i}`, player(`p${i}`)])) });
+const game = (n = 2) => rajdhani.create({ players: new Map(Array.from({ length: n }, (_, i) => [`p${i}`, player(`p${i}`)])) });
 
 /** Everyone keeps their first two offered trips, so the game moves on to play. */
 function pickAll(g) {
@@ -18,7 +18,7 @@ function pickAll(g) {
   }
 }
 const route = (g, a, b, line) => g._debug.routes.find((r) => r.a === a && r.b === b && (!line || r.line === line));
-const setHand = (g, id, hand) => Object.assign(g._debug.P.get(id).hand, { violet: 0, neem: 0, champa: 0, lotus: 0, lake: 0, gulmohar: 0, auto: 0 }, hand);
+const setHand = (g, id, hand) => Object.assign(g._debug.P.get(id).hand, { jamun: 0, cardamom: 0, turmeric: 0, rose: 0, indigo: 0, chilli: 0, tatkal: 0 }, hand);
 
 test('the map: every route joins two known stations, every station is reachable, trips name real stations', () => {
   const ids = new Set(STATIONS.map((s) => s.id));
@@ -26,7 +26,7 @@ test('the map: every route joins two known stations, every station is reachable,
     assert.ok(ids.has(a) && ids.has(b), `${a}–${b}`);
     assert.ok(len >= 1 && len <= 6);
   }
-  const seen = new Set(['majestic']);
+  const seen = new Set(['delhi']);
   for (let grew = true; grew; ) {
     grew = false;
     for (const [a, b] of ROUTES) if (seen.has(a) !== seen.has(b)) grew = !!seen.add(seen.has(a) ? b : a);
@@ -55,25 +55,25 @@ test('deals four cards and four trips (one long) each; play starts once everyone
   assert.ok(g._debug.order.every((p) => g._debug.P.get(p).trips.length === 2));
 });
 
-test('paying: a line route takes its line (Autos fill in), a grey route any one line', () => {
+test('paying: a line route takes its line (Tatkal cards fill in), a grey route any one line', () => {
   const g = game();
   pickAll(g);
   const id = g.snapshot().turn;
-  const champa = route(g, 'majestic', 'cubbon', 'champa'); // 2 cars
-  setHand(g, id, { champa: 1, lake: 3 });
-  assert.equal(g._debug.payments(id, champa).length, 0);
-  setHand(g, id, { champa: 1, auto: 1 });
-  assert.deepEqual(g._debug.payments(id, champa).map((p) => [p.line, p.n, p.autos]), [['champa', 1, 1]]);
-  const grey = route(g, 'majestic', 'cubbon', 'grey');
-  setHand(g, id, { lake: 2, violet: 1, auto: 2 });
-  assert.deepEqual(g._debug.payments(id, grey).map((p) => [p.line, p.autos]), [['lake', 0], ['violet', 1], [null, 2]]);
+  const turmeric = route(g, 'delhi', 'jaipur', 'turmeric'); // 2 coaches
+  setHand(g, id, { turmeric: 1, indigo: 3 });
+  assert.equal(g._debug.payments(id, turmeric).length, 0);
+  setHand(g, id, { turmeric: 1, tatkal: 1 });
+  assert.deepEqual(g._debug.payments(id, turmeric).map((p) => [p.line, p.n, p.autos]), [['turmeric', 1, 1]]);
+  const grey = route(g, 'delhi', 'jaipur', 'grey');
+  setHand(g, id, { indigo: 2, jamun: 1, tatkal: 2 });
+  assert.deepEqual(g._debug.payments(id, grey).map((p) => [p.line, p.autos]), [['indigo', 0], ['jamun', 1], [null, 2]]);
 
   g.onAction(id, { key: 'route', value: grey.id });
-  g.onAction(id, { key: 'pay', value: 'violet' });
+  g.onAction(id, { key: 'pay', value: 'jamun' });
   g.onAction(id, { key: 'build' });
   assert.equal(grey.owner, id);
   const me = g._debug.P.get(id);
-  assert.deepEqual([me.hand.lake, me.hand.violet, me.hand.auto], [2, 0, 1]);
+  assert.deepEqual([me.hand.indigo, me.hand.jamun, me.hand.tatkal], [2, 0, 1]);
   assert.equal(me.cars, 28);
   assert.equal(me.points, 2);
   assert.notEqual(g.snapshot().turn, id);
@@ -83,63 +83,63 @@ test('double tracks: never both for one player; only one at all with 2–3 playe
   for (const n of [2, 4]) {
     const g = game(n);
     pickAll(g);
-    const [a, b] = [route(g, 'majestic', 'cubbon', 'grey'), route(g, 'majestic', 'cubbon', 'champa')];
+    const [a, b] = [route(g, 'delhi', 'jaipur', 'grey'), route(g, 'delhi', 'jaipur', 'turmeric')];
     const first = g.snapshot().turn;
-    setHand(g, first, { champa: 5 });
-    assert.equal(g._debug.build(first, a.id, 'champa'), null);
-    for (const id of g._debug.order) setHand(g, id, { champa: 5 });
+    setHand(g, first, { turmeric: 5 });
+    assert.equal(g._debug.build(first, a.id, 'turmeric'), null);
+    for (const id of g._debug.order) setHand(g, id, { turmeric: 5 });
     const second = g.snapshot().turn;
-    assert.equal(g._debug.build(second, b.id, 'champa') === null, n > 3, `${n} players`);
+    assert.equal(g._debug.build(second, b.id, 'turmeric') === null, n > 3, `${n} players`);
     // The first player can never take the other track.
     g._debug.st.turn = g._debug.order.indexOf(first);
-    if (!b.owner) assert.match(g._debug.build(first, b.id, 'champa'), /other track|only one/);
+    if (!b.owner) assert.match(g._debug.build(first, b.id, 'turmeric'), /other track|only one/);
   }
 });
 
-test('drawing: two cards a turn; a face-up Auto is the whole turn and can\'t be a second card', () => {
+test('drawing: two cards a turn; a face-up Tatkal card is the whole turn and can\'t be a second card', () => {
   const g = game();
   pickAll(g);
   const { stand, st } = g._debug;
   const id = g.snapshot().turn;
-  stand.splice(0, 5, 'lake', 'auto', 'champa', 'neem', 'violet');
-  const before = g._debug.P.get(id).hand.lake;
+  stand.splice(0, 5, 'indigo', 'tatkal', 'turmeric', 'cardamom', 'jamun');
+  const before = g._debug.P.get(id).hand.indigo;
   g.onAction(id, { key: 'take', value: '0' });
   assert.equal(st.step, 'second');
-  assert.equal(g._debug.P.get(id).hand.lake, before + 1);
-  const autoAt = stand.indexOf('auto');
+  assert.equal(g._debug.P.get(id).hand.indigo, before + 1);
+  const autoAt = stand.indexOf('tatkal');
   if (autoAt >= 0) {
     g.onAction(id, { key: 'take', value: String(autoAt) });
-    assert.equal(g.snapshot().turn, id, 'a face-up Auto as the second card is refused');
+    assert.equal(g.snapshot().turn, id, 'a face-up Tatkal card as the second card is refused');
   }
   g.onAction(id, { key: 'take', value: 'deck' });
   const next = g.snapshot().turn;
   assert.notEqual(next, id);
-  stand.splice(0, 5, 'auto', 'lake', 'lake', 'neem', 'violet');
+  stand.splice(0, 5, 'tatkal', 'indigo', 'indigo', 'cardamom', 'jamun');
   g.onAction(next, { key: 'take', value: '0' });
-  assert.equal(g._debug.P.get(next).hand.auto >= 1, true);
-  assert.equal(g.snapshot().turn, id, 'a face-up Auto ends the turn');
+  assert.equal(g._debug.P.get(next).hand.tatkal >= 1, true);
+  assert.equal(g.snapshot().turn, id, 'a face-up Tatkal card ends the turn');
 });
 
-test('trips are scored at the end; the longest line earns 10; two cars left starts the last round', () => {
+test('trips are scored at the end; the longest line earns 10; two coaches left starts the last round', () => {
   const g = game(2);
   pickAll(g);
   const { P, order, st } = g._debug;
   const [a, b] = order;
-  // Player a joins Majestic to Lalbagh to Koramangala; b builds nothing.
-  P.get(a).trips = [{ id: 'x1', a: 'majestic', b: 'koramangala', points: 9 }, { id: 'x2', a: 'airport', b: 'kengeri', points: 17 }];
+  // Player a joins Delhi to Agra to Lucknow; b builds nothing.
+  P.get(a).trips = [{ id: 'x1', a: 'delhi', b: 'lucknow', points: 9 }, { id: 'x2', a: 'srinagar', b: 'kanyakumari', points: 17 }];
   P.get(b).trips = [{ id: 'x3', a: 'hebbal', b: 'manyata', points: 5 }];
-  for (const [x, y] of [['majestic', 'lalbagh'], ['lalbagh', 'koramangala']]) {
+  for (const [x, y] of [['delhi', 'agra'], ['agra', 'lucknow']]) {
     st.turn = order.indexOf(a);
-    setHand(g, a, { gulmohar: 2, lake: 2 });
-    assert.equal(g._debug.build(a, route(g, x, y).id, route(g, x, y).line === 'grey' ? 'lake' : route(g, x, y).line), null);
+    setHand(g, a, { turmeric: 2, indigo: 2 });
+    assert.equal(g._debug.build(a, route(g, x, y).id, route(g, x, y).line === 'grey' ? 'indigo' : route(g, x, y).line), null);
   }
-  assert.ok(g._debug.joined(a, 'majestic', 'koramangala'));
+  assert.ok(g._debug.joined(a, 'delhi', 'lucknow'));
   assert.equal(g._debug.longestLine(a), 4);
-  // Down to two cars: everyone gets one more turn, then it's over.
+  // Down to two coaches: everyone gets one more turn, then it's over.
   st.turn = order.indexOf(a);
   P.get(a).cars = 4;
-  setHand(g, a, { champa: 2 });
-  g._debug.build(a, route(g, 'lalbagh', 'jayanagar').id, 'champa');
+  setHand(g, a, { rose: 2 });
+  g._debug.build(a, route(g, 'jaipur', 'udaipur').id, 'rose');
   assert.equal(st.lastTurns, 2);
   g.onAction(b, { key: 'take', value: 'deck' });
   g.onAction(b, { key: 'take', value: 'deck' });

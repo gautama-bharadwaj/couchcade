@@ -1,42 +1,42 @@
-// Peak Hour: build Bengaluru's metro. Everyone shares one map of the city on the TV; each phone
-// holds that player's line cards and secret trips.
+// Rajdhani: link India by rail. Everyone shares one map of the country on the TV; each phone holds
+// that player's line cards and secret trips.
 //
-// Cards (86): 12 of each of the six lines (Jacaranda, Neem, Champa, Lotus, Lake, Gulmohar) and 14
-// Autos, which stand in for any line. Five cards lie face up at the card stand.
+// Cards (86): 12 of each of the six lines (Jamun, Cardamom, Turmeric, Rose, Indigo, Chilli) and
+// 14 Tatkal cards, which stand in for any line. Five cards lie face up at the card stand.
 // On your turn, do one thing:
-//   Take two cards: from the stand or the top of the deck. A face-up Auto counts as both, and
-//     can't be your second card.
-//   Build a route: pay as many cards of its line as it has cars (Autos fill in; a grey route takes
-//     any one line), and put your metro cars on it. You score at once: 1, 2, 4, 7, 10 or 15 points
-//     for 1–6 cars.
+//   Take two cards: from the stand or the top of the deck. A face-up Tatkal card counts as both,
+//     and can't be your second card.
+//   Build a route: pay as many cards of its line as it has coaches (Tatkal cards fill in; a grey
+//     route takes any one line), and put your coaches on it. You score at once: 1, 2, 4, 7, 10 or
+//     15 points for 1–6 coaches.
 //   Take new trips: draw three, keep at least one.
-// Some busy corridors have two tracks. One player can't build both, and with 2–3 players only one
+// Some busy lines have two tracks. One player can't build both, and with 2–3 players only one
 // of the two can be built.
-// Trips: join the two stations with your own routes by the end for their points; any you haven't
+// Trips: join the two cities with your own routes by the end for their points; any you haven't
 // joined cost you their points instead. Everyone starts with one long trip and three short ones and
 // keeps at least two.
-// When someone ends a turn with 2 cars or fewer, everyone (them too) gets one last turn. Then trips
-// are scored, and the longest unbroken line of routes earns 10 more. Most points wins.
+// When someone ends a turn with 2 coaches or fewer, everyone (them too) gets one last turn. Then
+// trips are scored, and the longest unbroken line of routes earns 10 more. Most points wins.
 // Bots (lobby "Add bot") play from the bot section below.
 
-import { LONG_TRIPS, ROUTES, SHORT_TRIPS, STATIONS } from './metro-map.js';
+import { LONG_TRIPS, ROUTES, SHORT_TRIPS, STATIONS } from './rajdhani-map.js';
 
 export const LINES = [
-  { id: 'violet', label: 'Jacaranda', color: '#8f5bd8' },
-  { id: 'neem', label: 'Neem', color: '#3c9a4a' },
-  { id: 'champa', label: 'Champa', color: '#f0b21c' },
-  { id: 'lotus', label: 'Lotus', color: '#e9679f' },
-  { id: 'lake', label: 'Lake', color: '#2f84d6' },
-  { id: 'gulmohar', label: 'Gulmohar', color: '#e0512b' },
+  { id: 'jamun', label: 'Jamun', color: '#8f5bd8' },
+  { id: 'cardamom', label: 'Cardamom', color: '#3c9a4a' },
+  { id: 'turmeric', label: 'Turmeric', color: '#f0b21c' },
+  { id: 'rose', label: 'Rose', color: '#e9679f' },
+  { id: 'indigo', label: 'Indigo', color: '#2f84d6' },
+  { id: 'chilli', label: 'Chilli', color: '#e0512b' },
 ];
 const lineById = new Map(LINES.map((l) => [l.id, l]));
 const LINE_IDS = LINES.map((l) => l.id);
 const PER_LINE = 12;
-const AUTOS = 14;
+const WILDS = 14; // Tatkal cards
 const STAND = 5;
 const START_CARDS = 4;
 const CARS = 30;
-const LAST_ROUND_AT = 2; // cars left that start the last round
+const LAST_ROUND_AT = 2; // coaches left that start the last round
 const POINTS = [0, 1, 2, 4, 7, 10, 15]; // by route length
 const LONGEST_BONUS = 10;
 const TURN_SECONDS = 75;
@@ -47,25 +47,25 @@ const END_SECONDS = 22; // the final scores stay up this long
 const stationById = new Map(STATIONS.map((s) => [s.id, s]));
 const sname = (id) => stationById.get(id)?.name ?? id;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const cardLabel = (c) => (c === 'auto' ? 'Auto' : lineById.get(c)?.label ?? c);
+const cardLabel = (c) => (c === 'tatkal' ? 'Tatkal' : lineById.get(c)?.label ?? c);
 const routeName = (r) => `${sname(r.a)} – ${sname(r.b)}`;
 
 export default {
-  id: 'metro',
-  title: 'Peak Hour',
+  id: 'rajdhani',
+  title: 'Rajdhani',
   tab: 'board',
-  icon: '🚇',
-  description: 'Build Bengaluru\'s metro. Collect line cards, lay track across the city, and finish your secret trips.',
+  icon: '🚂',
+  description: 'Link India by rail. Collect line cards, lay track from Srinagar to Kanyakumari, and finish your secret trips.',
   minPlayers: 2,
   maxPlayers: 5,
   controller: { type: 'screens' },
-  // How to play, shown on the TV at the start (host can skip). Pictures: public/tv/games/rules/metro.js.
+  // How to play, shown on the TV at the start (host can skip). Pictures: public/tv/games/rules/rajdhani.js.
   rules: [
-    { art: 'goal', title: 'Build the city\'s metro', text: 'Lay your metro cars between stations across Bengaluru. Score points for every route you build, and for the secret trips you finish.' },
-    { art: 'draw', title: 'Collect line cards', text: 'On your turn, take two cards from the stand or the deck. An Auto goes on any line, but a face-up Auto is your whole turn.' },
-    { art: 'build', title: 'Or build a route', text: 'Pay one card of the route\'s line for every car. A grey route takes any one line. Longer routes score far more.' },
-    { art: 'trips', title: 'Finish your trips', text: 'Your phone shows your secret trips. Join both stations with your own routes to score them. Any you miss count against you.' },
-    { art: 'end', title: 'The last round', text: 'When someone is down to two cars, everyone gets one more turn. The longest unbroken line earns ten more points.' },
+    { art: 'goal', title: 'Link India by rail', text: 'Lay your train coaches between cities across India. Score points for every route you build, and for the secret trips you finish.' },
+    { art: 'draw', title: 'Collect line cards', text: 'On your turn, take two cards from the stand or the deck. A Tatkal card goes on any line, but a face-up Tatkal card is your whole turn.' },
+    { art: 'build', title: 'Or build a route', text: 'Pay one card of the route\'s line for every coach. A grey route takes any one line. Longer routes score far more.' },
+    { art: 'trips', title: 'Finish your trips', text: 'Your phone shows your secret trips. Join both cities with your own routes to score them. Any you miss count against you.' },
+    { art: 'end', title: 'The last round', text: 'When someone is down to two coaches, everyone gets one more turn. The longest unbroken line earns ten more points.' },
   ],
 
   create({ players }) {
@@ -93,7 +93,7 @@ export default {
     const trip = ([a, b, points], long = false) => ({ id: `t${nextTrip++}`, a, b, points, long });
     let deck = [];
     for (const l of LINE_IDS) for (let i = 0; i < PER_LINE; i++) deck.push(l);
-    for (let i = 0; i < AUTOS; i++) deck.push('auto');
+    for (let i = 0; i < WILDS; i++) deck.push('tatkal');
     deck = shuffle(deck);
     let discard = [];
     let tripDeck = shuffle(SHORT_TRIPS.map((t) => trip(t)));
@@ -101,7 +101,7 @@ export default {
 
     const P = new Map(
       order.map((id) => [id, {
-        hand: Object.fromEntries([...LINE_IDS, 'auto'].map((c) => [c, 0])),
+        hand: Object.fromEntries([...LINE_IDS, 'tatkal'].map((c) => [c, 0])),
         cars: CARS,
         trips: [],
         offer: null, // { trips, min, keep: Set } while choosing
@@ -142,7 +142,7 @@ export default {
       return deck.pop() ?? null;
     }
 
-    /** Fill the stand to five; three Autos face up and it's swept and dealt again (a few times at most). */
+    /** Fill the stand to five; three Tatkal cards face up and it's swept and dealt again (a few times at most). */
     function fillStand() {
       for (let tries = 0; tries < 4; tries++) {
         while (stand.length < STAND) {
@@ -150,8 +150,8 @@ export default {
           if (!c) break;
           stand.push(c);
         }
-        if (stand.filter((c) => c === 'auto').length < 3) return;
-        // Only sweep when there are other cards to deal; otherwise the Autos stay.
+        if (stand.filter((c) => c === 'tatkal').length < 3) return;
+        // Only sweep when there are other cards to deal; otherwise the Tatkal cards stay.
         if (deck.length + discard.length < STAND) return;
         discard.push(...stand.splice(0));
       }
@@ -165,22 +165,22 @@ export default {
       const t = r.twin && routeById.get(r.twin);
       if (t?.owner === id) return 'You already built the other track here.';
       if (t?.owner && fewPlayers) return `With ${order.length} players, only one of these two tracks can be built.`;
-      if (P.get(id).cars < r.len) return `You need ${plural(r.len, 'car')} and have ${P.get(id).cars}.`;
+      if (P.get(id).cars < r.len) return `You need ${plural(r.len, 'coach', 'coaches')} and have ${P.get(id).cars}.`;
       return null;
     }
 
-    /** Ways to pay for a route: [{ id, line, n, autos }], fewest Autos first. */
+    /** Ways to pay for a route: [{ id, line, n, autos }], fewest Tatkal cards first. */
     function payments(id, r) {
       const hand = P.get(id).hand;
       const out = [];
       for (const line of r.line === 'grey' ? LINE_IDS : [r.line]) {
         const n = Math.min(hand[line], r.len);
-        if (n > 0 && hand.auto >= r.len - n) out.push({ id: line, line, n, autos: r.len - n });
+        if (n > 0 && hand.tatkal >= r.len - n) out.push({ id: line, line, n, autos: r.len - n });
       }
-      if (hand.auto >= r.len) out.push({ id: 'auto', line: null, n: 0, autos: r.len });
+      if (hand.tatkal >= r.len) out.push({ id: 'rajdhani', line: null, n: 0, autos: r.len });
       return out.sort((x, y) => x.autos - y.autos || hand[y.line] - hand[x.line]);
     }
-    const payLabel = (p) => [p.n ? `${p.n} ${cardLabel(p.line)}` : '', p.autos ? plural(p.autos, 'Auto') : ''].filter(Boolean).join(' + ');
+    const payLabel = (p) => [p.n ? `${p.n} ${cardLabel(p.line)}` : '', p.autos ? plural(p.autos, 'Tatkal card') : ''].filter(Boolean).join(' + ');
     const canBuild = (id, r) => !blocked(id, r) && payments(id, r).length > 0;
 
     function build(id, rid, payId) {
@@ -192,16 +192,16 @@ export default {
       if (!pay) return 'You don\'t have the cards for that route.';
       const me = P.get(id);
       if (pay.line) me.hand[pay.line] -= pay.n;
-      me.hand.auto -= pay.autos;
+      me.hand.tatkal -= pay.autos;
       for (let i = 0; i < pay.n; i++) discard.push(pay.line);
-      for (let i = 0; i < pay.autos; i++) discard.push('auto');
+      for (let i = 0; i < pay.autos; i++) discard.push('tatkal');
       r.owner = id;
       me.cars -= r.len;
       me.points += POINTS[r.len];
       const done = me.trips.filter((t) => !t.done && joined(id, t.a, t.b));
       for (const t of done) t.done = true;
       say(`${name(id)} built ${routeName(r)} (+${POINTS[r.len]})`);
-      endTurn({ kind: 'build', by: id, route: r.id, paid: [...Array(pay.n).fill(pay.line), ...Array(pay.autos).fill('auto')], points: POINTS[r.len], trips: done.length });
+      endTurn({ kind: 'build', by: id, route: r.id, paid: [...Array(pay.n).fill(pay.line), ...Array(pay.autos).fill('tatkal')], points: POINTS[r.len], trips: done.length });
       return null;
     }
 
@@ -224,7 +224,7 @@ export default {
       return false;
     }
 
-    /** Length (in cars) of this player's longest unbroken line: a path that uses each route once. */
+    /** Length (in coaches) of this player's longest unbroken line: a path that uses each route once. */
     function longestLine(id) {
       const mine = routes.filter((r) => r.owner === id);
       let best = 0;
@@ -254,27 +254,27 @@ export default {
         const i = Number(from);
         if (!Number.isInteger(i) || i < 0 || i >= stand.length) return 'Pick a card.';
         card = stand[i];
-        if (card === 'auto' && st.step === 'second') return 'A face-up Auto can\'t be your second card.';
+        if (card === 'tatkal' && st.step === 'second') return 'A face-up Tatkal card can\'t be your second card.';
         stand.splice(i, 1);
         fillStand();
       }
       me.hand[card]++;
       const faceUp = from !== 'deck';
       const move = { kind: 'take', by: id, card: faceUp ? card : null, from: faceUp ? Number(from) : 'deck', second: st.step === 'second' };
-      if (st.step === 'start' && !(faceUp && card === 'auto') && canTakeSecond()) {
+      if (st.step === 'start' && !(faceUp && card === 'tatkal') && canTakeSecond()) {
         st.step = 'second';
         st.last = { ...move, seq: ++seq };
         st.passes = 0;
         botWait = clock + rand(0.9, 1.6);
         return null;
       }
-      say(`${name(id)} took ${faceUp && card === 'auto' && !move.second ? 'a face-up Auto' : move.second ? 'two cards' : 'a card'}`);
+      say(`${name(id)} took ${faceUp && card === 'tatkal' && !move.second ? 'a face-up Tatkal card' : move.second ? 'two cards' : 'a card'}`);
       endTurn(move);
       return null;
     }
 
     /** Is there anything to take as a second card? */
-    const canTakeSecond = () => deck.length + discard.length > 0 || stand.some((c) => c !== 'auto');
+    const canTakeSecond = () => deck.length + discard.length > 0 || stand.some((c) => c !== 'tatkal');
     const canTakeAny = () => deck.length + discard.length > 0 || stand.length > 0;
 
     function offerTrips(id) {
@@ -330,7 +330,7 @@ export default {
         st.lastTurns = order.length;
         st.lastBy = id;
         st.last.lastRound = true;
-        say(`${name(id)} has ${plural(P.get(id).cars, 'car')} left: last round!`);
+        say(`${name(id)} has ${plural(P.get(id).cars, 'coach', 'coaches')} left: last round!`);
       }
       if (st.lastTurns === 0 || st.passes >= order.length * 2) return finish();
       st.turn = (st.turn + 1) % order.length;
@@ -376,7 +376,7 @@ export default {
         return keepTrips(id);
       }
       for (let i = 0; i < 2 && current() === id && st.phase === 'play'; i++) {
-        const from = deck.length + discard.length ? 'deck' : stand.findIndex((c) => c !== 'auto' || st.step === 'start');
+        const from = deck.length + discard.length ? 'deck' : stand.findIndex((c) => c !== 'tatkal' || st.step === 'start');
         if (from === -1 || takeCard(id, String(from))) break;
       }
       if (current() !== id || st.phase !== 'play') return;
@@ -396,7 +396,7 @@ export default {
     // A planner: for each unfinished trip it finds the cheapest way to join the stations (its own
     // routes are free, routes it can't build are walls), then builds the needed routes it can pay
     // for, longest first, and otherwise takes the cards those routes need. With every trip done
-    // it builds long routes for points, and draws more trips while it has cars to spare.
+    // it builds long routes for points, and draws more trips while it has coaches to spare.
     let botWait = 0;
 
     /** Cheapest path for this player between two stations: { cost, need: [route] } or null. */
@@ -485,14 +485,14 @@ export default {
       let pickAt = -1;
       let best = 0;
       stand.forEach((c, i) => {
-        if (c === 'auto') {
+        if (c === 'tatkal') {
           if (st.step === 'start' && needs.some(({ r }) => r.len >= 4) && Math.random() < 0.5 && best < 2.5) [pickAt, best] = [i, 2.5];
           return;
         }
         const w = want.get(c) ?? 0;
         if (w > best) [pickAt, best] = [i, w];
       });
-      const err = takeCard(id, pickAt >= 0 && best >= 1 ? String(pickAt) : deck.length + discard.length ? 'deck' : String(stand.findIndex((c) => c !== 'auto' || st.step === 'start')));
+      const err = takeCard(id, pickAt >= 0 && best >= 1 ? String(pickAt) : deck.length + discard.length ? 'deck' : String(stand.findIndex((c) => c !== 'tatkal' || st.step === 'start')));
       if (err) autoMove(false);
     }
 
@@ -503,7 +503,7 @@ export default {
       const greyLine = LINE_IDS.reduce((b, l) => (hand[l] > hand[b] ? l : b), LINE_IDS[0]);
       for (const { r, n } of needs) {
         const line = r.line === 'grey' ? greyLine : r.line;
-        const short = Math.max(0, r.len - hand[line] - hand.auto);
+        const short = Math.max(0, r.len - hand[line] - hand.tatkal);
         if (short > 0) want.set(line, (want.get(line) ?? 0) + 1 + n + (r.line === 'grey' ? 0 : 1));
       }
       // With nothing needed, collect toward whatever it holds most of (long routes later).
@@ -552,14 +552,14 @@ export default {
     const handTally = (id) => ({
       key: 'hand',
       locked: true,
-      groups: [{ id: 'h', rows: [...LINE_IDS, 'auto'].map((c) => ({ id: c, label: cardLabel(c), art: c, value: P.get(id).hand[c] })) }],
+      groups: [{ id: 'h', rows: [...LINE_IDS, 'tatkal'].map((c) => ({ id: c, label: cardLabel(c), art: c, value: P.get(id).hand[c] })) }],
     });
 
     function offerScreen(id) {
       const me = P.get(id);
       const o = me.offer;
-      const s = { art: 'metro', title: st.phase === 'pick' ? 'Pick your trips' : 'New trips' };
-      s.lines = [`Keep at least ${o.min}. Join both stations with your own routes by the end to score a trip; any you keep and miss count against you.`];
+      const s = { art: 'rajdhani', title: st.phase === 'pick' ? 'Pick your trips' : 'New trips' };
+      s.lines = [`Keep at least ${o.min}. Join both cities with your own routes by the end to score a trip; any you keep and miss count against you.`];
       if (me.trips.length) s.cards = me.trips.map((t) => tripCard(id, t));
       s.choose = {
         key: 'keep',
@@ -582,7 +582,7 @@ export default {
       const me = P.get(id);
       if (st.phase === 'over') {
         const f = st.final;
-        const s = { art: 'metro', title: f.winner === id ? 'You win!' : f.winner ? `${name(f.winner)} wins` : 'A tie!' };
+        const s = { art: 'rajdhani', title: f.winner === id ? 'You win!' : f.winner ? `${name(f.winner)} wins` : 'A tie!' };
         s.cards = f.rows.map((r) => ({
           label: `${r.id === id ? 'You' : r.name}: ${r.total}`,
           sub: `Routes ${r.routes} · Trips ${r.tripPoints >= 0 ? '+' : ''}${r.tripPoints} (${r.tripsDone.length} done${r.tripsMissed.length ? `, ${r.tripsMissed.length} missed` : ''})${r.bonus ? ` · Longest line +${r.bonus}` : ''}`,
@@ -591,10 +591,10 @@ export default {
         return s;
       }
       if (me.offer) return offerScreen(id);
-      if (st.phase === 'pick') return { art: 'metro', title: 'Trips picked', lines: ['Waiting for everyone to pick their trips…'], tally: handTally(id), cards: me.trips.map((t) => tripCard(id, t)) };
+      if (st.phase === 'pick') return { art: 'rajdhani', title: 'Trips picked', lines: ['Waiting for everyone to pick their trips…'], tally: handTally(id), cards: me.trips.map((t) => tripCard(id, t)) };
 
       const myTurn = current() === id;
-      const s = { art: 'metro', lines: [] };
+      const s = { art: 'rajdhani', lines: [] };
       s.title = myTurn ? (st.step === 'second' ? 'Take one more card' : 'Your turn') : `${name(current())}'s turn`;
       if (st.lastTurns != null) s.tag = { label: myTurn ? 'Your last turn!' : 'Last round', color: '#e0512b' };
       if (myTurn) s.timer = { left: Math.max(0, st.left), limit: TURN_SECONDS };
@@ -607,16 +607,16 @@ export default {
         if (r) {
           const why = blocked(id, r);
           const opts = why ? [] : payments(id, r);
-          s.lines.push(`${routeName(r)}: ${plural(r.len, 'car')}, ${r.line === 'grey' ? 'any one line' : `${cardLabel(r.line)} line`}, +${POINTS[r.len]} points.`);
+          s.lines.push(`${routeName(r)}: ${plural(r.len, 'coach', 'coaches')}, ${r.line === 'grey' ? 'any one line' : `${cardLabel(r.line)} line`}, +${POINTS[r.len]} points.`);
           if (why) s.lines.push(why);
-          else if (!opts.length) s.lines.push(`You need ${r.len} ${r.line === 'grey' ? 'cards of one line' : `${cardLabel(r.line)} cards`} (Autos help).`);
-          else if (opts.length > 1) s.choose = { key: 'pay', options: opts.map((p) => ({ id: p.id, label: `Pay ${payLabel(p)}`, art: p.line ?? 'auto' })), selected: pick.pay ?? opts[0].id };
+          else if (!opts.length) s.lines.push(`You need ${r.len} ${r.line === 'grey' ? 'cards of one line' : `${cardLabel(r.line)} cards`} (Tatkal cards help).`);
+          else if (opts.length > 1) s.choose = { key: 'pay', options: opts.map((p) => ({ id: p.id, label: `Pay ${payLabel(p)}`, art: p.line ?? 'tatkal' })), selected: pick.pay ?? opts[0].id };
           else s.lines.push(`Pay ${payLabel(opts[0])}.`);
         } else s.lines.push('Take two cards, or tap a glowing route on the map to build it.');
-      } else if (myTurn) s.lines.push('Take one more card. A face-up Auto can\'t be your second card.');
-      else s.lines.push(`You have ${plural(me.cars, 'car')} left. Plan your next move while you wait.`);
+      } else if (myTurn) s.lines.push('Take one more card. A face-up Tatkal card can\'t be your second card.');
+      else s.lines.push(`You have ${plural(me.cars, 'coach', 'coaches')} left. Plan your next move while you wait.`);
 
-      const takeable = (c) => myTurn && (st.step === 'start' || (st.step === 'second' && c !== 'auto'));
+      const takeable = (c) => myTurn && (st.step === 'start' || (st.step === 'second' && c !== 'tatkal'));
       // With a route picked, the stand steps aside so the payment and Build button sit by the map.
       if (!(myTurn && r)) s.hands = [{
         title: `Card stand · ${plural(deck.length + discard.length, 'card')} in the deck`,
@@ -640,12 +640,12 @@ export default {
       if (myTurn && st.step === 'start') {
         s.actions = [];
         if (r) {
-          s.actions.push({ key: 'build', label: `Build ${plural(r.len, 'car')}`, style: 'primary', disabled: !canBuild(id, r) });
+          s.actions.push({ key: 'build', label: `Build ${plural(r.len, 'coach', 'coaches')}`, style: 'primary', disabled: !canBuild(id, r) });
           s.actions.push({ key: 'cancel', label: 'Cancel', style: 'secondary' });
         }
         s.actions.push({ key: 'trips', label: tripDeck.length ? 'Draw new trips' : 'No trips left', style: 'secondary', disabled: !tripDeck.length });
       }
-      s.footer = `${plural(me.cars, 'car')} left · ${me.points} route points · ${plural(handCount(id), 'card')}`;
+      s.footer = `${plural(me.cars, 'coach', 'coaches')} left · ${me.points} route points · ${plural(handCount(id), 'card')}`;
       return s;
     }
 
@@ -778,7 +778,7 @@ export default {
       results() {
         const rows = st.final?.rows ?? order.map((id) => ({ id, name: name(id), color: color(id), total: P.get(id).points }));
         return {
-          title: st.final ? (st.final.winner ? `${name(st.final.winner)} wins Peak Hour!` : 'A tie!') : 'Game ended',
+          title: st.final ? (st.final.winner ? `${name(st.final.winner)} wins Rajdhani!` : 'A tie!') : 'Game ended',
           standings: rows.map((r) => ({ id: r.id, name: r.name, color: r.color, score: r.total })),
         };
       },

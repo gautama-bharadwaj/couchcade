@@ -1,8 +1,8 @@
-// How-to-play pictures for Peak Hour (steps in server/games/metro.js), drawn with the game's own
-// cards, routes and stations (public/art/metro.js).
+// How-to-play pictures for Rajdhani (steps in server/games/rajdhani.js), drawn with the game's own
+// cards, routes and stations (public/art/rajdhani.js).
 
 import { CREAM, INK, SERIF, outlined, ribbon } from '../../../art/cards.js';
-import { drawLineCard, drawRoute, drawStation, drawStationName, drawTicket } from '../../../art/metro.js';
+import { drawLineCard, drawRoute, drawStation, drawStationName, drawTicket } from '../../../art/rajdhani.js';
 import { ease, label, lerp, seg } from './kit.js';
 
 const RED = '#ff5a5f';
@@ -34,20 +34,20 @@ function stations(ctx, list, k = 1.3) {
   for (const [x, y, name, side] of list) if (name) drawStationName(ctx, x, y, name, side, k, 22);
 }
 
-// A small map where routes fill with two players' cars.
+// A small map where routes fill with two players' coaches.
 function goal(ctx, t, cx, cy) {
   paper(ctx, cx - 430, cy - 200, 860, 400);
   const S = { maj: [cx - 290, cy + 10], cub: [cx - 90, cy - 70], mg: [cx + 100, cy - 40], ind: [cx + 290, cy - 90], kor: [cx + 120, cy + 120], lal: [cx - 120, cy + 110] };
-  const R = [['maj', 'cub', 3, 'champa', RED, 0.5], ['cub', 'mg', 2, 'grey', RED, 1.6], ['mg', 'ind', 3, 'lake', BLUE, 2.4], ['maj', 'lal', 2, 'neem', BLUE, 3.4], ['lal', 'kor', 3, 'grey', null], ['mg', 'kor', 2, 'lotus', null]];
+  const R = [['maj', 'cub', 3, 'turmeric', RED, 0.5], ['cub', 'mg', 2, 'grey', RED, 1.6], ['mg', 'ind', 3, 'indigo', BLUE, 2.4], ['maj', 'lal', 2, 'cardamom', BLUE, 3.4], ['lal', 'kor', 3, 'grey', null], ['mg', 'kor', 2, 'rose', null]];
   for (const [a, b, len, line, owner, at] of R) {
     drawRoute(ctx, ...S[a], ...S[b], len, 1.3, { line, owner: owner && t > at ? owner : null, grow: owner ? seg(t, at, at + 0.8) : 1 });
   }
-  stations(ctx, [[...S.maj, 'Majestic', 'l'], [...S.cub, 'Cubbon Park', 't'], [...S.mg, 'MG Road', 't'], [...S.ind, 'Indiranagar', 't'], [...S.kor, 'Koramangala', 'r'], [...S.lal, 'Lalbagh', 'l']]);
+  stations(ctx, [[...S.maj, 'Jaipur', 'l'], [...S.cub, 'Delhi', 't'], [...S.mg, 'Lucknow', 't'], [...S.ind, 'Patna', 't'], [...S.kor, 'Varanasi', 'r'], [...S.lal, 'Agra', 'l']]);
 }
 
-// Five cards at the stand; two fly to your hand. Then a face-up Auto is a whole turn.
+// Five cards at the stand; two fly to your hand. Then a face-up Tatkal card is a whole turn.
 function draw(ctx, t, cx, cy) {
-  const stand = ['lake', 'champa', 'auto', 'violet', 'neem'];
+  const stand = ['indigo', 'turmeric', 'tatkal', 'jamun', 'cardamom'];
   const sx = (i) => cx - 330 + i * 96;
   const handAt = { x: cx + 300, y: cy + 40 };
   label(ctx, 'Card stand', cx - 140, cy - 140, 1, '#ffe8c2', 26);
@@ -64,24 +64,24 @@ function draw(ctx, t, cx, cy) {
     if (e <= 0) return;
     const from = i >= 0 ? { x: sx(i), y: cy - 50 } : { x: cx + 150, y: cy - 50 };
     const to = { x: handAt.x + k * 40, y: handAt.y + 60 };
-    drawLineCard(ctx, i >= 0 ? stand[i] : 'lake', lerp(from.x, to.x, e), lerp(from.y, to.y, e) - Math.sin(e * Math.PI) * 80, CW, CH);
+    drawLineCard(ctx, i >= 0 ? stand[i] : 'indigo', lerp(from.x, to.x, e), lerp(from.y, to.y, e) - Math.sin(e * Math.PI) * 80, CW, CH);
   });
   label(ctx, 'Take two', handAt.x + 20, cy - 60, seg(t, 2.6, 3), '#ffe8c2', 30);
   if (t > 3.4) {
     const e = ease(seg(t, 4.2, 4.9));
-    if (e > 0) drawLineCard(ctx, 'auto', lerp(sx(2), cx - 140, e), lerp(cy - 50, cy + 120, e), CW, CH);
-    label(ctx, 'A face-up Auto counts as both', cx - 140, cy + 200, seg(t, 4.6, 5), '#ffd166', 26);
+    if (e > 0) drawLineCard(ctx, 'tatkal', lerp(sx(2), cx - 140, e), lerp(cy - 50, cy + 120, e), CW, CH);
+    label(ctx, 'A face-up Tatkal card counts as both', cx - 140, cy + 200, seg(t, 4.6, 5), '#ffd166', 26);
   }
 }
 
-// Three Champa cards pay for a three-car Champa route; it fills and scores 4.
+// Three Turmeric cards pay for a three-coach Turmeric route; it fills and scores 4.
 function build(ctx, t, cx, cy) {
   paper(ctx, cx - 420, cy - 190, 840, 260);
   const a = [cx - 300, cy - 60];
   const b = [cx + 300, cy - 60];
   const filled = t > 2.2;
-  drawRoute(ctx, ...a, ...b, 3, 1.6, { line: 'champa', owner: filled ? RED : null, grow: seg(t, 2.2, 3.2) });
-  stations(ctx, [[...a, 'Majestic', 'b'], [...b, 'Cubbon Park', 'b']], 1.6);
+  drawRoute(ctx, ...a, ...b, 3, 1.6, { line: 'turmeric', owner: filled ? RED : null, grow: seg(t, 2.2, 3.2) });
+  stations(ctx, [[...a, 'Ahmedabad', 'b'], [...b, 'Mumbai', 'b']], 1.6);
   for (let i = 0; i < 3; i++) {
     const at = 0.5 + i * 0.4;
     const e = ease(seg(t, at, at + 0.8));
@@ -89,19 +89,19 @@ function build(ctx, t, cx, cy) {
     if (fade <= 0) continue;
     ctx.save();
     ctx.globalAlpha = fade;
-    drawLineCard(ctx, 'champa', lerp(cx - 120 + i * 110, cx - 150 + i * 150, e), lerp(cy + 170, cy - 60, e), CW, CH);
+    drawLineCard(ctx, 'turmeric', lerp(cx - 120 + i * 110, cx - 150 + i * 150, e), lerp(cy + 170, cy - 60, e), CW, CH);
     ctx.restore();
   }
   if (t > 3.2) outlined(ctx, '+4', cx, cy - 140 - seg(t, 3.2, 3.8) * 20, { size: 64, color: '#ffd166', stroke: INK, font: SERIF, line: 8 });
-  label(ctx, '1 car: 1 · 2: 2 · 3: 4 · 4: 7 · 5: 10 · 6: 15', cx, cy + 180, seg(t, 3.8, 4.3), '#ffe8c2', 28);
+  label(ctx, '1 coach: 1 · 2: 2 · 3: 4 · 4: 7 · 5: 10 · 6: 15', cx, cy + 180, seg(t, 3.8, 4.3), '#ffe8c2', 28);
 }
 
-// A trip ticket, and the routes that join its two stations lighting up.
+// A trip ticket, and the routes that join its two cities lighting up.
 function trips(ctx, t, cx, cy) {
-  drawTicket(ctx, cx - 300, cy - 40, 260, 160, 'Majestic', 'Indiranagar', 7, { done: t > 3.6 });
+  drawTicket(ctx, cx - 300, cy - 40, 260, 160, 'Delhi', 'Kolkata', 11, { done: t > 3.6 });
   paper(ctx, cx - 120, cy - 180, 560, 300);
-  const S = [[cx - 60, cy + 20, 'Majestic', 'b'], [cx + 110, cy - 90, 'Cubbon Park', 't'], [cx + 250, cy + 40, 'MG Road', 'b'], [cx + 380, cy - 90, 'Indiranagar', 't']];
-  const steps = [[0, 1, 'violet', 1.0], [1, 2, 'grey', 1.9], [2, 3, 'lake', 2.8]];
+  const S = [[cx - 60, cy + 20, 'Delhi', 'b'], [cx + 110, cy - 90, 'Lucknow', 't'], [cx + 250, cy + 40, 'Patna', 'b'], [cx + 380, cy - 90, 'Kolkata', 't']];
+  const steps = [[0, 1, 'jamun', 1.0], [1, 2, 'grey', 1.9], [2, 3, 'indigo', 2.8]];
   for (const [i, j, line, at] of steps) drawRoute(ctx, S[i][0], S[i][1], S[j][0], S[j][1], 2, 1.2, { line, owner: t > at ? RED : null, grow: seg(t, at, at + 0.6) });
   for (const [x, y] of [S[0], S[3]]) {
     ctx.fillStyle = 'rgba(214,48,42,.35)';
@@ -110,13 +110,13 @@ function trips(ctx, t, cx, cy) {
     ctx.fill();
   }
   stations(ctx, S, 1.2);
-  label(ctx, t > 3.6 ? 'Joined: +7 at the end' : 'Missed trips cost their points', cx, cy + 190, seg(t, 0.4, 0.8), t > 3.6 ? '#8ef0a8' : '#ffe8c2', 30);
+  label(ctx, t > 3.6 ? 'Joined: +11 at the end' : 'Missed trips cost their points', cx, cy + 190, seg(t, 0.4, 0.8), t > 3.6 ? '#8ef0a8' : '#ffe8c2', 30);
 }
 
-// Two cars left: last round. Then the longest line gets +10.
+// Two coaches left: last round. Then the longest line gets +10.
 function end(ctx, t, cx, cy) {
   const n = t < 1.2 ? 4 : t < 2 ? 3 : 2;
-  outlined(ctx, `${n} cars left`, cx - 220, cy - 110, { size: 54, color: n <= 2 ? '#ff7a6b' : CREAM, stroke: INK, font: SERIF, line: 8 });
+  outlined(ctx, `${n} coaches left`, cx - 220, cy - 110, { size: 54, color: n <= 2 ? '#ff7a6b' : CREAM, stroke: INK, font: SERIF, line: 8 });
   if (t > 2.2) {
     const e = ease(seg(t, 2.2, 2.7));
     ctx.save();

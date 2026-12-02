@@ -97,12 +97,12 @@ A hidden-team voting game. Most of you are hens; a few are foxes in chicken suit
   <img src="docs/screenshots/henhouse-phone.webp" alt="Tossing one of three cards on a phone in Fox in the Henhouse" height="315">
 </p>
 
-#### Peak Hour · 2–5 players
-Build Bengaluru's metro. The TV shows the city, from the Airport and Yelahanka down to Electronic City and Bannerghatta, with six metro lines between its stations. Collect line cards (an Auto stands in for any line), then lay your metro cars on a route by paying cards of its line; longer routes score far more. Your phone holds your secret trips, like Majestic to Whitefield: join both stations with your own routes by the end to score them, or lose their points. The longest unbroken line earns 10 more.
+#### Rajdhani · 2–5 players
+Link India by rail. The TV shows the whole country, from Srinagar and Amritsar down to Kochi and Kanyakumari, from Bhuj in the west to Guwahati and Imphal in the east, with six train lines between its cities. Collect line cards (a Tatkal card stands in for any line), then lay your train coaches on a route by paying cards of its line; longer routes score far more. Your phone holds your secret trips, like Delhi to Kolkata: join both cities with your own routes by the end to score them, or lose their points. The longest unbroken line earns 10 more.
 
 <p>
-  <img src="docs/screenshots/metro-tv.webp" alt="Peak Hour on the TV: the metro map of Bengaluru with routes being built" width="560">
-  <img src="docs/screenshots/metro-phone.webp" alt="A Peak Hour hand, trips and the map on a phone" height="315">
+  <img src="docs/screenshots/rajdhani-tv.webp" alt="Rajdhani on the TV: a rail map of India with routes being built" width="560">
+  <img src="docs/screenshots/rajdhani-phone.webp" alt="A Rajdhani hand, trips and the map on a phone" height="315">
 </p>
 
 ### Arcade

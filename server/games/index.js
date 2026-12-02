@@ -160,11 +160,11 @@ import tidewake from './tidewake.js';
 import deepdive from './deepdive.js';
 import bazaar from './bazaar.js';
 import henhouse from './henhouse.js';
-import metro from './metro.js';
+import rajdhani from './rajdhani.js';
 import sandbox from './sandbox.js';
 
 // Order within each tab is the order here. The first Board & Card game is picked when the server starts.
-export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, metro, stickup, bumper, sumo, potato, pillowfort, sandbox];
+export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, rajdhani, stickup, bumper, sumo, potato, pillowfort, sandbox];
 
 export const gamesById = new Map(GAMES.map((g) => [g.id, g]));
 

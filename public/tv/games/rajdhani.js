@@ -1,22 +1,21 @@
-// Peak Hour TV: the map of Bengaluru on the left (lakes, parks, landmarks, every station and route,
-// everyone's metro cars), and on the right the card stand, whose turn it is and each player's
-// row: points, cards, cars left and trips. Hands and trips stay on the phones.
+// Rajdhani TV: the map of India on the left (sea, coast, rivers, the Himalaya, landmarks, every city
+// and route, everyone's train coaches), and on the right the card stand, whose turn it is and each
+// player's row: points, cards, coaches left and trips. Hands and trips stay on the phones.
 //
 // The map is drawn at one TV pixel per map unit, as big as the screen allows beside the panel, so
-// station names (19 px serif on a pill) and the line symbols on empty slots read from the couch.
-// Rules are in server/games/metro.js; the drawing of cards, routes and stations is in
-// public/art/metro.js.
+// city names (19 px serif on a pill) and the line symbols on empty slots read from the couch.
+// Rules are in server/games/rajdhani.js; the drawing of cards, routes and cities is in
+// public/art/rajdhani.js.
 //
 // Moves get a little show: taken cards fly from the stand to the player's row and new ones deal in
-// from the deck, a built route fills car by car with a puff at both stations and the paid cards fly
-// off, drawn trips fly to the row as tickets, and the last round and the end get a ribbon. An auto
-// potters round the ring road the whole time.
+// from the deck, a built route fills coach by coach with a puff at both cities and the paid cards
+// fly off, drawn trips fly to the row as tickets, and the last round and the end get a ribbon.
 
 import { CREAM, INK, SERIF, clamp01, darken, ease, easeBack, lighten, outlined, particles, ribbon, roundRect } from '../../art/cards.js';
 import {
-  LANDMARKS, drawAuto, drawBackdrop, drawCar, drawLandmark, drawLineCard, drawRoute, drawStation,
+  LANDMARKS, drawBackdrop, drawCar, drawLandmark, drawLineCard, drawRoute, drawStation,
   drawStationName, drawTicket,
-} from '../../art/metro.js';
+} from '../../art/rajdhani.js';
 
 const MAP = { x: 22, y: 18, w: 1136, h: 864 };
 const OX = 38; // map units -> TV: x + OX, y + OY
@@ -34,7 +33,7 @@ const fx = particles();
 let seen = null;
 let lastNow = 0;
 let bgCache = null;
-let builtAt = new Map(); // route id -> when it was built (performance.now), for the cars arriving
+let builtAt = new Map(); // route id -> when it was built (performance.now), for the coaches arriving
 let flights = []; // { kind: 'card' | 'back' | 'ticket', card?, from, to, at, dur, fade? }
 let standAnim = new Map(); // stand index -> { card, from, at, dur }
 let banner = null; // { text, sub, color, at, dur }
@@ -86,12 +85,12 @@ function onChange(prev, s, now) {
     }, land);
     const big = r.len >= 4;
     say(`+${move.points}`, darken(c, 0.05), `${nameIn(s, by)} builds ${station(s, r.a).name} – ${station(s, r.b).name}${big ? '!' : ''}`, big ? 3200 : 2400);
-    if (move.trips) setTimeout(() => say('Trip complete!', '#3c9a4a', `${nameIn(s, by)} joins a trip's stations`, 2400), 1500);
+    if (move.trips) setTimeout(() => say('Trip complete!', '#3c9a4a', `${nameIn(s, by)} joins a trip's cities`, 2400), 1500);
   }
   if (move.kind === 'tripsDraw') {
     for (let k = 0; k < move.n; k++) flights.push({ kind: 'ticket', from: { x: DECK_POS.x, y: DECK_POS.y + 60 }, to: rowCenter(s, by), at: now + k * 120, dur: 640 });
   }
-  if (move.lastRound) setTimeout(() => say('Last round!', '#c23b22', `${nameIn(s, by)} has ${s.players.find((p) => p.id === by)?.cars} cars left. One more turn each.`, 3600), 900);
+  if (move.lastRound) setTimeout(() => say('Last round!', '#c23b22', `${nameIn(s, by)} has ${s.players.find((p) => p.id === by)?.cars} coaches left. One more turn each.`, 3600), 900);
   if (move.kind === 'over') overAt = now + 1200;
 }
 
@@ -100,7 +99,7 @@ export default {
     const { sfx, say: speak, pick } = audio;
     if (!prev) {
       sfx.chime();
-      speak(pick(['Welcome to Peak Hour! Bengaluru needs a metro, and you are building it. Pick your trips.', 'Peak Hour! The city is waiting for its metro. Choose your trips.']), { delay: 0.8 });
+      speak(pick(['Welcome to Rajdhani! India needs its railways, and you are laying the track. Pick your trips.', 'Rajdhani! From Srinagar to Kanyakumari, the country is waiting for its trains. Choose your trips.']), { delay: 0.8 });
       return;
     }
     const move = s.last && s.last.seq !== prev.last?.seq ? s.last : null;
@@ -108,7 +107,7 @@ export default {
     const who = nameIn(s, move.by);
     if (move.kind === 'start') speak(`Everyone has their trips. ${who} goes first.`);
     if (move.kind === 'take') sfx.swish();
-    if (move.kind === 'take' && move.card === 'auto' && !move.second && move.from !== 'deck') speak(pick([`${who} grabs an auto.`, `${who} hails an auto.`]));
+    if (move.kind === 'take' && move.card === 'tatkal' && !move.second && move.from !== 'deck') speak(pick([`${who} grabs a Tatkal ticket.`, `${who} books Tatkal. Lucky!`]));
     if (move.kind === 'tripsDraw') {
       sfx.shuffle(3);
       speak(pick([`${who} takes on new trips.`, `${who} looks for more trips.`]));
@@ -119,21 +118,24 @@ export default {
       const b = station(s, r.b).name;
       for (let i = 0; i < r.len; i++) setTimeout(() => sfx.tick(), 300 + i * 230);
       setTimeout(() => (r.len >= 4 ? sfx.jingle() : sfx.ding()), 300 + r.len * 230);
-      if (r.a === 'silkboard' || r.b === 'silkboard') speak(pick([`${who} builds ${a} to ${b}. Finally, a way past Silk Board.`, `${who} builds through Silk Board. The traffic thanks you.`]));
-      else if (r.a === 'airport' || r.b === 'airport') speak(`${who} builds ${a} to ${b}. Next stop, the airport.`);
-      else if (r.len >= 5) speak(`${r.len} cars! ${who} runs a line from ${a} to ${b}.`);
+      const has = (id) => r.a === id || r.b === id;
+      if (has('kanyakumari')) speak(`${who} builds ${a} to ${b}, all the way down to the tip of India.`);
+      else if (has('srinagar')) speak(`${who} builds ${a} to ${b}, up into the mountains.`);
+      else if (has('darjeeling')) speak(pick([`${who} builds ${a} to ${b}. Toy train country.`, `${a} to ${b}, for ${who}. Tea, anyone?`]));
+      else if (has('mumbai') && has('pune')) speak(`${who} builds Mumbai to Pune, over the ghats.`);
+      else if (r.len >= 5) speak(`${r.len} coaches! ${who} runs a line from ${a} to ${b}.`);
       else speak(pick([`${who} builds ${a} to ${b}.`, `${a} to ${b}, for ${who}.`]));
       if (move.trips) setTimeout(() => sfx.chime(), 1500);
     }
     if (move.lastRound) {
       setTimeout(() => sfx.alarm(), 900);
-      speak(`${who} is down to ${s.players.find((p) => p.id === move.by)?.cars} cars. Last round, everyone!`, { delay: 1.5 });
+      speak(`${who} is down to ${s.players.find((p) => p.id === move.by)?.cars} coaches. Last round, everyone!`, { delay: 1.5 });
     }
     if (move.kind === 'over') {
       sfx.fanfare();
       const f = s.final;
       const top = f.rows[0];
-      speak(f.winner ? `The metro is open! ${nameIn(s, f.winner)} wins with ${top.total} points.` : `The metro is open, and it's a tie at ${top.total} points!`, { interrupt: true, delay: 0.5 });
+      speak(f.winner ? `All aboard! ${nameIn(s, f.winner)} wins with ${top.total} points.` : `All aboard, and it's a tie at ${top.total} points!`, { interrupt: true, delay: 0.5 });
     }
   },
 
@@ -197,17 +199,6 @@ function board(ctx, s, now) {
   roundRect(ctx, MAP.x, MAP.y, MAP.w, MAP.h, 26);
   ctx.stroke();
 
-  // The auto on the ring road.
-  const t = now / 1000;
-  const ang = t * 0.05;
-  const ax = X(600) + Math.cos(ang) * 330;
-  const ay = Y(470) + Math.sin(ang) * 250;
-  ctx.save();
-  ctx.translate(ax, ay);
-  if (-Math.sin(ang) < 0) ctx.scale(-1, 1);
-  drawAuto(ctx, 0, Math.sin(t * 9) * 0.8, 30);
-  ctx.restore();
-
   for (const [kind, sid, dx, dy] of LANDMARKS) {
     const st = station(s, sid);
     if (st) drawLandmark(ctx, kind, X(st.x + dx), Y(st.y + dy), 40);
@@ -223,7 +214,7 @@ function board(ctx, s, now) {
       drawRoute(ctx, x1, y1, x2, y2, r.len, 1, { line: r.line, owner: r.owner ? colorIn(s, r.owner) : null, lane: r.lane, grow });
     }
   }
-  for (const st of s.stations) drawStation(ctx, X(st.x), Y(st.y), 1, { big: st.id === 'majestic' });
+  for (const st of s.stations) drawStation(ctx, X(st.x), Y(st.y), 1, { big: st.id === 'delhi' });
   for (const st of s.stations) drawStationName(ctx, X(st.x), Y(st.y), st.name, st.label, 1, 19);
 
   // The compass and a key in the corners.
@@ -261,7 +252,7 @@ function compass(ctx, x, y) {
 
 function panel(ctx, s, now, dt) {
   ctx.save();
-  outlined(ctx, 'PEAK HOUR', PANEL_X + 8, 62, { size: 30, color: '#ffd166', font: SERIF, align: 'left' });
+  outlined(ctx, 'RAJDHANI', PANEL_X + 8, 62, { size: 30, color: '#ffd166', font: SERIF, align: 'left' });
   ctx.font = '700 16px system-ui, sans-serif';
   ctx.fillStyle = '#a99fbf';
   ctx.textAlign = 'right';
@@ -326,7 +317,7 @@ function panel(ctx, s, now, dt) {
     while (ctx.measureText(nm).width > 200 && nm.length > 3) nm = nm.slice(0, -1);
     ctx.fillText(nm + (nm !== p.name ? '…' : ''), PANEL_X + 76, y + (big ? 44 : 38));
     outlined(ctx, String(Math.round(shown.get(p.id))), PANEL_R - 16, y + (big ? 38 : 34), { size: big ? 40 : 32, color: '#ffd166', font: SERIF, align: 'right' });
-    // Cards, cars, trips.
+    // Cards, coaches, trips.
     const iy = y + (big ? 80 : 70);
     let x = PANEL_X + 26;
     drawLineCard(ctx, 'back', x, iy, 18, 26);
