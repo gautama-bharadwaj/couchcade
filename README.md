@@ -217,7 +217,7 @@ Flags work with the downloads, `npx couchcade` and `npm start --`; `couchcade --
 1. Everyone scans the code on the TV and types a name. The first person to join is the **host**.
 2. The host picks a game on their phone (Board & Card or Arcade tab) and taps **Start**. Tap **+ Add bot** to fill empty seats with computer players; bots play every game.
 3. Games with something to learn open with a short animated how-to-play on the TV, under a minute, with every phone showing the same step. The host can step through it or tap **Skip rules**. Mid-game, **? Rules** on any phone shows the rules again.
-4. When the game ends, everyone sees the results, then it goes back to the lobby. Anyone who drops off can scan again and gets their seat back.
+4. When the game ends, everyone sees the results, then it goes back to the lobby. Anyone who drops off can scan again and gets their seat back. If it's their move in a board or card game, the game pauses and the TV counts down 45 seconds for them to come back before it plays on without them (the host can play on sooner).
 
 Sound plays on the TV: synthesized effects and a narrator using the browser's built-in voice. Browsers only allow sound after you interact, so press any key or click on the TV page once. The narrator sounds best in Chrome, Edge or Safari on macOS and Windows.
 
@@ -232,6 +232,7 @@ Sound plays on the TV: synthesized effects and a narrator using the browser's bu
 | **M** / **N** | Mute / narrator on or off (remembered per browser) |
 | **S**, **Esc** or **Enter**; **←/→** | Skip the how-to-play; step through it |
 | **R** | Replay the how-to-play mid-game |
+| **S** | Play on without a player whose phone dropped (while the TV waits for them) |
 | **J** | Show a join QR code during a game |
 | **I** | Switch the join address (when the computer has more than one) |
 | **L** | Latency overlay |

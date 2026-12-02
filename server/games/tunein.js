@@ -27,7 +27,6 @@ export function zoneFor(d) {
 }
 
 const T = { pick: 25, clue: 75, tune: 60, reveal: 10 };
-const AWAY_S = 4; // a DJ whose phone dropped gets an automatic clue after this long
 const MAX_CLUE = 40;
 
 // Cards are dealt from one shuffled pile for as long as the server runs, so a group playing
@@ -275,7 +274,7 @@ export default {
           st.left = Math.max(0, st.left - 1);
         }
         botThink();
-        const djAway = st.dj && !connected(st.dj) && clock - st.phaseAt > AWAY_S;
+        const djAway = !!st.dj && !!players.get(st.dj)?.gone; // dropped, and not back while the TV counted down
         switch (st.phase) {
           case 'pick':
             if (st.left <= 0 || djAway) choose(Math.floor(Math.random() * 2));
@@ -339,6 +338,7 @@ export default {
         return { screen: { art: 'tunein', ...screenFor(id) } }; // drawn radio glass and needles (public/art/tunein.js)
       },
 
+      waitingOn: () => (!st.over && st.dj && ['pick', 'clue'].includes(st.phase) ? [st.dj] : []),
       isOver: () => st.over,
 
       results() {

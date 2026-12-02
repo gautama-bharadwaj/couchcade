@@ -1201,7 +1201,8 @@ export default {
           if (st.left <= 0) st.over = true;
           return;
         }
-        if (!players.get(current())?.connected) st.left = Math.min(st.left, AWAY_SECONDS);
+        // Their phone dropped and didn't come back while the TV counted down (see waitingOn).
+        if (players.get(current())?.gone) st.left = Math.min(st.left, AWAY_SECONDS);
         if (st.left <= 0) autoMove();
       },
 
@@ -1260,6 +1261,7 @@ export default {
         return { status: '', screen: screenFor(id) };
       },
 
+      waitingOn: () => (st.phase === 'end' ? [] : [current()]),
       isOver: () => st.over,
 
       results() {
