@@ -162,10 +162,11 @@ import henhouse from './henhouse.js';
 import wreckers from './wreckers.js';
 import openmic from './openmic.js';
 import doodle from './doodle.js';
+import tales from './tales.js';
 import sandbox from './sandbox.js';
 
 // Order within each tab is the order here. The first Board & Card game is picked when the server starts.
-export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, wreckers, openmic, doodle, stickup, bumper, sumo, potato, pillowfort, sandbox];
+export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, wreckers, openmic, doodle, tales, stickup, bumper, sumo, potato, pillowfort, sandbox];
 
 export const gamesById = new Map(GAMES.map((g) => [g.id, g]));
 

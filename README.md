@@ -121,6 +121,14 @@ A drawing-and-guessing relay. Everyone picks a secret word for their own sketchb
   <img src="docs/screenshots/doodle-phone.webp" alt="Drawing a word on a phone in Doodle Post" height="315">
 </p>
 
+#### Tall Tales · 3–8 players
+A bluffing trivia game. The TV shows a strange but true fact with a word missing ("A group of flamingos is called a ___"). Everyone types a fake answer that sounds true; then all the fakes go up with the real one, and everyone picks the one they believe. 1,000 points for finding the truth, 500 for every friend your fake fools. Over 400 original facts.
+
+<p>
+  <img src="docs/screenshots/tales-tv.webp" alt="Tall Tales on the TV: the true answer stamped on the corkboard" width="560">
+  <img src="docs/screenshots/tales-phone.webp" alt="Picking the answer you believe on a phone in Tall Tales" height="315">
+</p>
+
 ### Arcade
 
 In every arcade game the phone is a controller: drag anywhere on the left half to move, and tap the buttons on the right. Turn the phone sideways.

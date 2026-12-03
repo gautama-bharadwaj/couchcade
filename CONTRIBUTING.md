@@ -166,6 +166,7 @@ To build only for the machine you're on: `npm run build:release` (needs Node 25.
 - [x] Tint & Tell, Dragon Hoard, Tune In and Tidewake (board and party games on phone screens)
 - [x] Deep Dive (2-player card game); games can be limited to an exact player count with maxPlayers
 - [x] Game picker tabs (Board & Card, Arcade) and a how-to-play intro for every game
+- [x] Tall Tales (bluffing trivia: write a fake answer, find the truth)
 - [x] Drawn art for the card and board games, shared by the TV and phones
 - [x] Doodle Post (draw-and-guess relay); phone screens can show a drawing pad (`sketch`)
 - [x] M5 Portable: any OS with a browser; downloads for macOS, Windows and Linux, `npx`, Docker; smarter QR address; v0.1.0 on GitHub Releases and npm

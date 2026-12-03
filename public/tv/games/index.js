@@ -23,6 +23,7 @@ import henhouse from './henhouse.js';
 import wreckers from './wreckers.js';
 import openmic from './openmic.js';
 import doodle from './doodle.js';
+import tales from './tales.js';
 import sandbox from './sandbox.js';
 
-export const renderers = { bumper, stickup, sumo, gala, shed, fuse, potato, pillowfort, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, wreckers, openmic, doodle, sandbox };
+export const renderers = { bumper, stickup, sumo, gala, shed, fuse, potato, pillowfort, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, wreckers, openmic, doodle, tales, sandbox };
