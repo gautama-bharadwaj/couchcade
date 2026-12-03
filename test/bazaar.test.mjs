@@ -34,7 +34,9 @@ test('a new round deals 5 to the market and 5 to each merchant', () => {
 });
 
 test('tapping a good and Take moves it into the hand', () => {
-  const g = make();
+  // The market can start as five camels; deal again until it has a good to take.
+  let g = make();
+  while (g._debug.R.market.every((c) => c.type === 'camel')) g = make();
   const { R, st, order } = g._debug;
   const id = order[st.turn];
   // The deal can leave five camels in the market (both random cards camels, about 1 game in 40):

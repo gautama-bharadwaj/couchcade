@@ -113,6 +113,14 @@ A comedy club of funny answers. Everyone gets two prompts on their phone ("A ter
   <img src="docs/screenshots/openmic-phone.webp" alt="Voting for the funnier answer on a phone in Open Mic" height="315">
 </p>
 
+#### Doodle Post · 4–8 players
+A drawing-and-guessing relay. Everyone picks a secret word for their own sketchbook; then the books go round the table. Draw the word on your phone, the next player writes what they think your drawing shows, the next draws that guess, and so on, each seeing only the page before theirs. At the end the TV opens the mail: every book, page by page, so you see what your word turned into. Matching guesses score for the guesser and the artist, and everyone votes for the best page in each book.
+
+<p>
+  <img src="docs/screenshots/doodle-tv.webp" alt="Doodle Post on the TV: a book's drawing and the guess after it" width="560">
+  <img src="docs/screenshots/doodle-phone.webp" alt="Drawing a word on a phone in Doodle Post" height="315">
+</p>
+
 ### Arcade
 
 In every arcade game the phone is a controller: drag anywhere on the left half to move, and tap the buttons on the right. Turn the phone sideways.

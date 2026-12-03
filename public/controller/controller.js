@@ -8,6 +8,7 @@
 // Space = A, Shift = B. Use different browsers/private windows for more players.
 
 import * as keepAwake from './keepawake.js';
+import { buildSketch, sketchBusy } from './sketch.js';
 
 const $ = (id) => document.getElementById(id);
 const HEARTBEAT_HZ = 30; // resend the current input at least this often (keeps Wi-Fi awake too)
@@ -432,6 +433,13 @@ function renderTimer(t) {
 
 let dialDragging = false;
 let pendingScreen;
+/** A screen held back while a finger was down: show it now. */
+function applyPendingScreen() {
+  if (pendingScreen === undefined) return;
+  const next = pendingScreen;
+  pendingScreen = undefined;
+  renderScreen(next);
+}
 let lastTitle = null;
 function renderScreen(screen) {
   // The footer (often a countdown) updates in place, so ticking timers don't rebuild the
@@ -448,8 +456,8 @@ function renderScreen(screen) {
     lastScreen = json;
     return dialUpdate(screen.dial);
   }
-  // Never rebuild under a finger that's dragging a dial: wait until it lifts.
-  if (dialDragging) return void (pendingScreen = screen);
+  // Never rebuild under a finger that's dragging a dial or drawing: wait until it lifts.
+  if (dialDragging || sketchBusy()) return void (pendingScreen = screen);
   pendingScreen = undefined;
   lastScreen = json;
   lastRest = rest;
@@ -509,6 +517,11 @@ function renderScreen(screen) {
       cards.append(card);
     }
     wrap.append(cards);
+  }
+
+  if (screen.sketch) {
+    const width = (body.clientWidth || 340) - 4;
+    wrap.append(buildSketch(screen.sketch, { el, width, send: (key, value) => cmd({ t: 'act', key, value }), release: applyPendingScreen }));
   }
 
   if (screen.dial) wrap.append(buildDial(screen.dial, el, art));
@@ -1177,11 +1190,7 @@ function buildDial(d0, el, art) {
       if (!dragging) return;
       dragging = dialDragging = false;
       send(true);
-      if (pendingScreen !== undefined) {
-        const next = pendingScreen;
-        pendingScreen = undefined;
-        renderScreen(next);
-      }
+      applyPendingScreen();
     };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
