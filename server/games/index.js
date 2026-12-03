@@ -15,6 +15,7 @@
 //     create(ctx) -> instance,                                 // ctx = { players: Map<id, Player>, arena }
 //     rules?: [{ title, text, art?, seconds? }],               // how-to-play intro (see "Rules" below)
 //     rulesVoice?: false,                                      // show the rules without the narrator reading them
+//     maxActionValue?: 200,                                    // longest phone action value kept (a drawing needs more)
 //   }
 //   instance = {
 //     update(dt),            // advance the simulation; read player.input {x, y, a, b}
@@ -97,6 +98,12 @@
 //                 ring?, dim?, disabled?,  // ring = outline color (your pick)
 //                 art? }],                 // art = a drawn tile behind the word: art.drawCell(g, art, w, h, cell)
 //     },                                   // (drawn after input, before the wheel)
+//     sketch: {                            // a square drawing pad (see public/art/ink.js for the format)
+//       key: 'sketch', id: 'page-3',       // sends { key, value: ink text } after every stroke, undo or clear;
+//                                          //   a new id is a fresh page; the same id keeps the drawing in progress
+//       strokes?: '…',                     // ink to show (view only when locked; restores the page after a reload)
+//       locked?: true, small?: true,       // locked = just show it; small = a smaller copy
+//     },                                   // (drawn after cards; needs maxActionValue on the game, say MAX_CHARS)
 //     actions: [{ key: 'ready', label: 'Ready', style?: 'primary' | 'secondary', disabled? }], // sends { key }
 //     footer: 'Waiting for 3 more…',       // small muted text
 //     timer: { left: 12, limit: 60 },       // your-turn countdown pinned at the top; turns amber, then
@@ -160,11 +167,15 @@ import tidewake from './tidewake.js';
 import deepdive from './deepdive.js';
 import bazaar from './bazaar.js';
 import henhouse from './henhouse.js';
+import wreckers from './wreckers.js';
+import openmic from './openmic.js';
+import doodle from './doodle.js';
+import tales from './tales.js';
 import rajdhani from './rajdhani.js';
 import sandbox from './sandbox.js';
 
 // Order within each tab is the order here. The first Board & Card game is picked when the server starts.
-export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, rajdhani, stickup, bumper, sumo, potato, pillowfort, sandbox];
+export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, wreckers, openmic, doodle, tales, rajdhani, stickup, bumper, sumo, potato, pillowfort, sandbox];
 
 export const gamesById = new Map(GAMES.map((g) => [g.id, g]));
 

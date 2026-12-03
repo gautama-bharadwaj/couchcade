@@ -14,6 +14,7 @@ import pillowfort from './pillowfort.js';
 import deepdive from './deepdive.js';
 import bazaar from './bazaar.js';
 import henhouse from './henhouse.js';
+import doodle from './doodle.js';
 import rajdhani from './rajdhani.js';
 
-export const rulesArt = { shed, gala, hoard, stickup, bumper, sumo, potato, pillowfort, deepdive, bazaar, henhouse, rajdhani };
+export const rulesArt = { shed, gala, hoard, stickup, bumper, sumo, potato, pillowfort, deepdive, bazaar, henhouse, doodle, rajdhani };

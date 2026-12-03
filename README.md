@@ -97,6 +97,38 @@ A hidden-team voting game. Most of you are hens; a few are foxes in chicken suit
   <img src="docs/screenshots/henhouse-phone.webp" alt="Tossing one of three cards on a phone in Fox in the Henhouse" height="315">
 </p>
 
+#### Wreckers · 5–8 players
+Hidden loyalties at a lighthouse. Most of you are Keepers; two or three are secret Wreckers who know each other. Each night the Captain picks a crew, everyone votes Aye or Nay on their phone, and the crew secretly lights the lamp or douses it: one douse (two on the fourth ship with 7 or more) and the ship hits the rocks. Three ships home safe and the Keepers win; three wrecks, or five crews turned down in a row, and the Wreckers win. One Keeper is the Lookout, who knows the Wreckers, but if the Keepers win the Wreckers' Ringleader gets one guess at the Lookout to steal it.
+
+<p>
+  <img src="docs/screenshots/wreckers-tv.webp" alt="Wreckers on the TV: the crew's cards turn over and a ship hits the rocks" width="560">
+  <img src="docs/screenshots/wreckers-phone.webp" alt="Choosing to light or douse the lamp on a phone in Wreckers" height="315">
+</p>
+
+#### Open Mic · 3–8 players
+A comedy club of funny answers. Everyone gets two prompts on their phone ("A terrible name for a hair salon") and types the funniest answer they can. Each prompt goes to two players, and their answers face off on the TV with no names on them while everyone else votes. Every vote scores; take every vote for a Mic Drop. Round 2 is worth double, and the final round, The Last Laugh, has everyone answer the same prompt for triple points. 580 prompts, never repeated until they've all been played.
+
+<p>
+  <img src="docs/screenshots/openmic-tv.webp" alt="Open Mic on the TV: two answers on cue cards, one stamped Mic Drop" width="560">
+  <img src="docs/screenshots/openmic-phone.webp" alt="Voting for the funnier answer on a phone in Open Mic" height="315">
+</p>
+
+#### Doodle Post · 4–8 players
+A drawing-and-guessing relay. Everyone picks a secret word for their own sketchbook; then the books go round the table. Draw the word on your phone, the next player writes what they think your drawing shows, the next draws that guess, and so on, each seeing only the page before theirs. At the end the TV opens the mail: every book, page by page, so you see what your word turned into. Matching guesses score for the guesser and the artist, and everyone votes for the best page in each book.
+
+<p>
+  <img src="docs/screenshots/doodle-tv.webp" alt="Doodle Post on the TV: a book's drawing and the guess after it" width="560">
+  <img src="docs/screenshots/doodle-phone.webp" alt="Drawing a word on a phone in Doodle Post" height="315">
+</p>
+
+#### Tall Tales · 3–8 players
+A bluffing trivia game. The TV shows a strange but true fact with a word missing ("A group of flamingos is called a ___"). Everyone types a fake answer that sounds true; then all the fakes go up with the real one, and everyone picks the one they believe. 1,000 points for finding the truth, 500 for every friend your fake fools. Over 400 original facts.
+
+<p>
+  <img src="docs/screenshots/tales-tv.webp" alt="Tall Tales on the TV: the true answer stamped on the corkboard" width="560">
+  <img src="docs/screenshots/tales-phone.webp" alt="Picking the answer you believe on a phone in Tall Tales" height="315">
+</p>
+
 #### Rajdhani · 2–5 players
 Link India by rail. The TV shows the whole country, from Srinagar and Amritsar down to Kochi and Kanyakumari, from Bhuj in the west to Guwahati and Imphal in the east, with six train lines between its cities. Collect line cards (a Tatkal card stands in for any line), then lay your train coaches on a route by paying cards of its line; longer routes score far more. Your phone holds your secret trips, like Delhi to Kolkata: join both cities with your own routes by the end to score them, or lose their points. The longest unbroken line earns 10 more.
 

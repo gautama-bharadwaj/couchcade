@@ -48,8 +48,9 @@ server/
   arena.js              1600x900 logical canvas shared by all games
   games/index.js        game registry + the game contract (read this first)
   games/<id>.js         one per game: shed, fuse, gala, tint, hoard, tunein, tidewake,
-                        deepdive, bazaar, stickup, bumper, sumo, potato, pillowfort, sandbox
-  games/hoard-words.js, games/tunein-deck.js   word lists and cards
+                        deepdive, bazaar, doodle, stickup, bumper, sumo, potato, pillowfort, sandbox
+  games/hoard-words.js, games/tunein-deck.js, games/doodle-words.js   word lists and cards
+  games/doodle-bots.js  the doodles Doodle Post's bots can draw
 public/
   tv/tv.js              TV core: lobby/results screens, interpolation, render loop
   tv/audio.js           synthesized sound effects and the narrator
@@ -57,8 +58,10 @@ public/
   tv/games/index.js     TV renderer registry
   tv/games/<id>.js      how each game is drawn
   tv/games/rules/       how-to-play pictures kept out of the renderers (kit.js has shared helpers)
-  art/                  drawn art shared by the TV and phones (cards.js helpers; one module per game)
+  art/                  drawn art shared by the TV and phones (cards.js helpers; one module per game;
+                        ink.js is the drawing format for the phone's sketch pad)
   controller/           phone UI: join, lobby, pad (buttons come from the game), phone screens, results
+                        (sketch.js: the drawing pad a screen can show)
 scripts/
   smoke.mjs             npm run check: starts the server and tests it from outside
   build-release.mjs     npm run build:release: the downloadable apps (see Releasing)
@@ -163,8 +166,10 @@ To build only for the machine you're on: `npm run build:release` (needs Node 25.
 - [x] Tint & Tell, Dragon Hoard, Tune In and Tidewake (board and party games on phone screens)
 - [x] Deep Dive (2-player card game); games can be limited to an exact player count with maxPlayers
 - [x] Game picker tabs (Board & Card, Arcade) and a how-to-play intro for every game
+- [x] Tall Tales (bluffing trivia: write a fake answer, find the truth)
 - [x] Drawn art for the card and board games, shared by the TV and phones
+- [x] Doodle Post (draw-and-guess relay); phone screens can show a drawing pad (`sketch`)
 - [x] M5 Portable: any OS with a browser; downloads for macOS, Windows and Linux, `npx`, Docker; smarter QR address; v0.1.0 on GitHub Releases and npm
-- [ ] M4 Polish: keep phones awake, Draw & Guess, a more natural narrator voice
+- [ ] M4 Polish: keep phones awake, a more natural narrator voice
 - [ ] M6 Signed and notarized downloads
 
