@@ -490,6 +490,10 @@ export default {
         return { screen: { art: 'openmic', ...screenFor(id) } };
       },
 
+      // While answers are being written, a dropped phone pauses the game (the TV counts down for
+      // them): their answers make the duels. Votes don't wait; the others' votes are enough.
+      waitingOn: () => (st.phase === 'write' || st.phase === 'finalWrite' ? roster.filter((id) => !writingDone(id)) : []),
+
       isOver: () => st.over,
 
       results() {

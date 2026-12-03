@@ -19,7 +19,9 @@ import tunein from './tunein.js';
 import tidewake from './tidewake.js';
 import deepdive from './deepdive.js';
 import bazaar from './bazaar.js';
+import henhouse from './henhouse.js';
+import wreckers from './wreckers.js';
 import openmic from './openmic.js';
 import sandbox from './sandbox.js';
 
-export const renderers = { bumper, stickup, sumo, gala, shed, fuse, potato, pillowfort, tint, hoard, tunein, tidewake, deepdive, bazaar, openmic, sandbox };
+export const renderers = { bumper, stickup, sumo, gala, shed, fuse, potato, pillowfort, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, wreckers, openmic, sandbox };

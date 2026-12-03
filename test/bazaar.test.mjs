@@ -37,6 +37,12 @@ test('tapping a good and Take moves it into the hand', () => {
   const g = make();
   const { R, st, order } = g._debug;
   const id = order[st.turn];
+  // The deal can leave five camels in the market (both random cards camels, about 1 game in 40):
+  // trade one for a good from the deck so there's something to take.
+  if (R.market.every((c) => c.type === 'camel')) {
+    const i = R.deck.findIndex((c) => c.type !== 'camel');
+    [R.market[0], R.deck[i]] = [R.deck[i], R.market[0]];
+  }
   const good = R.market.find((c) => c.type !== 'camel');
   g.onAction(id, { key: 'm', value: good.id });
   const s = g.playerView(id).screen;

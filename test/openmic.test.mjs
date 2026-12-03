@@ -146,3 +146,19 @@ test('answers are trimmed and capped', () => {
   g.onAction('p0', { key: 'answer', value: { not: 'text' } });
   assert.equal(g.playerView('p0').screen.title, 'Prompt 2 of 2');
 });
+
+test('waits for unfinished writers, not for voters', () => {
+  const players = table(3);
+  const g = openmic.create({ players });
+  assert.deepEqual(new Set(g.waitingOn()), new Set(['p0', 'p1', 'p2']));
+  for (const id of ['p0', 'p1']) {
+    g.onAction(id, { key: 'answer', value: `one ${id}` });
+    g.onAction(id, { key: 'answer', value: `two ${id}` });
+  }
+  assert.deepEqual(g.waitingOn(), ['p2']);
+  g.onAction('p2', { key: 'spare' });
+  g.onAction('p2', { key: 'spare' });
+  run(g, 9);
+  assert.equal(g.snapshot().phase, 'vote');
+  assert.deepEqual(g.waitingOn(), []);
+});
