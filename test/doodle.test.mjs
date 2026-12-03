@@ -102,3 +102,17 @@ test('books go round: every seat once, draw and guess in turn, ending on a guess
     assert.ok(game.results().standings.length === n);
   }
 });
+
+test('the table waits only for players still picking, drawing or guessing', () => {
+  const players = new Map(['a', 'b', 'c', 'd'].map((id) => [id, { id, name: id, color: '#fff', connected: true }]));
+  const game = doodle.create({ players });
+  assert.deepEqual(new Set(game.waitingOn()), new Set(['a', 'b', 'c', 'd']));
+  game.onAction('a', { key: 'word', value: game.playerView('a').screen.choose.options[0].id });
+  assert.ok(!game.waitingOn().includes('a'));
+  // Someone whose phone never came back has their page handed in for them.
+  for (const id of ['b', 'c', 'd']) players.get(id).gone = true;
+  game.update(0.05);
+  assert.equal(game.snapshot().phase, 'draw');
+  game.update(0.05);
+  assert.ok(game.waitingOn().every((id) => id === 'a'));
+});

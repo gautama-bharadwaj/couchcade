@@ -13,6 +13,7 @@ import potato from './potato.js';
 import pillowfort from './pillowfort.js';
 import deepdive from './deepdive.js';
 import bazaar from './bazaar.js';
+import henhouse from './henhouse.js';
 import doodle from './doodle.js';
 
-export const rulesArt = { shed, gala, hoard, stickup, bumper, sumo, potato, pillowfort, deepdive, bazaar, doodle };
+export const rulesArt = { shed, gala, hoard, stickup, bumper, sumo, potato, pillowfort, deepdive, bazaar, henhouse, doodle };

@@ -25,7 +25,6 @@ const T = { pick: 25, draw: 80, guess: 35, vote: 15, tally: 6 };
 // Each page shows this long when its owner doesn't turn it sooner (a drawing draws itself first).
 const SHOW_S = { word: 4, draw: 8, guess: 5 };
 const MIN_PAGE_S = 1.5; // the owner can't flip faster than this
-const AWAY_S = 8; // a player whose phone has dropped this long has their page handed in for them
 const GUESS_MAX = 40;
 
 export default {
@@ -79,7 +78,6 @@ export default {
       votes: new Map(), // voter -> page index
       over: false,
     };
-    const awaySince = new Map();
 
     const kindAt = (step) => (step % 2 === 0 ? 'draw' : 'guess');
     const holder = (b, step) => roster[(b + offsets[step]) % n];
@@ -311,12 +309,9 @@ export default {
           st.left = Math.max(0, st.left - 1);
         }
         botThink();
-        // Phones that dropped out hand in what they have, so nobody waits on them.
-        for (const id of roster) {
-          if (connected(id)) awaySince.delete(id);
-          else if (!awaySince.has(id)) awaySince.set(id, clock);
-        }
-        const away = (id) => awaySince.has(id) && clock - awaySince.get(id) > AWAY_S;
+        // A phone that dropped and didn't come back while the TV counted down (see waitingOn) hands
+        // in what it has, so nobody waits on it.
+        const away = (id) => !!players.get(id)?.gone;
         switch (st.phase) {
           case 'pick':
             for (const id of roster) if (away(id)) pickWord(id, books[seat.get(id)].options[0]);
@@ -402,6 +397,10 @@ export default {
       playerView(id) {
         return { screen: { art: 'doodle', ...screenFor(id) } }; // envelopes, pencils, stars (public/art/doodle.js)
       },
+
+      // Everyone picks, draws and guesses at once, so the table waits for anyone still going whose
+      // phone dropped. The show and the vote go on without them (pages turn by themselves).
+      waitingOn: () => (['pick', 'draw', 'guess'].includes(st.phase) && !st.over ? roster.filter((id) => !st.done.has(id)) : []),
 
       isOver: () => st.over,
 

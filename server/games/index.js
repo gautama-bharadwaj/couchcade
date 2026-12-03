@@ -23,6 +23,8 @@
 //     playerView?(id),       // optional small JSON sent to that player's phone ~10/s ({ status, ... })
 //                            //   screens games return { status?, screen } (see "Phone screens" below)
 //     onAction?(id, action), // screens games only: a tap from a phone, { key, value }
+//     waitingOn?(),          // turn-based games: ids of the players whose move the game needs right
+//                            //   now (see "Dropped phones" below)
 //     isOver(),              // true when the game should end
 //     results(),             // { title, standings: [{ id, name, color, score }] }
 //   }
@@ -129,6 +131,16 @@
 // can keep its pictures out of the renderer instead, in public/tv/games/rules/<id>.js (registered
 // in public/tv/games/rules/index.js); the renderer's own drawRules wins if it has both.
 //
+// Dropped phones: if a player in waitingOn() is a human whose phone has disconnected, the session
+// pauses the game (no update(), so timers and bots stop; taps from other phones still arrive) and
+// the TV counts down 45 s for them to come back. List whoever the game would otherwise move for:
+// the player whose turn it is, a clue giver, or everyone who still has to choose in a phase where
+// all choose at once. Leave out players whose absence just doesn't count (a vote that a majority
+// decides, a "Ready" button). If time runs out, the session sets player.gone = true and the game
+// goes on: only then should it make their move or skip them (a short turn, an automatic clue).
+// So test `players.get(id)?.gone`, not `!connected`, before moving someone along. `gone` is
+// cleared when their phone reconnects.
+//
 // The phone re-renders only when the screen changes, and gets a fresh view right after any action.
 // Never trust an action: check the phase, the player and the value in onAction.
 
@@ -146,11 +158,14 @@ import tunein from './tunein.js';
 import tidewake from './tidewake.js';
 import deepdive from './deepdive.js';
 import bazaar from './bazaar.js';
+import henhouse from './henhouse.js';
+import wreckers from './wreckers.js';
+import openmic from './openmic.js';
 import doodle from './doodle.js';
 import sandbox from './sandbox.js';
 
 // Order within each tab is the order here. The first Board & Card game is picked when the server starts.
-export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, deepdive, bazaar, doodle, stickup, bumper, sumo, potato, pillowfort, sandbox];
+export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, wreckers, openmic, doodle, stickup, bumper, sumo, potato, pillowfort, sandbox];
 
 export const gamesById = new Map(GAMES.map((g) => [g.id, g]));
 

@@ -206,6 +206,9 @@ async function main() {
   phone.send({ t: 'rules', do: 'skip' });
   p = await next;
   ok(p.phase === 'playing' && !p.intro, 'the host skips the rules');
+  next = guest.next('error');
+  guest.send({ t: 'skipWait' });
+  ok(/host/.test((await next).message), 'a guest cannot stop waiting for a dropped phone');
   next = tv.next('phase');
   tv.send({ t: 'rules', do: 'show' });
   ok((await next).intro?.step === 0, 'the TV replays the rules mid-game');
