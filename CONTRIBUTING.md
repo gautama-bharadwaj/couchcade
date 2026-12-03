@@ -48,8 +48,9 @@ server/
   arena.js              1600x900 logical canvas shared by all games
   games/index.js        game registry + the game contract (read this first)
   games/<id>.js         one per game: shed, fuse, gala, tint, hoard, tunein, tidewake,
-                        deepdive, bazaar, stickup, bumper, sumo, potato, pillowfort, sandbox
-  games/hoard-words.js, games/tunein-deck.js   word lists and cards
+                        deepdive, bazaar, doodle, stickup, bumper, sumo, potato, pillowfort, sandbox
+  games/hoard-words.js, games/tunein-deck.js, games/doodle-words.js   word lists and cards
+  games/doodle-bots.js  the doodles Doodle Post's bots can draw
 public/
   tv/tv.js              TV core: lobby/results screens, interpolation, render loop
   tv/audio.js           synthesized sound effects and the narrator
@@ -57,8 +58,10 @@ public/
   tv/games/index.js     TV renderer registry
   tv/games/<id>.js      how each game is drawn
   tv/games/rules/       how-to-play pictures kept out of the renderers (kit.js has shared helpers)
-  art/                  drawn art shared by the TV and phones (cards.js helpers; one module per game)
+  art/                  drawn art shared by the TV and phones (cards.js helpers; one module per game;
+                        ink.js is the drawing format for the phone's sketch pad)
   controller/           phone UI: join, lobby, pad (buttons come from the game), phone screens, results
+                        (sketch.js: the drawing pad a screen can show)
 scripts/
   smoke.mjs             npm run check: starts the server and tests it from outside
   build-release.mjs     npm run build:release: the downloadable apps (see Releasing)
@@ -74,8 +77,9 @@ docs/screenshots/       images for the README
 2. **Drawing:** `public/tv/games/<id>.js` exports `{ draw(ctx, { prev, cur, alpha, arena, now }) }`, and optionally `onSnapshot(prev, cur, audio)` for sound effects and narration. If a sound needs an event the snapshot doesn't show (a collision, say), add it to the snapshot (see `fx` in Bumper Arena).
 3. **Register** it in `server/games/index.js` (the order there is the order in the picker) and `public/tv/games/index.js`.
 4. **How-to-play intro:** list `rules: [{ title, text, art?, seconds? }]`, a few short steps (30 to 60 seconds in all) that the TV plays at the start while the game waits; the narrator reads them and the phones show them too. Every game has one, and turn-based and card games need one: new players can't learn a game from card text alone. `art` names a picture drawn by the renderer's optional `drawRules(ctx, art, t, box)`, or by a module in `public/tv/games/rules/<id>.js` (registered in its `index.js`, with helpers in `kit.js`).
-5. **Bots:** the lobby adds bots as ordinary players with `bot: true`; each game decides their moves. Joystick games compute an input for bot players in `update` (see `botInput` in `server/games/bumper.js`); screens games call their own `onAction` for bots after a short, human-looking delay (see the Bots section of `server/games/shed.js`). Bots should play reasonably, never stall the game, and leave the interesting decisions to humans where they can. `test/bots-play.test.mjs` plays every registered game to the end with bots (and with a human who idles, taps at random or leaves), so a new game is covered as soon as it is registered.
-6. **Art (optional):** set `art: '<name>'` on a phone screen to load `public/art/<name>.js`, which can draw cards, icons, map tiles, the color wheel and dial (contract in `server/games/index.js`, "Drawn art"). The TV renderer can import the same module so both match. `public/art/cards.js` has shared helpers for the illustrated card look (cream-edged cards, outlined lettering, confetti and smoke).
+5. **Bots:** the lobby adds bots as ordinary players with `bot: true`; each game decides their moves. Joystick games compute an input for bot players in `update` (see `botInput` in `server/games/bumper.js`); screens games call their own `onAction` for bots after a short, human-looking delay (see the Bots section of `server/games/shed.js`). Bots should play reasonably, never stall the game, and leave the interesting decisions to humans where they can. `test/bots-play.test.mjs` plays every registered game to the end with bots (and with a human who idles, taps at random, leaves, or whose phone drops and comes back), so a new game is covered as soon as it is registered.
+6. **Dropped phones:** turn-based games list `waitingOn()`, the players whose move the game needs right now (whose turn it is, a clue giver, everyone still choosing in a phase where all choose at once). If one of them is a human whose phone has dropped, the session pauses the game and the TV counts down 45 seconds for them to rejoin; the host can play on sooner. Only after that is `player.gone` set, and only then should the game move them along (a short turn, an automatic clue): test `gone`, not `!connected`.
+7. **Art (optional):** set `art: '<name>'` on a phone screen to load `public/art/<name>.js`, which can draw cards, icons, map tiles, the color wheel and dial (contract in `server/games/index.js`, "Drawn art"). The TV renderer can import the same module so both match. `public/art/cards.js` has shared helpers for the illustrated card look (cream-edged cards, outlined lettering, confetti and smoke).
 
 The lobby, joining, reconnects, host controls, phone layout and results screen all come for free.
 
@@ -164,7 +168,8 @@ To build only for the machine you're on: `npm run build:release` (needs Node 25.
 - [x] Game picker tabs (Board & Card, Arcade) and a how-to-play intro for every game
 - [x] Tall Tales (bluffing trivia: write a fake answer, find the truth)
 - [x] Drawn art for the card and board games, shared by the TV and phones
+- [x] Doodle Post (draw-and-guess relay); phone screens can show a drawing pad (`sketch`)
 - [x] M5 Portable: any OS with a browser; downloads for macOS, Windows and Linux, `npx`, Docker; smarter QR address; v0.1.0 on GitHub Releases and npm
-- [ ] M4 Polish: keep phones awake, Draw & Guess, a more natural narrator voice
+- [ ] M4 Polish: keep phones awake, a more natural narrator voice
 - [ ] M6 Signed and notarized downloads
 

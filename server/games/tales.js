@@ -449,6 +449,9 @@ export default {
         return { screen: { art: 'tales', ...screenFor(id) } };
       },
 
+      // A dropped phone pauses the game while its fake or its pick is still owed (see "Dropped phones").
+      waitingOn: () => (st.phase === 'write' ? roster.filter((id) => !st.fakeOf.has(id)) : st.phase === 'pick' ? roster.filter((id) => !st.picks.has(id)) : []),
+
       isOver: () => st.over,
 
       results() {

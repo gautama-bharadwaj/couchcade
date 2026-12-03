@@ -29,7 +29,7 @@ const BONUS_CARDS = 8; // a dive this long earns BONUS
 const BONUS = 20;
 const TURN_SECONDS = 60;
 const DRAW_SECONDS = 20; // at least this long to pick where to draw from
-const AWAY_TURN_SECONDS = 5; // turn length for a player whose phone is disconnected
+const AWAY_TURN_SECONDS = 5; // turn length for a player whose phone dropped and didn't come back in time
 const ROUND_END_SECONDS = 25; // the round's scores stay up this long unless both tap Next
 const FINAL_SECONDS = 14;
 
@@ -424,8 +424,9 @@ export default {
           if (st.endLeft <= 0 || order.every((id) => st.ready.has(id))) deal();
           return;
         }
-        // Whoever's turn it is has dropped off the Wi-Fi: don't make the table wait.
-        if (!players.get(current())?.connected) st.left = Math.min(st.left, AWAY_TURN_SECONDS);
+        // Whoever's turn it is dropped off the Wi-Fi and didn't come back while the TV counted down
+        // (see waitingOn): don't make the table wait.
+        if (players.get(current())?.gone) st.left = Math.min(st.left, AWAY_TURN_SECONDS);
         if (st.left <= 0) autoMove();
       },
 
@@ -483,6 +484,7 @@ export default {
         return { status: '', screen: screenFor(id) };
       },
 
+      waitingOn: () => (st.phase === 'playing' ? [current()] : []),
       isOver: () => st.over,
 
       results() {

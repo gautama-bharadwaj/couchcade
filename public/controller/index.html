@@ -109,6 +109,18 @@
     #screen .pcard.drawn.sel { box-shadow: 0 0 0 3px #f2f4f8, 0 8px 18px rgba(0,0,0,.5); }
     #screen .pcard.drawn:not(:disabled):active { transform: scale(.95); }
     #screen .pcard.wild { background: linear-gradient(90deg, #e8484d 0 25%, #2f8fe6 0 50%, #2fb866 0 75%, #e6a817 0) bottom 10px center / 70% 8px no-repeat, #141824; }
+    #screen .sketch { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    #screen .sketch canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; border-radius: 10px; box-shadow: 0 0 0 3px #3a2f22, 0 6px 16px rgba(0,0,0,.45); touch-action: none; background: #fbf5e6; }
+    #screen .sketch.view canvas { box-shadow: 0 0 0 3px #3a2f22, 0 4px 12px rgba(0,0,0,.4); }
+    #screen .sketch .empty { color: var(--muted); font-size: .9rem; margin-top: -4px; }
+    #screen .sketch .pens, #screen .sketch .sizes { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+    #screen .sketch .pen { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #0d0f14; padding: 0; }
+    #screen .sketch .pen.sel { outline: 3px solid #f2f4f8; outline-offset: 1px; }
+    #screen .sketch .size { width: 38px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); display: grid; place-items: center; padding: 0; }
+    #screen .sketch .size i { display: block; border-radius: 50%; background: #f2f4f8; }
+    #screen .sketch .size.sel, #screen .sketch .tool.sel { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+    #screen .sketch .tool { height: 40px; padding: 0 9px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: inherit; font-weight: 700; font-size: .9rem; }
+    #screen .sketch .note { min-height: 1em; color: #ffc93c; font-weight: 700; font-size: .9rem; text-align: center; }
     #screen .row { display: flex; gap: 8px; }
     #screen .row input { flex: 1; min-width: 0; font-size: 1.1rem; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: inherit; user-select: text; -webkit-user-select: text; }
     #screen .acts { display: grid; gap: 8px; }
@@ -217,6 +229,17 @@
     body.offline #conn { bottom: auto; top: 40%; font-size: 1.3rem; font-weight: 800; color: #f2f4f8; }
     #conn { position: fixed; bottom: max(6px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: .8rem; color: var(--muted); pointer-events: none; }
 
+    /* The game is paused for a player whose phone dropped: who, how long, and (host) play on. */
+    #waitBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; display: none; align-items: center; gap: 10px;
+      padding: 10px max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      background: #161a24; border-top: 3px solid #ffc93c; font-weight: 700; }
+    #waitBar.show { display: flex; }
+    body.waiting .screen.active { padding-bottom: 96px; } /* the end of a long screen can scroll clear of the bar */
+    #waitText { flex: 1; line-height: 1.3; }
+    #waitText b { color: #ffc93c; font-variant-numeric: tabular-nums; }
+    #waitSkip { display: none; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: inherit; font-weight: 700; }
+    body.host #waitSkip { display: block; }
+
     /* Ask for landscape while playing */
     #rotate { position: fixed; inset: 0; display: none; place-items: center; background: #0d0f14; font-size: 1.3rem; text-align: center; padding: 24px; z-index: 10; }
     @media (orientation: portrait) { body.playing:not(.screens) #rotate { display: grid; } }
@@ -293,6 +316,7 @@
       <button id="rulesClose" class="primary">Back to the game</button>
     </div>
   </section>
+  <div id="waitBar"><span id="waitText"></span><button id="waitSkip">Play on</button></div>
   <div id="conn"></div>
   <div id="rotate">↻<br />Turn your phone sideways</div>
 
