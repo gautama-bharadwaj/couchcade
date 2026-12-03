@@ -129,6 +129,14 @@ A bluffing trivia game. The TV shows a strange but true fact with a word missing
   <img src="docs/screenshots/tales-phone.webp" alt="Picking the answer you believe on a phone in Tall Tales" height="315">
 </p>
 
+#### Rajdhani · 2–5 players
+Link India by rail. The TV shows the whole country, from Srinagar and Amritsar down to Kochi and Kanyakumari, from Bhuj in the west to Guwahati and Imphal in the east, with six train lines between its cities. Collect line cards (a Tatkal card stands in for any line), then lay your train coaches on a route by paying cards of its line; longer routes score far more. Your phone holds your secret trips, like Delhi to Kolkata: join both cities with your own routes by the end to score them, or lose their points. The longest unbroken line earns 10 more.
+
+<p>
+  <img src="docs/screenshots/rajdhani-tv.webp" alt="Rajdhani on the TV: a rail map of India with routes being built" width="560">
+  <img src="docs/screenshots/rajdhani-phone.webp" alt="A Rajdhani hand, trips and the map on a phone" height="315">
+</p>
+
 ### Arcade
 
 In every arcade game the phone is a controller: drag anywhere on the left half to move, and tap the buttons on the right. Turn the phone sideways.

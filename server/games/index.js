@@ -75,6 +75,14 @@
 //       spots: [{ id, x, y, x1?, y1?, x2?, y2?, tile? }],     // a corner; an edge (with ends); or a whole tile
 //       selected?, locked?,
 //     },                                   // (tally is drawn right after lines; hexmap after input)
+//     netmap: {                            // stations joined by routes; tap a route, sends { key, value: link.id }
+//       key: 'route',                      // map units (any origin); fitted to the phone's width
+//       nodes: [{ id, x, y, label, side?, ring? }],   // side = where the name sits; ring = halo colour
+//       links: [{ id, a, b, len, line?, color?, owner?, hot?, lane? }], // a/b = node ids; owner = a
+//                                          //   player colour; hot = glows; lane = -1/1 for side-by-side tracks
+//       spots: [link ids], selected?, locked?,       // spots = the routes you can tap
+//     },                                   // (drawn right after hexmap; art hooks netBackdrop, netLink,
+//                                          //   netNode, netLabel draw it as pictures)
 //     dial: {                              // a 0–100 band between two ideas; sends { key, value: String(0–100) }
 //       key: 'dial', left: 'Bland', right: 'Spicy',
 //       value?,                            // your own needle (null = not set yet)
@@ -163,10 +171,11 @@ import wreckers from './wreckers.js';
 import openmic from './openmic.js';
 import doodle from './doodle.js';
 import tales from './tales.js';
+import rajdhani from './rajdhani.js';
 import sandbox from './sandbox.js';
 
 // Order within each tab is the order here. The first Board & Card game is picked when the server starts.
-export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, wreckers, openmic, doodle, tales, stickup, bumper, sumo, potato, pillowfort, sandbox];
+export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, wreckers, openmic, doodle, tales, rajdhani, stickup, bumper, sumo, potato, pillowfort, sandbox];
 
 export const gamesById = new Map(GAMES.map((g) => [g.id, g]));
 
