@@ -105,6 +105,14 @@ Hidden loyalties at a lighthouse. Most of you are Keepers; two or three are secr
   <img src="docs/screenshots/wreckers-phone.webp" alt="Choosing to light or douse the lamp on a phone in Wreckers" height="315">
 </p>
 
+#### Open Mic · 3–8 players
+A comedy club of funny answers. Everyone gets two prompts on their phone ("A terrible name for a hair salon") and types the funniest answer they can. Each prompt goes to two players, and their answers face off on the TV with no names on them while everyone else votes. Every vote scores; take every vote for a Mic Drop. Round 2 is worth double, and the final round, The Last Laugh, has everyone answer the same prompt for triple points. 580 prompts, never repeated until they've all been played.
+
+<p>
+  <img src="docs/screenshots/openmic-tv.webp" alt="Open Mic on the TV: two answers on cue cards, one stamped Mic Drop" width="560">
+  <img src="docs/screenshots/openmic-phone.webp" alt="Voting for the funnier answer on a phone in Open Mic" height="315">
+</p>
+
 ### Arcade
 
 In every arcade game the phone is a controller: drag anywhere on the left half to move, and tap the buttons on the right. Turn the phone sideways.
