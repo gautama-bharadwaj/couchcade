@@ -27,7 +27,9 @@
     /* Join */
     #join { flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
     #name { font-size: 1.3rem; padding: 14px 16px; width: min(320px, 90vw); border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: inherit; text-align: center; user-select: text; -webkit-user-select: text; }
-    #joinMsg { color: #ff8c8c; min-height: 1.2em; }
+    #room { font-size: 1.3rem; padding: 14px 16px; width: min(320px, 90vw); border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: inherit; text-align: center; letter-spacing: .3em; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
+    #room[hidden] { display: none; }
+    #joinMsg { color: #ff8c8c; min-height: 1.2em; text-align: center; padding: 0 16px; }
 
     /* Lobby */
     #lobby { flex-direction: column; gap: 14px; overflow-y: auto; }
@@ -251,6 +253,7 @@
   <section id="join" class="screen active">
     <h1>Couch<span>cade</span></h1>
     <input id="name" maxlength="16" placeholder="Your name" autocomplete="nickname" />
+    <input id="room" maxlength="4" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" hidden />
     <button id="joinBtn" class="primary">Join</button>
     <div id="joinMsg"></div>
   </section>
