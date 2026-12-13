@@ -41,6 +41,9 @@ bin/couchcade.js        command-line entry (npx couchcade, the downloads): flags
 server/
   index.js              HTTP (pages + QR) and WebSocket hub, 60 Hz loop, startup (port, banner)
   address.js            which LAN address goes in the QR code, and the alternatives
+  room.js               one room: its lobby, session, TVs and phones, snapshots and phone views
+  rooms.js              one room on a LAN; with rooms on, a room per TV with a code, limits, host PIN
+  proxy.js              behind a tunnel or reverse proxy: the public address for the QR code, visitor IPs
   runtime.js            packaged app or source? (node:sea), opening the browser, the Mac app's menu bar icon
   log.js                buffered, leveled logging (see Logging)
   lobby.js              who's here, including bots
@@ -101,13 +104,14 @@ Press **L** on the TV during an action game to see, per phone: the round trip to
 
 | Direction | Message |
 | --- | --- |
-| phone → server | `hello {role:'player', name, token?}`, `input {x, y, a, b}` (on every press, plus 30/s), `act {key, value?}` (screens games) |
+| phone → server | `hello {role:'player', name, token?, room?}`, `input {x, y, a, b}` (on every press, plus 30/s), `act {key, value?}` (screens games) |
 | phone / TV → server | `clientError {message}` (script errors, a few per minute at most, for the server log) |
 | host phone / TV → server | `select {gameId}`, `start`, `end` |
-| TV → server | `hello {role:'tv'}` |
+| TV → server | `hello {role:'tv', room?, pin?}` (room: the code in its address, so a reload keeps its room) |
+| server → TV | `room {code, pin}` (code is null on a LAN, where everyone shares one room), `needPin {wrong}`, `error` (no room: server full, too many tries) |
 | server → everyone | `phase {phase, gameId, games, controller, hostId, players, results}` |
 | server → TV | `state {gameId, tick, pads, data}` (up to 60/s; a snapshot identical to the last one is skipped, with a repeat every second) |
-| server → phone | `welcome {id, token, name, color}`, `you {data}` (up to 10/s, only when it changed, and right after any tap), `error`, `full` |
+| server → phone | `welcome {id, token, name, color, room}`, `noRoom {room}` (wrong or expired code: ask for it), `you {data}` (up to 10/s, only when it changed, and right after any tap), `error`, `full` |
 
 ## Smooth with 8 players
 

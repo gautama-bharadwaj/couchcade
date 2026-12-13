@@ -240,6 +240,26 @@ To update, download the binary again and `sudo systemctl restart couchcade`. If 
 - If the server runs a firewall: `sudo ufw allow 3000/tcp`.
 - Both setups use port 3000 exactly, so the address never moves; change `PORT` / `--port` if something else uses it.
 
+### Play from anywhere: a link instead of an install
+
+With a home server that's always on, friends don't need to install anything either. Give them a link like `https://play.example.com/tv`: they open it on an iPad, a laptop or a smart TV's browser, and that screen becomes the TV with its own QR code for their phones. Several groups can play at the same time, each in its own **room**: every TV page gets a 4-letter room code, its QR code carries it, and phones only ever see their own room. Players on your own Wi-Fi still get the server's LAN address in the QR code, so local play doesn't go through the internet.
+
+This uses a free [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/get-started/): the server makes an outgoing connection to Cloudflare, so there are no ports to open on your router, your home IP address stays private, and the link gets a real https certificate. You need a domain name on Cloudflare (about $10 a year for a `.com`). Plan on half an hour.
+
+1. **Get a domain.** The simplest is to buy one from [Cloudflare Registrar](https://www.cloudflare.com/products/registrar/) (sold at cost; sign up for a free Cloudflare account first). A domain you already own elsewhere works too: add it to Cloudflare (free plan) and change its nameservers at your registrar to the two Cloudflare shows you.
+2. **Create the tunnel.** In the [Cloudflare dashboard](https://dash.cloudflare.com/), go to **Networking > Tunnels > Create Tunnel**, name it `couchcade`, pick **Debian** and your server's architecture (usually 64-bit), and run the commands it shows on the server. They install `cloudflared` and start it as a service (`sudo cloudflared service install <token>`), so the tunnel comes back after a reboot. Continue once the tunnel shows **Healthy**.
+3. **Point a hostname at Couchcade.** Open the tunnel, then **Routes > Add route > Published application**. Hostname: a subdomain such as `play` on your domain. Service URL: `http://localhost:3000`. Save. WebSockets, which the game runs on, work through tunnels with no extra setting.
+4. **Tell Couchcade its public address**, which turns rooms on:
+   - Docker: in `docker-compose.yml`, uncomment `PUBLIC_URL: https://play.example.com` (with your hostname) and `HOST_PIN`, then `docker compose up -d`.
+   - systemd: in `/etc/systemd/system/couchcade.service`, uncomment the `PUBLIC_URL` and `HOST_PIN` lines, then `sudo systemctl daemon-reload && sudo systemctl restart couchcade`.
+5. **Try it** from a phone on mobile data: open `https://play.example.com/tv`, enter the PIN, and scan the code with another phone.
+
+**Keep strangers out.** Anyone who finds the address could open a room, so set a **host PIN** (`HOST_PIN`). A TV asks for it once and remembers it, so tell your friends the PIN along with the link. Phones never need it: they need the room code, which only the people in front of that TV can see. On top of that, Couchcade limits each internet address to a few new rooms, wrong room codes and wrong PINs at a time, allows at most 20 rooms (`MAX_ROOMS`) of 8 players each, closes a room after 10 minutes with nobody connected (`ROOM_IDLE_MIN`), and never serves `/api/logs` through the tunnel.
+
+**How many games at once?** The server's CPU is rarely the limit: on a 2.3 GHz server, 50 card games with 8 players each used under 1 ms of every 16 ms tick, and 40 Stickup games about 2.5 ms. Your internet **upload** speed is what runs out first. A board or card game sends the TV about 2 to 10 KB/s, so hundreds would fit. An action game streams 60 frames a second, about 100 to 250 KB/s (1 to 2 Mbit/s) for each room playing one. Action games also feel the extra trip through the internet more than turn-based games do.
+
+To run a server for online play without a tunnel (behind Caddy or nginx on the same machine, or on a cloud host), set `PUBLIC_URL` the same way. Forwarded headers (`X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `CF-Connecting-IP`) are only believed from a proxy on the same machine; set `TRUST_PROXY=1` if the proxy runs elsewhere, such as another container.
+
 ### Then
 
 - **TV:** open `http://localhost:3000/tv` on the computer connected to the TV, then press **F** for full screen. The startup message shows the exact address: if port 3000 is already taken by another app, Couchcade uses the next free one (3001 to 3010).
@@ -252,6 +272,11 @@ To update, download the binary again and `sudo systemctl restart couchcade`. If 
 | --- | --- | --- |
 | `--port 3100` | `PORT=3100` | Use exactly this port (and stop if it's busy). Without it: 3000, or the next free one up to 3010. |
 | `--host-ip 192.168.1.50` | `HOST_IP=192.168.1.50` | The address to put in the QR code, if the one it finds is wrong. |
+| `--public-url https://play.example.com` | `PUBLIC_URL=...` | The address the internet reaches this server on; TVs opened through it put it in their QR code. Turns rooms on. See [Play from anywhere](#play-from-anywhere-a-link-instead-of-an-install). |
+| `--rooms` | `ROOMS=1` | Give every TV page its own room code, so several groups can play at once. `ROOMS=0` keeps one shared room even with `PUBLIC_URL`. |
+| `--host-pin 2468` | `HOST_PIN=2468` | With rooms on, a TV must enter this PIN to open a room. |
+| | `MAX_ROOMS=20` / `ROOM_IDLE_MIN=10` | Most rooms open at once; minutes before an empty room closes. |
+| | `TRUST_PROXY=1` | Believe forwarded headers from a reverse proxy on another machine or container. |
 | `--open` / `--no-open` | `OPEN_BROWSER=1` / `0` | Open the TV page in the default browser once running. The downloads do this by default; `npm run dev` and `npx` don't. |
 | | `LOG_LEVEL=debug` | More detail in the log; see [Logging](CONTRIBUTING.md#logging). |
 | | `LOG_FILE=off` or a path | Don't write a log file, or write it there. |

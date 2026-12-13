@@ -98,6 +98,18 @@
     @keyframes pulse { 50% { opacity: .55; } }
     #toast { position: fixed; left: 50%; top: 5vh; transform: translateX(-50%); padding: 10px 18px; border-radius: 12px; background: rgba(20,24,36,.92); color: #f2f4f8; font-weight: 700; opacity: 0; transition: opacity .25s; z-index: 20; pointer-events: none; }
     #toast.show { opacity: 1; }
+    #roomBox { margin-top: 10px; font-size: 1.1rem; color: var(--muted); }
+    #roomBox[hidden] { display: none; }
+    #roomBox b { display: block; font-size: 3.2rem; letter-spacing: .18em; color: var(--accent); font-weight: 900; line-height: 1.1; }
+    #roomSmall { font-weight: 800; color: var(--accent); font-size: .95rem; letter-spacing: .08em; }
+    #gate { align-items: center; justify-content: center; background: var(--bg); z-index: 30; }
+    #gate .card { margin: auto; text-align: center; max-width: 560px; padding: 24px; }
+    #gate p { color: var(--muted); font-size: 1.3rem; }
+    #gateForm { display: flex; gap: 12px; justify-content: center; }
+    #gateForm[hidden] { display: none; }
+    #gateForm input, #gateForm button { font: inherit; font-size: 1.3rem; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: inherit; }
+    #gateForm input { width: 180px; text-align: center; }
+    #gateForm button { background: var(--accent); color: #0d0f14; font-weight: 800; border: 0; cursor: pointer; }
     #status { position: fixed; left: 5vw; bottom: 3vh; color: #4b5470; font-size: .85rem; }
   </style>
 </head>
@@ -120,6 +132,7 @@
         <p>Scan with your phone camera</p>
         <div id="qr"></div>
         <div class="url" id="url">…</div>
+        <div id="roomBox" hidden>Room code <b id="roomCode"></b></div>
         <button id="switchIp" class="switch" hidden>Wrong address? Switch (I)</button>
       </div>
     </div>
@@ -133,7 +146,18 @@
     </div>
   </section>
 
-  <aside id="joinSmall"><div id="qrSmall"></div>Scan to join</aside>
+  <aside id="joinSmall"><div id="qrSmall"></div>Scan to join<div id="roomSmall"></div></aside>
+
+  <section id="gate" class="overlay">
+    <div class="card">
+      <h1 class="logo">Couch<span>cade</span></h1>
+      <p id="gateMsg"></p>
+      <form id="gateForm" hidden>
+        <input id="gatePin" type="password" autocomplete="off" placeholder="PIN" />
+        <button type="submit">Open a room</button>
+      </form>
+    </div>
+  </section>
   <div id="status">Connecting…</div>
   <div id="soundHint">🔊 Press any key or click for sound</div>
   <div id="toast"></div>

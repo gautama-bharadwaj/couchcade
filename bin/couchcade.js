@@ -11,6 +11,11 @@ Usage: couchcade [options]
 
   --port <n>         Port to use (default 3000, or the next free one up to 3010)
   --host-ip <addr>   Address for the QR code, if the one it finds is wrong
+  --rooms            Give every TV page its own room code, so several groups can
+                     play at once (for a server that's online; see the README)
+  --public-url <url> The address the internet reaches this server on, like
+                     https://play.example.com (turns rooms on)
+  --host-pin <pin>   With rooms on, a TV must enter this PIN to open a room
   --open             Open the TV page in your browser once it's running
   --no-open          Don't (the downloadable apps open it by default)
   -h, --help         Show this help
@@ -19,8 +24,9 @@ Usage: couchcade [options]
 Then open http://localhost:<port>/tv on the computer connected to the TV,
 and scan the QR code with your phones (same Wi-Fi).
 
-Environment variables work too: PORT, HOST_IP, OPEN_BROWSER=1, LOG_LEVEL,
-LOG_FILE, DISABLE_LOG_API=1, TICK_HZ. See the README for details.`;
+Environment variables work too: PORT, HOST_IP, ROOMS=1, PUBLIC_URL, HOST_PIN,
+MAX_ROOMS, ROOM_IDLE_MIN, TRUST_PROXY=1, OPEN_BROWSER=1, LOG_LEVEL, LOG_FILE,
+DISABLE_LOG_API=1, TICK_HZ. See the README for details.`;
 
 function version() {
   // The release build bakes the version in; the packaged app has no package.json beside it.
@@ -58,6 +64,15 @@ for (let i = 0; i < args.length; i++) {
     }
     case '--host-ip':
       process.env.HOST_IP = value();
+      break;
+    case '--rooms':
+      process.env.ROOMS = '1';
+      break;
+    case '--public-url':
+      process.env.PUBLIC_URL = value();
+      break;
+    case '--host-pin':
+      process.env.HOST_PIN = value();
       break;
     case '--open':
       process.env.OPEN_BROWSER = '1';
