@@ -1,5 +1,5 @@
-// Bazaar art, drawn in code: the goods cards, camels, the card back, coins, bonus coins and wax
-// seals. Shared by the TV renderer (public/tv/games/bazaar.js), the rules pictures
+// Bazaar art, drawn in code: the goods cards, bullock carts, the card back, coins, bonus coins and
+// trophies. Shared by the TV renderer (public/tv/games/bazaar.js), the rules pictures
 // (public/tv/games/rules/bazaar.js) and the phones (screens with art: 'bazaar'; see "Drawn art" in
 // server/games/index.js). The look is Bazaar's own: each good on a coloured card with a lattice
 // pattern and a cream arched window, its name on a ribbon, and its current coin in the corner.
@@ -13,9 +13,9 @@ export const GOOD_COLORS = {
   silk: '#c23a7c',
   tea: '#3f8a3a',
   pepper: '#7a5230',
-  camel: '#c99a52',
+  cart: '#c99a52',
 };
-export const GOOD_LABELS = { saffron: 'Saffron', pearl: 'Pearls', indigo: 'Indigo', silk: 'Silk', tea: 'Tea', pepper: 'Pepper', camel: 'Camel' };
+export const GOOD_LABELS = { saffron: 'Saffron', pearl: 'Pearls', indigo: 'Indigo', silk: 'Silk', tea: 'Tea', pepper: 'Pepper', cart: 'Cart' };
 export const PRECIOUS = new Set(['saffron', 'pearl', 'indigo']);
 export const GOLD = '#f2c14e';
 
@@ -237,45 +237,56 @@ export function drawGood(g, type, x, y, s) {
       g.lineTo(i * s * 0.14, s * 0.3);
       g.stroke();
     }
-  } else if (type === 'camel') {
-    drawCamel(g, 0, s * 0.04, s);
+  } else if (type === 'cart') {
+    drawCart(g, 0, s * 0.02, s * 1.05);
   }
   g.restore();
 }
 
-/** A friendly one-humped camel, side on, about s across, centred on (x, y). */
-export function drawCamel(g, x, y, s, { fill = '#e3b46b', blink = false } = {}) {
+/** A bullock cart, side on, about s across, centred on (x, y): a humped ox pulling a two-wheeled
+ *  cart with an arched hood. blink closes the ox's eye. */
+export function drawCart(g, x, y, s, { fill = '#efe3cf', blink = false } = {}) {
   g.save();
   g.translate(x, y);
-  line(g, Math.max(1.2, s * 0.035));
-  // Legs.
-  g.fillStyle = darken(fill, 0.18);
-  for (const lx of [-0.24, -0.12, 0.1, 0.2]) {
-    roundRect(g, lx * s - s * 0.03, s * 0.08, s * 0.06, s * 0.3, s * 0.02);
+  const lw = Math.max(1.2, s * 0.028);
+  // The shaft, from the cart to the yoke on the ox's neck.
+  g.strokeStyle = INK;
+  g.lineCap = 'round';
+  g.lineWidth = Math.max(2.5, s * 0.05);
+  g.beginPath();
+  g.moveTo(-s * 0.1, -s * 0.0);
+  g.lineTo(s * 0.33, -s * 0.09);
+  g.stroke();
+  g.strokeStyle = '#8a5a2b';
+  g.lineWidth = Math.max(1.2, s * 0.025);
+  g.stroke();
+  line(g, lw);
+  // Ox legs, then the body with its hump.
+  g.fillStyle = darken(fill, 0.16);
+  for (const lx of [0.07, 0.13, 0.27, 0.33]) {
+    roundRect(g, lx * s - s * 0.027, s * 0.02, s * 0.054, s * 0.23, s * 0.015);
     g.fill();
     g.stroke();
   }
-  // Body with its hump, then the neck and head.
   g.beginPath();
-  g.moveTo(-s * 0.32, s * 0.12);
-  g.quadraticCurveTo(-s * 0.36, -s * 0.06, -s * 0.18, -s * 0.12);
-  g.quadraticCurveTo(-s * 0.04, -s * 0.36, s * 0.1, -s * 0.12);
-  g.quadraticCurveTo(s * 0.22, -s * 0.06, s * 0.24, s * 0.0);
-  g.lineTo(s * 0.32, -s * 0.24);
-  g.quadraticCurveTo(s * 0.36, -s * 0.34, s * 0.46, -s * 0.3);
-  g.quadraticCurveTo(s * 0.52, -s * 0.26, s * 0.5, -s * 0.2);
-  g.lineTo(s * 0.4, -s * 0.18);
-  g.lineTo(s * 0.32, s * 0.12);
+  g.moveTo(s * 0.03, s * 0.07);
+  g.quadraticCurveTo(-s * 0.0, -s * 0.06, s * 0.1, -s * 0.1);
+  g.lineTo(s * 0.21, -s * 0.11);
+  g.quadraticCurveTo(s * 0.26, -s * 0.24, s * 0.33, -s * 0.12);
+  g.quadraticCurveTo(s * 0.37, -s * 0.09, s * 0.39, -s * 0.07);
+  g.lineTo(s * 0.4, s * 0.01);
+  g.quadraticCurveTo(s * 0.37, s * 0.12, s * 0.31, s * 0.09);
+  g.quadraticCurveTo(s * 0.16, s * 0.11, s * 0.03, s * 0.07);
   g.closePath();
   g.fillStyle = fill;
   g.fill();
   g.stroke();
-  // A woven saddle blanket.
+  // A red cloth with gold dots across its back.
   g.beginPath();
-  g.moveTo(-s * 0.16, -s * 0.12);
-  g.quadraticCurveTo(-s * 0.04, -s * 0.32, s * 0.08, -s * 0.13);
-  g.lineTo(s * 0.06, s * 0.04);
-  g.lineTo(-s * 0.14, s * 0.04);
+  g.moveTo(s * 0.11, -s * 0.1);
+  g.lineTo(s * 0.21, -s * 0.11);
+  g.lineTo(s * 0.22, s * 0.04);
+  g.lineTo(s * 0.12, s * 0.04);
   g.closePath();
   g.fillStyle = '#b8323a';
   g.fill();
@@ -283,24 +294,98 @@ export function drawCamel(g, x, y, s, { fill = '#e3b46b', blink = false } = {}) 
   g.fillStyle = GOLD;
   for (let i = 0; i < 3; i++) {
     g.beginPath();
-    g.arc(-s * 0.1 + i * s * 0.07, s * 0.04, s * 0.018, 0, Math.PI * 2);
+    g.arc(s * (0.135 + i * 0.035), s * 0.04, s * 0.014, 0, Math.PI * 2);
     g.fill();
   }
-  // Eye and ear.
+  // Tail.
+  g.beginPath();
+  g.moveTo(s * 0.03, -s * 0.05);
+  g.quadraticCurveTo(-s * 0.03, s * 0.03, s * 0.0, s * 0.13);
+  g.stroke();
+  // Horns, then the head, lowered and looking ahead.
+  g.strokeStyle = INK;
+  g.lineWidth = Math.max(2.5, s * 0.045);
+  g.beginPath();
+  g.moveTo(s * 0.41, -s * 0.08);
+  g.quadraticCurveTo(s * 0.39, -s * 0.17, s * 0.44, -s * 0.22);
+  g.stroke();
+  g.strokeStyle = '#a5743a';
+  g.lineWidth = Math.max(1.2, s * 0.022);
+  g.stroke();
+  line(g, lw);
+  g.save();
+  g.translate(s * 0.44, -s * 0.03);
+  g.rotate(0.45);
+  roundRect(g, -s * 0.05, -s * 0.07, s * 0.1, s * 0.15, s * 0.045);
+  g.fillStyle = fill;
+  g.fill();
+  g.stroke();
+  roundRect(g, -s * 0.045, s * 0.03, s * 0.09, s * 0.05, s * 0.025);
+  g.fillStyle = '#e9b9a6';
+  g.fill();
+  g.stroke();
+  g.restore();
+  // Ear.
+  g.beginPath();
+  g.ellipse(s * 0.385, -s * 0.06, s * 0.035, s * 0.016, 0.3, 0, Math.PI * 2);
+  g.fillStyle = darken(fill, 0.12);
+  g.fill();
+  g.stroke();
   g.fillStyle = INK;
   if (blink) {
     g.beginPath();
-    g.moveTo(s * 0.4, -s * 0.27);
-    g.lineTo(s * 0.44, -s * 0.27);
+    g.moveTo(s * 0.43, -s * 0.05);
+    g.lineTo(s * 0.46, -s * 0.045);
     g.stroke();
   } else {
     g.beginPath();
-    g.arc(s * 0.42, -s * 0.27, s * 0.018, 0, Math.PI * 2);
+    g.arc(s * 0.445, -s * 0.05, s * 0.015, 0, Math.PI * 2);
     g.fill();
   }
+  // The cart: an arched, striped hood on a wooden bed, and one big spoked wheel.
+  g.save();
   g.beginPath();
-  g.moveTo(s * 0.36, -s * 0.31);
-  g.lineTo(s * 0.35, -s * 0.36);
+  g.ellipse(-s * 0.3, -s * 0.03, s * 0.2, s * 0.25, 0, Math.PI, 0);
+  g.closePath();
+  g.fillStyle = '#d0703a';
+  g.fill();
+  g.clip();
+  g.fillStyle = '#f2c14e';
+  for (let i = -2; i <= 2; i++) g.fillRect(-s * 0.3 + i * s * 0.08 - s * 0.012, -s * 0.3, s * 0.024, s * 0.3);
+  g.restore();
+  g.beginPath();
+  g.ellipse(-s * 0.3, -s * 0.03, s * 0.2, s * 0.25, 0, Math.PI, 0);
+  g.stroke();
+  g.fillStyle = '#b5793c';
+  roundRect(g, -s * 0.52, -s * 0.05, s * 0.44, s * 0.07, s * 0.015);
+  g.fill();
+  g.stroke();
+  const wx = -s * 0.3;
+  const wy = s * 0.1;
+  const wr = s * 0.15;
+  g.beginPath();
+  g.arc(wx, wy, wr, 0, Math.PI * 2);
+  g.fillStyle = '#7a4a22';
+  g.fill();
+  g.stroke();
+  g.beginPath();
+  g.arc(wx, wy, wr * 0.76, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(0,0,0,.25)';
+  g.fill();
+  g.strokeStyle = '#e0b878';
+  g.lineWidth = Math.max(1, s * 0.022);
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    g.moveTo(wx, wy);
+    g.lineTo(wx + Math.cos(a) * wr * 0.76, wy + Math.sin(a) * wr * 0.76);
+  }
+  g.stroke();
+  line(g, lw);
+  g.beginPath();
+  g.arc(wx, wy, wr * 0.22, 0, Math.PI * 2);
+  g.fillStyle = GOLD;
+  g.fill();
   g.stroke();
   g.restore();
 }
@@ -384,8 +469,8 @@ function oct(g, x, y, r) {
   g.closePath();
 }
 
-/** A red wax seal (a round won); empty = a faint ring where one could go. */
-export function drawSeal(g, x, y, r, filled = true) {
+/** A gold trophy cup (a round won), about 2r tall; empty = a faint ring where one could go. */
+export function drawTrophy(g, x, y, r, filled = true) {
   if (!(r > 0.5)) return; // still popping in
   g.save();
   g.translate(x, y);
@@ -399,34 +484,54 @@ export function drawSeal(g, x, y, r, filled = true) {
     g.restore();
     return;
   }
-  g.beginPath();
-  for (let i = 0; i <= 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
-    const rr = r * (0.92 + 0.08 * Math.sin(i * 2.7));
-    g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-  }
-  g.closePath();
-  const grd = g.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r);
-  grd.addColorStop(0, '#f0636b');
-  grd.addColorStop(1, '#8e1720');
-  g.fillStyle = grd;
-  g.fill();
+  const lw = Math.max(1, r * 0.09);
+  line(g, lw);
+  // Handles.
   g.strokeStyle = INK;
-  g.lineWidth = Math.max(1, r * 0.08);
+  g.lineWidth = lw * 2.6;
+  g.beginPath();
+  g.arc(-r * 0.62, -r * 0.42, r * 0.3, Math.PI * 0.5, Math.PI * 1.5);
+  g.moveTo(r * 0.62, -r * 0.72);
+  g.arc(r * 0.62, -r * 0.42, r * 0.3, -Math.PI * 0.5, Math.PI * 0.5);
+  g.stroke();
+  g.strokeStyle = '#e0a52a';
+  g.lineWidth = lw * 1.2;
+  g.stroke();
+  line(g, lw);
+  const grd = g.createLinearGradient(-r * 0.7, 0, r * 0.7, 0);
+  grd.addColorStop(0, '#fff1b8');
+  grd.addColorStop(0.45, GOLD);
+  grd.addColorStop(1, '#b07a18');
+  g.fillStyle = grd;
+  // Base and stem.
+  roundRect(g, -r * 0.5, r * 0.62, r, r * 0.26, r * 0.06);
+  g.fill();
   g.stroke();
   g.beginPath();
-  g.arc(0, 0, r * 0.62, 0, Math.PI * 2);
-  g.strokeStyle = 'rgba(80,0,8,.55)';
-  g.lineWidth = Math.max(1, r * 0.07);
+  g.moveTo(-r * 0.12, r * 0.1);
+  g.lineTo(r * 0.12, r * 0.1);
+  g.lineTo(r * 0.24, r * 0.62);
+  g.lineTo(-r * 0.24, r * 0.62);
+  g.closePath();
+  g.fill();
   g.stroke();
-  star(g, 0, 0, r * 0.4, '#ffb0a8', 0.5);
+  // Cup.
+  g.beginPath();
+  g.moveTo(-r * 0.68, -r * 0.8);
+  g.lineTo(r * 0.68, -r * 0.8);
+  g.quadraticCurveTo(r * 0.66, r * 0.16, 0, r * 0.18);
+  g.quadraticCurveTo(-r * 0.66, r * 0.16, -r * 0.68, -r * 0.8);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  star(g, 0, -r * 0.34, r * 0.26, '#fff6d8', 0.5);
   g.restore();
 }
 
 // ---- Cards --------------------------------------------------------------------------------------
 
 /**
- * A goods (or camel) card, w x h, centred on (x, y). coin = the good's current top coin, shown
+ * A goods (or cart) card, w x h, centred on (x, y). coin = the good's current top coin, shown
  * in the corner (null to leave it out).
  */
 export function drawFace(g, type, x, y, w, h, { rot = 0, coin = null, glow = null, shadow = true, lift = 0 } = {}) {
@@ -555,7 +660,7 @@ export function drawBack(g, x, y, w, h, { rot = 0, shadow = true } = {}) {
   g.fillStyle = '#b8323a';
   g.fill();
   g.stroke();
-  drawCamel(g, 0, w * 0.03, w * 0.36, { fill: '#f6d79a' });
+  drawCart(g, 0, w * 0.02, w * 0.38, { fill: '#f6d79a' });
   g.restore();
 }
 
@@ -569,8 +674,8 @@ function star8(g, x, y, r) {
   g.closePath();
 }
 
-/** Your herd as one card: a camel and how many you have, and how many you're giving in a swap. */
-export function drawHerd(g, x, y, w, h, count, give = 0) {
+/** Your carts as one card: a cart and how many you have, and how many you're giving in a swap. */
+export function drawCarts(g, x, y, w, h, count, give = 0) {
   g.save();
   g.translate(x, y);
   cardBody(g, w, h, {
@@ -578,7 +683,7 @@ export function drawHerd(g, x, y, w, h, count, give = 0) {
     bottom: '#a8773a',
     shadow: false,
     inside(g2, iw, ih) {
-      // Dunes.
+      // A dusty road.
       g2.fillStyle = 'rgba(255,255,255,.16)';
       g2.beginPath();
       g2.moveTo(-iw / 2, ih * 0.25);
@@ -588,7 +693,7 @@ export function drawHerd(g, x, y, w, h, count, give = 0) {
       g2.fill();
     },
   });
-  drawCamel(g, 0, -h * 0.12, w * 0.7);
+  drawCart(g, 0, -h * 0.12, w * 0.78);
   outlined(g, `×${count}`, 0, h * 0.24, { size: w * 0.34, color: CREAM, stroke: INK, font: SERIF, line: Math.max(2, w * 0.05) });
   if (give > 0) {
     g.fillStyle = '#b8323a';
@@ -604,9 +709,9 @@ export function drawHerd(g, x, y, w, h, count, give = 0) {
 
 // ---- For the phone's generic `art` support (see "Drawn art" in server/games/index.js) ----------
 
-/** Phone hand card: c = { art: type | 'herd', coin?, count?, give? } from server/games/bazaar.js. */
+/** Phone hand card: c = { art: type | 'carts', coin?, count?, give? } from server/games/bazaar.js. */
 export function drawHandCard(g, c, w, h) {
-  if (c.art === 'herd') return drawHerd(g, w / 2, h / 2, w - 4, h - 6, c.count ?? 0, c.give ?? 0);
+  if (c.art === 'carts') return drawCarts(g, w / 2, h / 2, w - 4, h - 6, c.count ?? 0, c.give ?? 0);
   drawFace(g, c.art, w / 2, h / 2, w - 4, h - 6, { coin: c.coin ?? null, shadow: false });
 }
 
