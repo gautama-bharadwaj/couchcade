@@ -1,16 +1,22 @@
-// TV sound: synthesized effects (Web Audio) and a narrator (the browser's speech synthesis).
-// No audio files, so nothing to license or download, and the Pi deploy stays a folder copy.
+// TV sound: synthesized effects (Web Audio) and a narrator.
+// The narrator is a natural neural voice (Kokoro, see voice/) that the TV downloads once, in the background;
+// until it is ready, or if it can't run, the browser's own speech synthesis reads the lines.
+// No audio files ship with Couchcade.
 //
 // Browsers only allow sound after a user gesture, so tv.js calls unlock() on the first key or click.
 // Games use this through their renderer's optional onSnapshot(prev, cur, audio) hook.
 //   audio.sfx.<name>(…)   one-shot effects (see SFX below)
 //   audio.say(text, opts)  narrator line; opts { rate, pitch, interrupt, delay }
 //   audio.ambience('night' | null)
+//   audio.prepare(text, opts) make a line ahead of time (a player's name, the next rules step) so it plays at once
+
+import * as kokoro from './voice/kokoro.js';
 
 let ctx = null;
 let master = null;
 let muted = false;
 let narratorOn = true;
+let naturalOn = true; // the Kokoro voice; V switches back to the system voice
 let unlocked = false;
 let amb = null; // { name, nodes, gain }
 
@@ -23,10 +29,11 @@ const prefs = (() => {
 })();
 muted = !!prefs.muted;
 narratorOn = prefs.narrator !== false;
+naturalOn = prefs.natural !== false;
 
 function savePrefs() {
   try {
-    localStorage.setItem('cc.audio', JSON.stringify({ muted, narrator: narratorOn }));
+    localStorage.setItem('cc.audio', JSON.stringify({ muted, narrator: narratorOn, natural: naturalOn }));
   } catch {}
 }
 
@@ -45,6 +52,7 @@ export function unlock() {
   ctx.resume?.();
   unlocked = true;
   pickVoice();
+  if (narratorOn && naturalOn) kokoro.start();
 }
 
 export const isUnlocked = () => unlocked;
@@ -54,17 +62,32 @@ export const narratorEnabled = () => narratorOn;
 export function toggleMute() {
   muted = !muted;
   if (master) master.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.05);
-  if (muted) speechSynthesis?.cancel();
+  if (muted) hush();
   savePrefs();
   return muted;
 }
 
 export function toggleNarrator() {
   narratorOn = !narratorOn;
-  if (!narratorOn) speechSynthesis?.cancel();
+  if (!narratorOn) hush();
+  else if (unlocked && naturalOn) kokoro.start();
   savePrefs();
   return narratorOn;
 }
+
+/** Switch between the natural voice and the system voice. */
+export function toggleNatural() {
+  naturalOn = !naturalOn;
+  hush();
+  if (naturalOn && unlocked && narratorOn) kokoro.start();
+  if (!naturalOn) kokoro.stop();
+  savePrefs();
+  return naturalOn;
+}
+
+/** 'off' | 'loading' | 'ready' | 'failed', and the download progress (0..1). */
+export const naturalVoice = () => kokoro.status();
+export const onNaturalVoice = (fn) => kokoro.onStatus(fn);
 
 // ---- Building blocks --------------------------------------------------------------
 const ready = () => unlocked && ctx && !muted;
@@ -311,28 +334,107 @@ function pickVoice() {
   synth.onvoiceschanged = choose;
 }
 
+// Lines play one after another, like the browser's speech queue. The natural voice makes each line in a
+// background worker; a line that isn't ready within LATE_MS of its turn is read by the system voice instead,
+// so the narrator never falls far behind the game (and the finished line is kept for next time).
+const LATE_MS = 2500;
+const lines = []; // waiting: { text, rate, pitch, pcm: Promise | null, group }
+let speaking = null; // { source?, gen }
+let gen = 0; // bumped by hush(), so lines made before it are dropped
+
+const speedFor = (rate) => Math.min(1.4, Math.max(0.7, rate / 0.95)); // the system voice's 0.95 is Kokoro's 1
+const clean = (text) => text.replace(/ \(bot\)/g, ''); // "Ada (bot)" is read as "Ada"
+
+// Long lines (the rules) are made a sentence at a time, so the first sentence plays while the rest are made.
+// Very short sentences ride with the next one ("Seven! The volcano erupts!").
+function sentences(text) {
+  const out = [];
+  let cur = '';
+  for (const s of text.split(/(?<=[.!?]["”')]*)\s+/)) {
+    cur += (cur ? ' ' : '') + s;
+    if (cur.trim().length >= 24) {
+      out.push(cur.trim());
+      cur = '';
+    }
+  }
+  if (cur.trim()) {
+    if (out.length) out[out.length - 1] += ' ' + cur.trim();
+    else out.push(cur.trim());
+  }
+  return out;
+}
+
 /** Speak a line. interrupt: cut off whatever is being said. delay: seconds before speaking. */
 export function say(text, { rate = 0.95, pitch = 0.9, interrupt = false, delay = 0 } = {}) {
-  if (!unlocked || muted || !narratorOn || !window.speechSynthesis) return;
+  if (!unlocked || muted || !narratorOn) return;
+  text = clean(String(text));
+  const natural = naturalOn && kokoro.isReady();
+  if (!natural && !window.speechSynthesis) return;
+  // Start making the line now, so the delay counts toward the time it takes.
+  const group = {}; // once one sentence falls back to the system voice, the rest of the line follows it
+  const parts = natural ? sentences(text).map((t) => ({ text: t, rate, pitch, group, pcm: kokoro.make(t, { speed: speedFor(rate) }) })) : [{ text, rate, pitch, pcm: null }];
+  const at = gen;
   const go = () => {
-    if (muted || !narratorOn) return;
-    if (interrupt) speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/ \(bot\)/g, '')); // "Ada (bot)" is read as "Ada"
-    if (voice) u.voice = voice;
-    u.rate = rate;
-    u.pitch = pitch;
-    u.volume = 1;
-    speechSynthesis.speak(u);
+    if (muted || !narratorOn || at !== gen) return;
+    if (interrupt) hush();
+    lines.push(...parts);
+    next();
   };
   if (delay > 0) setTimeout(go, delay * 1000);
   else go();
 }
 
+/** Make a line ahead of time so say() can play it at once (same text and rate). */
+export function prepare(text, { rate = 0.95 } = {}) {
+  if (!narratorOn || !naturalOn) return;
+  for (const t of sentences(clean(String(text)))) kokoro.make(t, { speed: speedFor(rate), urgent: false });
+}
+
+async function next() {
+  if (speaking || !lines.length) return;
+  const line = lines.shift();
+  const me = (speaking = { gen });
+  const done = () => {
+    if (speaking !== me) return;
+    speaking = null;
+    next();
+  };
+  const pcm = line.pcm && !line.group?.system && (await Promise.race([line.pcm, new Promise((r) => setTimeout(r, LATE_MS, null))]));
+  if (speaking !== me) return; // hushed while it was being made
+  if (!pcm && line.group) line.group.system = true;
+  if (pcm && ctx && !muted) {
+    const buf = ctx.createBuffer(1, pcm.length, kokoro.SAMPLE_RATE);
+    buf.copyToChannel(pcm, 0);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(master);
+    src.onended = done;
+    me.source = src;
+    src.start();
+  } else if (window.speechSynthesis) {
+    const u = new SpeechSynthesisUtterance(line.text);
+    if (voice) u.voice = voice;
+    u.rate = line.rate;
+    u.pitch = line.pitch;
+    u.volume = 1;
+    u.onend = u.onerror = done;
+    // Some browsers never say when an utterance ends; don't let that stall the narrator.
+    setTimeout(done, 3000 + (line.text.length * 90) / line.rate);
+    speechSynthesis.speak(u);
+  } else done();
+}
+
 export function hush() {
+  gen++;
+  lines.length = 0;
+  try {
+    speaking?.source?.stop();
+  } catch {}
+  speaking = null;
   window.speechSynthesis?.cancel();
 }
 
 /** Pick a random line from a list. */
 export const pick = (lines) => lines[Math.floor(Math.random() * lines.length)];
 
-export default { unlock, isUnlocked, isMuted, narratorEnabled, toggleMute, toggleNarrator, sfx, ambience, say, hush, pick };
+export default { unlock, isUnlocked, isMuted, narratorEnabled, toggleMute, toggleNarrator, toggleNatural, naturalVoice, onNaturalVoice, sfx, ambience, say, prepare, hush, pick };

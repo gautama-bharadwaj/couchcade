@@ -68,6 +68,8 @@ export class Session {
       results: this.results,
       rules: this.phase === 'playing' ? this.def.rules ?? null : null,
       rulesVoice: this.def.rulesVoice !== false, // false: the TV shows the rules without reading them out
+      // In the lobby, the selected game's first rules line, so the TV's narrator can make it before the start.
+      firstRule: this.phase === 'lobby' && this.def.rulesVoice !== false ? this.def.rules?.[0]?.text ?? null : null,
       // msLeft is for this step, as of sending; the TV counts down from when it arrives.
       // Paused for phones that dropped: who, and ms left (as of sending) before the game plays on.
       waiting: this.wait ? { players: this.wait.ids, msLeft: Math.max(0, this.wait.until - Date.now()) } : null,

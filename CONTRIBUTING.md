@@ -8,7 +8,7 @@ Thanks for helping. This file is for people working on the code: how it fits tog
 - **Many games, one platform.** Every game plugs into the same lobby → playing → results flow (`server/session.js`). Games never handle joining, hosting or reconnects.
 - **The server is authoritative.** Game rules run only in `server/games/<id>.js`. TV renderers (`public/tv/games/<id>.js`) only draw snapshots. Phones only send `{x, y, a, b}` input, or taps on a game's phone screens.
 - **No build step for development.** Plain ES modules, Node 20+, and only two runtime dependencies (`ws` and `qrcode`), so running from source is `npm install` and `npm run dev`. The release build (`scripts/build-release.mjs`, esbuild plus Node's single executable applications) is the only build step; source never depends on it. Please open an issue before adding a framework, bundler or runtime dependency.
-- **Sound lives on the TV.** `public/tv/audio.js` synthesizes effects with Web Audio and narrates with the browser's speech synthesis; there are no audio files.
+- **Sound lives on the TV.** `public/tv/audio.js` synthesizes effects with Web Audio and narrates with a natural voice (Kokoro, run in the TV's browser by `public/tv/voice/`, downloaded on first use) or the browser's speech synthesis as a fallback; there are no audio files.
 - **The TV is a 1600x900 logical canvas** (`server/arena.js`), scaled to fit. Keep HUD elements about 5% from the edges because of TV overscan.
 
 ## Running locally
@@ -57,6 +57,7 @@ server/
 public/
   tv/tv.js              TV core: lobby/results screens, interpolation, render loop
   tv/audio.js           synthesized sound effects and the narrator
+  tv/voice/             the natural narrator voice: a Web Worker that runs Kokoro; names.js fixes names it says wrong
   tv/rules.js           the how-to-play overlay (steps come from each game's `rules`)
   tv/games/index.js     TV renderer registry
   tv/games/<id>.js      how each game is drawn
@@ -174,6 +175,6 @@ To build only for the machine you're on: `npm run build:release` (needs Node 25.
 - [x] Drawn art for the card and board games, shared by the TV and phones
 - [x] Doodle Post (draw-and-guess relay); phone screens can show a drawing pad (`sketch`)
 - [x] M5 Portable: any OS with a browser; downloads for macOS, Windows and Linux, `npx`, Docker; smarter QR address; v0.1.0 on GitHub Releases and npm
-- [ ] M4 Polish: keep phones awake, a more natural narrator voice
+- [ ] M4 Polish: keep phones awake (a natural narrator voice is done)
 - [ ] M6 Signed and notarized downloads
 
