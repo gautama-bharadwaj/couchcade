@@ -1,4 +1,4 @@
-// Deep Dive: a card game for exactly 2 divers. Hands are private on each phone; the TV shows
+// Dive Log: a card game for exactly 2 divers. Hands are private on each phone; the TV shows
 // both players' dives, the five discard piles and the cards left in the sea (the draw pile).
 //
 // Deck (60): five dive sites (Coral Reef, Kelp Forest, Shipwreck, Ice Caves, The Abyss), each
@@ -35,7 +35,7 @@ const FINAL_SECONDS = 14;
 
 export default {
   id: 'deepdive',
-  title: 'Deep Dive',
+  title: 'Dive Log',
   tab: 'board',
   icon: '🤿',
   description: 'Two divers, five dive sites. Play rising numbers and only start the dives you can finish.',
@@ -222,7 +222,7 @@ export default {
     }
 
     function screenFor(id) {
-      if (!hands.has(id)) return { title: 'Game in progress', lines: ['Deep Dive is for two. Watch the TV, and play the winner next!'] };
+      if (!hands.has(id)) return { title: 'Game in progress', lines: ['Dive Log is for two. Watch the TV, and play the winner next!'] };
       const hand = sortHand(hands.get(id));
       const s = { title: '', lines: [], art: 'deepdive' };
 

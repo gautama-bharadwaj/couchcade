@@ -1,4 +1,4 @@
-// Fuse: a push-your-luck card game for 2–8 set in a fireworks workshop that's about to go up.
+// Live Wire: a push-your-luck card game for 2–8 set in a fireworks workshop that's about to go up.
 // Hands are private on each phone; the TV shows the crate (draw pile), the odds, whose turn it
 // is and every bang.
 //
@@ -58,7 +58,7 @@ const ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
 export default {
   id: 'fuse',
-  title: 'Fuse',
+  title: 'Live Wire',
   tab: 'board',
   icon: '💣',
   description: 'Draw from the crate and pray it isn’t a Bomb. Last one standing wins.',

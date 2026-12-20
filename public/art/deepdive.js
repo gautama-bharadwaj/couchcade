@@ -1,4 +1,4 @@
-// Deep Dive art, drawn in code: card faces for the five dive sites, Treasure Map cards, the card
+// Dive Log art, drawn in code: card faces for the five dive sites, Treasure Map cards, the card
 // back and the little site emblems. Shared by the TV renderer (public/tv/games/deepdive.js), the
 // rules pictures (public/tv/games/rules/deepdive.js) and the phones (screens with art: 'deepdive';
 // see "Drawn art" in server/games/index.js). Cards use the drawn look of public/art/cards.js: a
@@ -221,7 +221,7 @@ export function mapIcon(g, x, y, s, { seed = 3 } = {}) {
 }
 
 /**
- * A Deep Dive card face, w x h, centred on (x, y). card = { zone, value }: value 2–10, or 0 for a
+ * A Dive Log card face, w x h, centred on (x, y). card = { zone, value }: value 2–10, or 0 for a
  * Treasure Map. The top strip (corner number and emblem) stays readable when cards overlap.
  */
 export function drawFace(g, card, x, y, w, h, { hex = null, rot = 0, glow = null, shadow = true, t = 0, dim = false } = {}) {
@@ -359,8 +359,8 @@ export function drawBack(g, x, y, w, h, { rot = 0, shadow = true } = {}) {
   g.arc(-r * 0.18, -r * 0.03, Math.max(1, r * 0.04), 0, Math.PI * 2);
   g.fill();
   g.restore();
-  outlined(g, 'DEEP', 0, h * 0.27, { size: w * 0.17, color: CREAM, stroke: INK, font: SERIF, line: Math.max(2, w * 0.03) });
-  outlined(g, 'DIVE', 0, h * 0.39, { size: w * 0.17, color: CREAM, stroke: INK, font: SERIF, line: Math.max(2, w * 0.03) });
+  outlined(g, 'DIVE', 0, h * 0.27, { size: w * 0.17, color: CREAM, stroke: INK, font: SERIF, line: Math.max(2, w * 0.03) });
+  outlined(g, 'LOG', 0, h * 0.39, { size: w * 0.17, color: CREAM, stroke: INK, font: SERIF, line: Math.max(2, w * 0.03) });
   star(g, -w * 0.3, -h * 0.36, w * 0.04, '#ffd23f');
   star(g, w * 0.3, -h * 0.36, w * 0.04, '#ffd23f');
   g.restore();

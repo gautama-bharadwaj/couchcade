@@ -1,4 +1,4 @@
-// Deep Dive TV: the dive sites as five columns of water getting darker toward the bottom. The
+// Dive Log TV: the dive sites as five columns of water getting darker toward the bottom. The
 // discard pile of each site floats at the top of its column; under it, the left diver's dive goes
 // down the left half and the right diver's down the right half, one card deeper each time. Each
 // dive's score so far sits at the bottom. Names, totals and whose turn it is are along the top,
@@ -112,7 +112,7 @@ export default {
     if (!prev || prev.round !== s.round) {
       sfx.shuffle(6);
       const first = nameOf(s.turn);
-      speak(s.round === 1 ? pick([`Deep Dive! ${first} goes first.`, `Suit up, divers. ${first} goes first.`]) : `Round ${s.round}. ${first} dives first.`, { delay: 0.8 });
+      speak(s.round === 1 ? pick([`Dive Log! ${first} goes first.`, `Suit up, divers. ${first} goes first.`]) : `Round ${s.round}. ${first} dives first.`, { delay: 0.8 });
       return;
     }
     const last = s.last && s.last.seq !== prev.last?.seq ? s.last : null;
@@ -420,7 +420,7 @@ function centre(ctx, s, now) {
   ctx.save();
   ctx.translate(735, 76);
   ctx.rotate(-0.03);
-  outlined(ctx, 'DEEP DIVE', 0, 0, { size: 46, color: '#ffe08a', stroke: INK, font: SERIF, line: 7 });
+  outlined(ctx, 'DIVE LOG', 0, 0, { size: 46, color: '#ffe08a', stroke: INK, font: SERIF, line: 7 });
   ctx.restore();
   outlined(ctx, s.phase === 'playing' ? `Round ${s.round} of ${s.rounds}` : s.phase === 'final' ? 'Final round' : `Round ${s.round} done`, 735, 120, { size: 20, color: '#bfe3f2', stroke: 'rgba(0,0,0,.5)', weight: 800, line: 4 });
   // The sea: a stack of backs that gets thinner.

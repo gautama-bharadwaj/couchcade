@@ -1,4 +1,4 @@
-// Fuse TV: the workshop. The crate (draw pile) and the odds in the middle, the last card played,
+// Live Wire TV: the workshop. The crate (draw pile) and the odds in the middle, the last card played,
 // a burning fuse as the turn timer, and everyone's bomb-buddy along the bottom.
 // Hands and peeks stay on the phones. Rules are in server/games/fuse.js.
 
@@ -226,8 +226,8 @@ export default {
     background(ctx, W, H, risk, now, dt);
 
     // Title with a little spark.
-    text(ctx, 'FUSE', 80, 96, { size: 58, weight: 900, align: 'left', color: '#ffe8c2' });
-    spark(ctx, 236, 58, now, 1);
+    text(ctx, 'LIVE WIRE', 80, 96, { size: 58, weight: 900, align: 'left', color: '#ffe8c2' });
+    spark(ctx, 80 + ctx.measureText('LIVE WIRE').width + 14, 58, now, 1);
 
     timerFuse(ctx, s, now, dt);
 
