@@ -7,7 +7,7 @@ Party games on the big screen, with your phone as the controller. Any computer c
   <img src="docs/screenshots/lobby-phone.webp" alt="The host's phone picking a game" height="360">
 </p>
 
-Thirteen games for 2 to 8 players (some work solo), from card and board games played on your phone's screen to joystick brawlers. Bots can fill any empty seats. It runs on macOS, Windows and Linux, from a download, `npx couchcade`, Docker or the source.
+Twenty games for 2 to 8 players (some work solo), from card and board games played on your phone's screen to joystick brawlers. Bots can fill any empty seats. It runs on macOS, Windows and Linux, from a download, `npx couchcade`, Docker or the source.
 
 **Contents:** [Games](#games) · [Run it](#run-it) · [Playing](#playing) · [Troubleshooting](#troubleshooting) · [Contributing](CONTRIBUTING.md)
 
@@ -109,7 +109,7 @@ Hidden loyalties at a lighthouse. Most of you are Keepers; two or three are secr
 A comedy club of funny answers. Everyone gets two prompts on their phone ("A terrible name for a hair salon") and types the funniest answer they can. Each prompt goes to two players, and their answers face off on the TV with no names on them while everyone else votes. Every vote scores; take every vote for a Mic Drop. Round 2 is worth double, and the final round, The Encore, has everyone answer the same prompt for triple points. 580 prompts, never repeated until they've all been played.
 
 <p>
-  <img src="docs/screenshots/openmic-tv.webp" alt="Open Mic on the TV: two answers on cue cards, one stamped Mic Drop" width="560">
+  <img src="docs/screenshots/openmic-tv.webp" alt="Open Mic on the TV: two answers on cue cards and the votes for each" width="560">
   <img src="docs/screenshots/openmic-phone.webp" alt="Voting for the funnier answer on a phone in Open Mic" height="315">
 </p>
 
