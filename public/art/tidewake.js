@@ -875,6 +875,62 @@ export function drawBottle(g, x, y, s) {
 
 // ---- For the phone's generic `art` support (see "Drawn art" in server/games/index.js) ----------
 
+/**
+ * A number token: a dark lava-rock hexagon with an orange rim, a cream number and orange dots (how
+ * many ways two dice make it). 6 and 8, the numbers that roll most, glow gold. r is the size of the
+ * round token it replaced: the hexagon is drawn a little bigger so it covers the same area.
+ */
+export function drawNumberToken(g, x, y, r, num, dots = num ? 6 - Math.abs(7 - num) : 0) {
+  const R = r * 1.16;
+  const hot = num === 6 || num === 8;
+  g.save();
+  g.fillStyle = 'rgba(0,0,0,.4)';
+  hexPath(g, x + r * 0.06, y + r * 0.1, R);
+  g.fill();
+  const fill = g.createLinearGradient(x, y - R, x, y + R);
+  fill.addColorStop(0, '#4a4550');
+  fill.addColorStop(1, '#25222b');
+  g.fillStyle = fill;
+  hexPath(g, x, y, R);
+  g.fill();
+  // A few pores so it reads as rock, the same on every frame.
+  g.save();
+  g.clip();
+  const rand = rng(num * 97 + 13);
+  g.fillStyle = 'rgba(0,0,0,.22)';
+  for (let i = 0; i < 7; i++) {
+    g.beginPath();
+    g.arc(x + (rand() - 0.5) * R * 1.5, y + (rand() - 0.5) * R * 1.6, r * (0.04 + rand() * 0.05), 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+  g.strokeStyle = '#ff7a1a';
+  g.lineWidth = Math.max(1.5, r * 0.1);
+  g.lineJoin = 'round';
+  hexPath(g, x, y, R);
+  g.stroke();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `900 ${Math.round(r * (hot ? 1.12 : 1.04) * (dots ? 1 : 1.1))}px Georgia, "Times New Roman", serif`;
+  if (hot) {
+    g.shadowColor = 'rgba(255,200,40,.85)';
+    g.shadowBlur = r * 0.45;
+  }
+  g.fillStyle = hot ? '#ffd23a' : '#fff3e0';
+  g.fillText(String(num), x, y + 1 - (dots ? r * 0.14 : 0));
+  g.shadowBlur = 0;
+  g.shadowColor = 'transparent';
+  g.fillStyle = '#ff8c2a';
+  const dr = Math.max(1.3, r * 0.12);
+  const step = Math.max(dr * 2.4, r * 0.29);
+  for (let d = 0; d < dots; d++) {
+    g.beginPath();
+    g.arc(x + (d - (dots - 1) / 2) * step, y + r * 0.6, dr, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+}
+
 /** A named icon centred in a square of size s: a resource, or a piece in colour c. */
 export function drawNamed(g, name, x, y, s, c = '#ff5a5f') {
   if (CARD[name]) return drawIcon(g, name, x, y, s * 0.92);
@@ -891,3 +947,4 @@ export const mapPiece = (g, kind, x, y, k, c) => (kind === 'light' ? drawLightho
 export const mapRoad = (g, x1, y1, x2, y2, c, k) => drawTrail(g, x1, y1, x2, y2, c, k);
 export const mapHarbor = (g, x, y, k, kind) => drawBoat(g, x, y - k * 0.12, k * 0.42, kind);
 export const mapCover = (g, x, y, r) => drawAsh(g, x, y, r, 0);
+export const mapNumber = (g, x, y, r, t) => drawNumberToken(g, x, y, r, t.num, t.dots);

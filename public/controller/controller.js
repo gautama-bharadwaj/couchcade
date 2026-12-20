@@ -863,7 +863,8 @@ function buildHexmap(m, el, art) {
     if (pics) {
       g.drawImage(tileLayer, 0, 0, W, H);
       for (const t of tiles) {
-        if (t.num) numberToken(X(t.x), Y(t.y) + k * 0.3, k * 0.34, t, '#2a1d10', '#c8261f', '900', 'Georgia, serif');
+        if (t.num && art.mapNumber) art.mapNumber(g, X(t.x), Y(t.y) + k * 0.3, k * 0.34, t);
+        else if (t.num) numberToken(X(t.x), Y(t.y) + k * 0.3, k * 0.34, t, '#2a1d10', '#c8261f', '900', 'Georgia, serif');
         if (t.dim) {
           if (art.mapCover) art.mapCover(g, X(t.x), Y(t.y), k);
           else {

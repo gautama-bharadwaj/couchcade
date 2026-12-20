@@ -1,4 +1,4 @@
-// Deep Dive: rising dives, the draw rules, scoring and whole games between bots.
+// Dive Log: rising dives, the draw rules, scoring and whole games between bots.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import deepdive, { scoreDive } from '../server/games/deepdive.js';
@@ -84,7 +84,7 @@ test('a game refuses to start with more players than its maxPlayers', async () =
   const lobby = { players, connectedCount: () => [...players.values()].filter((p) => p.connected).length, summary: () => [...players.values()], hostId: () => 'p1', afterTick() {} };
   const session = new Session(lobby, () => {});
   session.select('deepdive');
-  assert.match(session.start().error, /Deep Dive is for 2 players/);
+  assert.match(session.start().error, /Dive Log is for 2 players/);
   assert.equal(session.phase, 'lobby');
   players.get('p3').connected = false;
   assert.deepEqual(session.start(), {});

@@ -16,7 +16,7 @@
 import { text } from './util.js';
 import {
   CRESTS, drawAsh, drawBoat, drawBottle, drawCrest, drawDie, drawHut, drawIcon, drawLighthouse,
-  drawSmoke, drawTile, drawTileLife, drawTrail, hexPath,
+  drawNumberToken, drawSmoke, drawTile, drawTileLife, drawTrail, hexPath,
 } from '../../art/tidewake.js';
 
 const ORDER = ['wood', 'coco', 'fish', 'shell', 'stone'];
@@ -60,7 +60,6 @@ const rowY = (n, i) => ROWS_TOP + i * rowH(n);
 // Where harvested tokens land: the right end of the row's card line.
 const rowTarget = (n, i) => [PANEL_X + 300, rowY(n, i) + (rowH(n) >= 100 ? 76 : 60)];
 const EMOJI = { '🪵': 'wood', '🥥': 'coco', '🐟': 'fish', '🐚': 'shell', '🪨': 'stone' };
-const pips = (n) => (n ? 6 - Math.abs(7 - n) : 0);
 const ease = (q) => 1 - (1 - q) ** 3;
 const clamp01 = (q) => Math.max(0, Math.min(1, q));
 
@@ -194,39 +193,6 @@ function tileLayer(ctx, s, L) {
   });
   tileCache = { key, canvas: c };
   return c;
-}
-
-/**
- * A number token: a bright disc with a dark rim, a bold number and its dots (how many ways two dice
- * make it). Sized to read from across the room: big digits, dots a good size, strong contrast.
- */
-function numberToken(ctx, x, y, r, num) {
-  ctx.fillStyle = 'rgba(0,0,0,.4)';
-  ctx.beginPath();
-  ctx.arc(x + r * 0.06, y + r * 0.1, r, 0, Math.PI * 2);
-  ctx.fill();
-  const tg = ctx.createRadialGradient(x - r * 0.25, y - r * 0.25, 1, x, y, r);
-  tg.addColorStop(0, '#fffdf6');
-  tg.addColorStop(1, '#f1e6c8');
-  ctx.fillStyle = tg;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#3b2812';
-  ctx.lineWidth = Math.max(2, r * 0.1);
-  ctx.stroke();
-  const hot = num === 6 || num === 8;
-  ctx.fillStyle = hot ? '#c41a12' : '#1a1209';
-  ctx.font = `900 ${Math.round(r * (hot ? 1.12 : 1.04))}px ${SERIF}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(String(num), x, y - r * 0.14);
-  const dots = pips(num);
-  for (let d = 0; d < dots; d++) {
-    ctx.beginPath();
-    ctx.arc(x + (d - (dots - 1) / 2) * r * 0.29, y + r * 0.6, r * 0.12, 0, Math.PI * 2);
-    ctx.fill();
-  }
 }
 
 /** A small card back (hands in the panel, stolen and lost cards). */
@@ -522,7 +488,7 @@ export default {
     }
     // Number tokens go above the night shade so they stay bright; the one under the Ash Cloud goes below it.
     const tokens = (ash) => s.tiles.forEach((tl, i) => {
-      if (tl.num && (i === s.ash) === ash) numberToken(ctx, X(tl.x), Y(tl.y) + k * 0.17, k * 0.4, tl.num);
+      if (tl.num && (i === s.ash) === ash) drawNumberToken(ctx, X(tl.x), Y(tl.y) + k * 0.17, k * 0.4, tl.num);
     });
     tokens(true);
 
@@ -953,7 +919,7 @@ function drawRules(ctx, art, t, box, now) {
   } else if (art === 'harvest') {
     drawTile(ctx, 'fish', cx - 120, cy + 30, 130, 2);
     drawTileLife(ctx, 'fish', cx - 120, cy + 30, 130, T, 2);
-    numberToken(ctx, cx - 120, cy + 80, 36, 8);
+    drawNumberToken(ctx, cx - 120, cy + 80, 36, 8);
     drawHut(ctx, cx - 120, cy - 100, 46, '#ff5a5f');
     drawDie(ctx, cx - 380, cy - 40, 80, 5, -0.2 + Math.sin(T * 2) * 0.05);
     drawDie(ctx, cx - 290, cy - 20, 80, 3, 0.2);

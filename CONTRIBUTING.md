@@ -120,7 +120,7 @@ Measured with 8 simulated phones (`server/` CPU stays under 6% of one core in ev
 - Phones only get a view when it changed. In the card games this cut phone traffic from up to 40 messages a second per phone to between 4 and 12, which leaves the Wi-Fi free for everyone's button presses. Taps that land together share one refresh.
 - The TV skips snapshots identical to the last one (card games barely change between ticks), and a TV or phone that falls behind skips stale updates instead of queueing them, so it shows the present as soon as it catches up.
 - The TV canvas is drawn at most 2560x1440 and stretched to the screen. On a 4K TV that is under half the pixels per frame. `/tv?res=2` raises the limit, `/tv?res=1` lowers it for slow machines like the Pi.
-- In Shed! and Fuse, a player whose phone dropped off gets a 5-second turn instead of 30. In Midnight Gala they no longer hold a phase open until its timer runs out.
+- In Shed! and Live Wire, a player whose phone dropped off gets a 5-second turn instead of 30. In Midnight Gala they no longer hold a phase open until its timer runs out.
 - A bug in a game ends that game with a note on the results screen, instead of crashing the server for everyone. A TV drawing error skips the frame instead of freezing the screen.
 
 ## Logging
@@ -161,14 +161,14 @@ To build only for the machine you're on: `npm run build:release` (needs Node 25.
 - [x] Phone screens for turn-based games; players keep their seat for the whole game
 - [x] Midnight Gala (first version; needs a real game night to tune)
 - [x] Shed! (suit-matching card game)
-- [x] Fuse (push-your-luck bomb card game)
+- [x] Live Wire (push-your-luck bomb card game)
 - [x] Stickup (stick-figure brawler; tune weapons and arenas on real phones)
 - [x] Hot Potato Pileup (bomb-passing brawl; tune fuse and tackle range on real phones)
 - [x] Pillow Fort Siege (team fort building and pillow siege; tune timings on real phones)
 - [x] Sumo Spin (spinning, tilting sumo ring)
 - [x] Bots for every game; sound effects and a narrator on the TV
 - [x] Tint & Tell, Dragon Hoard, Tune In and Tidewake (board and party games on phone screens)
-- [x] Deep Dive (2-player card game); games can be limited to an exact player count with maxPlayers
+- [x] Dive Log (2-player card game); games can be limited to an exact player count with maxPlayers
 - [x] Game picker tabs (Board & Card, Arcade) and a how-to-play intro for every game
 - [x] Tall Tales (bluffing trivia: write a fake answer, find the truth)
 - [x] Drawn art for the card and board games, shared by the TV and phones

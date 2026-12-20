@@ -227,7 +227,7 @@ export const sfx = {
   sizzle: () => noise(0.35, { type: 'highpass', freq: 2500, gain: 0.18 }),
   drop: () => tone(900, 0.5, { type: 'sine', slideTo: 500, gain: 0.08 }),
 
-  // Fuse
+  // Live Wire
   snip: () => {
     noise(0.04, { type: 'highpass', freq: 5000, gain: 0.35 });
     tone(2600, 0.05, { type: 'square', slideTo: 1800, gain: 0.08 });

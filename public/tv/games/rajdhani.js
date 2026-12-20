@@ -343,7 +343,7 @@ function panel(ctx, s, now, dt) {
     [1, 2, 3, 4, 5, 6].forEach((len, i) => {
       const x = PANEL_X + 8 + i * 62;
       for (let c = 0; c < len; c++) drawCar(ctx, x + 6 + c * 8, ky + 22, 7, 9, 0, '#8c84a3');
-      outlined(ctx, String([1, 2, 4, 7, 10, 15][i]), x + 24, ky + 54, { size: 24, color: '#ffd166', font: SERIF });
+      outlined(ctx, String([1, 2, 4, 7, 11, 16][i]), x + 24, ky + 54, { size: 24, color: '#ffd166', font: SERIF });
     });
   }
 

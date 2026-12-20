@@ -25,12 +25,12 @@ A suit-matching card game with four suits: Sun, Leaf, Ember and Moon. Your hand 
   <img src="docs/screenshots/shed-phone.webp" alt="Shed! hand on a phone" height="315">
 </p>
 
-#### Fuse · 2–8 players
+#### Live Wire · 2–8 players
 A push-your-luck card game in a fireworks workshop. Play cards, then draw from the crate; draw a Bomb and you're out, unless you douse it with a Bucket (and secretly hide it back in the crate) or cut the right one of three wires. Peek, nudge, skip and pass the trouble along with 12 kinds of card. The TV shows the odds of a Bomb and a burning fuse as the turn timer. Last one standing wins.
 
 <p>
-  <img src="docs/screenshots/fuse-tv.webp" alt="Fuse on the TV" width="560">
-  <img src="docs/screenshots/fuse-phone.webp" alt="A Fuse hand on a phone" height="315">
+  <img src="docs/screenshots/fuse-tv.webp" alt="Live Wire on the TV" width="560">
+  <img src="docs/screenshots/fuse-phone.webp" alt="A Live Wire hand on a phone" height="315">
 </p>
 
 #### Midnight Gala · 4–8 players
@@ -58,7 +58,7 @@ A team word-clue game. 25 words on the TV each hide an Ember gem, a Frost gem, d
 </p>
 
 #### Tune In · 2–8 players, co-op
-A radio-dial guessing game. Each card is a band between two opposites (Bland ↔ Spicy) with a secret station on it. The DJ gives a clue; everyone drags their own needle, and the red needle on the TV is the crowd's average, so talk it out. 436 original cards.
+A radio-dial guessing game. Each card is a band between two opposites (Bland ↔ Spicy) with a secret station on it. The DJ gives a clue; everyone drags their own needle, and the red needle on the TV is the crowd's average, so talk it out. 423 original cards.
 
 <p>
   <img src="docs/screenshots/tunein-tv.webp" alt="Tune In on the TV" width="560">
@@ -73,16 +73,16 @@ An island trading board game. Settle a volcanic island that grows Driftwood, Coc
   <img src="docs/screenshots/tidewake-phone.webp" alt="Choosing where to build on a phone in Tidewake" height="315">
 </p>
 
-#### Deep Dive · 2 players
+#### Dive Log · 2 players
 A two-player card game across five dive sites: Coral Reef, Kelp Forest, Shipwreck, Ice Caves and The Abyss. Play numbered cards on your side of a site, always deeper (each card higher than the last), or discard them for your rival to pick up. Every dive you start costs 20 points, so only start the ones you can finish; Treasure Maps played first double or triple a dive, losses too. Three rounds, highest total wins.
 
 <p>
-  <img src="docs/screenshots/deepdive-tv.webp" alt="Deep Dive on the TV: five dive sites with both players' dives" width="560">
-  <img src="docs/screenshots/deepdive-phone.webp" alt="A Deep Dive hand on a phone" height="315">
+  <img src="docs/screenshots/deepdive-tv.webp" alt="Dive Log on the TV: five dive sites with both players' dives" width="560">
+  <img src="docs/screenshots/deepdive-phone.webp" alt="A Dive Log hand on a phone" height="315">
 </p>
 
 #### Bazaar · 2 players
-A trading duel between two merchants at one market. On your turn take a good, take all the camels, swap cards with the market, or sell a set of one good for coins: the first sales of each good pay the most, and big sets earn bonus coins. The bigger camel herd earns a bonus too. Win two rounds to win the bazaar.
+A trading duel between two merchants at one market. On your turn take a good, take all the bullock carts, swap cards with the market, or sell a set of one good for coins: the first sales of each good pay the most, and big sets earn bonus coins. Whoever has more bullock carts earns a bonus too. Win two rounds to win the bazaar.
 
 <p>
   <img src="docs/screenshots/bazaar-tv.webp" alt="Bazaar on the TV" width="560">
@@ -106,7 +106,7 @@ Hidden loyalties at a lighthouse. Most of you are Keepers; two or three are secr
 </p>
 
 #### Open Mic · 3–8 players
-A comedy club of funny answers. Everyone gets two prompts on their phone ("A terrible name for a hair salon") and types the funniest answer they can. Each prompt goes to two players, and their answers face off on the TV with no names on them while everyone else votes. Every vote scores; take every vote for a Mic Drop. Round 2 is worth double, and the final round, The Last Laugh, has everyone answer the same prompt for triple points. 580 prompts, never repeated until they've all been played.
+A comedy club of funny answers. Everyone gets two prompts on their phone ("A terrible name for a hair salon") and types the funniest answer they can. Each prompt goes to two players, and their answers face off on the TV with no names on them while everyone else votes. Every vote scores; take every vote for a Mic Drop. Round 2 is worth double, and the final round, The Encore, has everyone answer the same prompt for triple points. 580 prompts, never repeated until they've all been played.
 
 <p>
   <img src="docs/screenshots/openmic-tv.webp" alt="Open Mic on the TV: two answers on cue cards, one stamped Mic Drop" width="560">

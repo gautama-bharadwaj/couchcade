@@ -118,7 +118,9 @@
 //   drawHandCard(g, card, w, h)              a hand card's face, filling w x h (64 x 92); card is
 //                                            the hand entry, so `art` (and label, color…) pick it
 //   mapTile(g, art, x, y, r, seed), mapPiece(g, art, x, y, k, color), mapRoad(g, x1, y1, x2, y2,
-//   color, k), mapHarbor(g, x, y, k, art), mapCover(g, x, y, r)   pictures for the hexmap
+//   color, k), mapHarbor(g, x, y, k, art), mapCover(g, x, y, r), mapNumber(g, x, y, r, tile)
+//                                            pictures for the hexmap (mapNumber: a tile's number
+//                                            token, r the size of the plain disc it replaces)
 //   wheelRim(g, cx, cy, R), wheelMiddle(g, cx, cy, r, color|null), wheelPin(g, x, y, size, color)
 //                                            a frame, middle and pins for the color wheel (its
 //                                            swatches always keep their exact colors)

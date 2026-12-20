@@ -5,7 +5,7 @@
 // The show: while people write, the mic waits in the spotlight and each player's stool shows a
 // pencil or a tick. For each duel the prompt lights up, the two cards slide in one after the
 // other (the narrator reads them), the room votes, then the vote chips fly onto the cards, the
-// writers' names drop in, the winner glows and the points float up. Mic Drop and Jinx get stamps.
+// writers' names drop in, the winner glows and the points float up. Mic Drop and Echo get stamps.
 
 import { text } from './util.js';
 import {
@@ -55,7 +55,7 @@ export default {
         break;
       case 'finalWrite':
         sfx.fanfare();
-        say(`The last laugh! Everyone answers the same prompt: ${s.final.prompt}`, { delay: 0.6, interrupt: true });
+        say(`The encore! Everyone answers the same prompt: ${s.final.prompt}`, { delay: 0.6, interrupt: true });
         break;
       case 'show': {
         const d = s.duel;
@@ -76,9 +76,9 @@ export default {
         if (!r) break;
         sfx.drumroll(0.8);
         setTimeout(() => {
-          if (r.type === 'jinx') {
+          if (r.type === 'echo') {
             sfx.sadTrombone();
-            say(`Jinx! ${nameOf(d.by[0])} and ${nameOf(d.by[1])} wrote the same thing. No points.`, { interrupt: true });
+            say(`Echo! ${nameOf(d.by[0])} and ${nameOf(d.by[1])} wrote the same thing. No points.`, { interrupt: true });
           } else if (r.type === 'crickets') {
             sfx.sadTrombone();
             say('Crickets.', { interrupt: true });
@@ -102,7 +102,7 @@ export default {
       case 'scores': {
         const top = [...s.players].sort((a, b) => b.score - a.score)[0];
         sfx.chime();
-        say(s.round === 1 ? `End of round one. ${top.name} is in the lead.` : `End of round two. ${top.name} leads going into the last laugh.`, { delay: 0.3 });
+        say(s.round === 1 ? `End of round one. ${top.name} is in the lead.` : `End of round two. ${top.name} leads going into the encore.`, { delay: 0.3 });
         break;
       }
       case 'finalVote': {
@@ -118,8 +118,8 @@ export default {
         setTimeout(() => {
           sfx.fanfare();
           if (!top.length) say('Nobody voted. Tough crowd!', { interrupt: true });
-          else if (top.some((r) => r.micDrop)) say(`Mic drop! ${nameOf(top[0].id)} gets every vote and the last laugh!`, { interrupt: true });
-          else say(`The last laugh goes to ${top.map((r) => nameOf(r.id)).join(' and ')}!`, { interrupt: true });
+          else if (top.some((r) => r.micDrop)) say(`Mic drop! ${nameOf(top[0].id)} gets every vote and wins the encore!`, { interrupt: true });
+          else say(`The encore goes to ${top.map((r) => nameOf(r.id)).join(' and ')}!`, { interrupt: true });
         }, 1100);
         break;
       }
@@ -193,7 +193,7 @@ function serif(ctx, str, x, y, size, color, align = 'left') {
 function header(ctx, s, now) {
   drawMic(ctx, 108, 104, 46, { tilt: -0.35, color: GOLD });
   serif(ctx, 'OPEN MIC', 140, 118, 42, GOLD);
-  const sub = s.round === s.rounds ? 'The Last Laugh · x3' : s.round === 2 ? 'Round 2 · double points' : 'Round 1';
+  const sub = s.round === s.rounds ? 'The Encore · x3' : s.round === 2 ? 'Round 2 · double points' : 'Round 1';
   text(ctx, sub, 142, 150, { size: 22, weight: 800, align: 'left', color: '#e9c9a3' });
   if (s.duel && ['show', 'vote', 'reveal'].includes(s.phase)) text(ctx, `Prompt ${s.duel.n} of ${s.duel.of}`, 1500, 108, { size: 22, weight: 800, align: 'right', color: '#e9c9a3' });
   const timed = ['write', 'finalWrite', 'vote', 'finalVote'].includes(s.phase);
@@ -259,7 +259,7 @@ function drawDuel(ctx, s, t, now) {
 
   // Cards slide in: A first, then B (unless we're already past the show).
   const since = s.phase === 'show' ? t : 99;
-  const jinx = reveal && r?.type === 'jinx';
+  const echo = reveal && r?.type === 'echo';
   [0, 1].forEach((i) => {
     const arrive = easeBack((since - (i === 0 ? 0.4 : SHOW_B)) / 0.6);
     if (arrive <= 0) return;
@@ -279,7 +279,7 @@ function drawDuel(ctx, s, t, now) {
     if (a?.spare) text(ctx, 'spare joke · half points', 0, CARD.h / 2 - 16, { size: 18, weight: 800, color: '#a08668' });
     ctx.restore();
   });
-  if (since > SHOW_B + 0.3 && !jinx) {
+  if (since > SHOW_B + 0.3 && !echo) {
     drawToken(ctx, W / 2, CARD.y, 38, VELVET, '');
     text(ctx, 'VS', W / 2, CARD.y + 12, { size: 32, weight: 900, color: CREAM });
   }
@@ -343,12 +343,12 @@ function drawDuel(ctx, s, t, now) {
       ctx.fillText(p?.name ?? '?', 0, 1);
       ctx.restore();
       const pts = r.pts[i];
-      if (r.type !== 'jinx' && r.type !== 'crickets') text(ctx, `${vs.length} vote${vs.length === 1 ? '' : 's'}  ·  +${pts}`, cx, y + 56, { size: 24, weight: 800, color: pts ? GOLD : '#b8a08a' });
+      if (r.type !== 'echo' && r.type !== 'crickets') text(ctx, `${vs.length} vote${vs.length === 1 ? '' : 's'}  ·  +${pts}`, cx, y + 56, { size: 24, weight: 800, color: pts ? GOLD : '#b8a08a' });
     }
   });
   queueFloats(s, d.by, `${s.round}:${d.n}`, t);
   const sk = (t - 1.3) / 0.35;
-  if (r.type === 'jinx') drawStamp(ctx, 'JINX!', W / 2, CARD.y - CARD.h / 2 - 10, 90, '#ff5a5f', -0.1, sk);
+  if (r.type === 'echo') drawStamp(ctx, 'ECHO!', W / 2, CARD.y - CARD.h / 2 - 10, 90, '#ff5a5f', -0.1, sk);
   else if (r.micDrop) drawStamp(ctx, 'MIC DROP!', CARD.xs[r.winner] + (r.winner ? -60 : 60), CARD.y - CARD.h / 2 + 22, 60, '#ffd23f', -0.1, sk);
   else if (r.type === 'forfeit') drawStamp(ctx, 'NO ANSWER', CARD.xs[1 - r.winner], CARD.y - CARD.h / 2 - 8, 56, '#ff5a5f', 0.1, sk);
   else if (r.type === 'duel' && r.winner == null) drawStamp(ctx, 'TIE', W / 2, CARD.y - 100, 70, '#9fd3ff', -0.1, sk);
@@ -374,7 +374,7 @@ function drawScores(ctx, s, t, now) {
     ctx.stroke();
     text(ctx, String(Math.round(p.score * e)), 720 + Math.max(8, bw), y + rowH / 2 + 5, { size: Math.min(26, rowH * 0.48), weight: 900, align: 'left', color: GOLD });
   });
-  text(ctx, s.round === 1 ? 'Next: Round 2, double points!' : 'Next: The Last Laugh. Everyone answers the same prompt, x3!', W / 2, 720, { size: 26, weight: 800, color: GOLD });
+  text(ctx, s.round === 1 ? 'Next: Round 2, double points!' : 'Next: The Encore. Everyone answers the same prompt, x3!', W / 2, 720, { size: 26, weight: 800, color: GOLD });
 }
 
 /** Card spots for the final's answers: one row up to 4, else two rows. */
@@ -607,7 +607,7 @@ function rSpare(ctx, t, cx, cy) {
     boxText(ctx, 'A motivational pigeon', 0, 6, 240, 80, { maxSize: 28 });
     ctx.restore();
   }
-  // Jinx: the same answer twice.
+  // Echo: the same answer twice.
   const je = easeOut((t - 2.6) / 0.5);
   if (je > 0) {
     ctx.globalAlpha = je;
@@ -616,7 +616,7 @@ function rSpare(ctx, t, cx, cy) {
     drawCueCard(ctx, cx + 390, cy + 90, 220, 100, { tilt: 0.06 });
     boxText(ctx, 'Pizza', cx + 390, cy + 96, 180, 70, { maxSize: 32 });
     ctx.globalAlpha = 1;
-    drawStamp(ctx, 'JINX!', cx + 270, cy + 10, 60, '#ff5a5f', -0.1, (t - 3.3) / 0.35);
+    drawStamp(ctx, 'ECHO!', cx + 270, cy + 10, 60, '#ff5a5f', -0.1, (t - 3.3) / 0.35);
   }
 }
 
