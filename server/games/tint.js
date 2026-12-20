@@ -11,8 +11,7 @@
 //   0 steps (Bullseye) 4 · 1 step 3 · 2 steps 2 · 3 steps 1
 //   Called it: +1 for keeping your first pin through the two-word clue and landing within 1 step.
 //   The Teller scores as much as the best guess that turn (without bonuses).
-// Everyone is Teller once (twice with 2–3 players), except with 9 or 10 players, where the game
-// stops after 8 turns. Most points wins.
+// Everyone is Teller once (twice with 2–3 players). Most points wins.
 // Bots (lobby "Add bot") give clues from a small word list and guess by looking words up in it.
 
 export const HUES = 24;
@@ -35,7 +34,6 @@ export function steps(a, b) {
   return Math.min(dh, HUES - dh) + Math.abs(ringOf(a) - ringOf(b));
 }
 const POINTS = [4, 3, 2, 1];
-const MAX_TURNS = 8;
 const pointsFor = (d) => POINTS[d] ?? 0;
 const CALLED_IT = 1;
 
@@ -93,8 +91,7 @@ export default {
   create({ players }) {
     const roster = shuffle([...players.values()].filter((p) => p.connected).map((p) => p.id));
     const rounds = roster.length <= 3 ? 2 : 1;
-    // 9 or 10 players: 8 turns, so the game doesn't drag. Two players (picked at random) don't tell.
-    const tellers = Array.from({ length: rounds }, () => roster).flat().slice(0, MAX_TURNS);
+    const tellers = Array.from({ length: rounds }, () => roster).flat();
     const score = new Map(roster.map((id) => [id, 0]));
     const name = (id) => players.get(id)?.name ?? '?';
     const isBot = (id) => !!players.get(id)?.bot;

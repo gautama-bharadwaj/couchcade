@@ -1,5 +1,5 @@
 // Games for 9 or 10 players: the lobby holds 10, and the games that allow that many keep their
-// length down (Tint & Tell and Tune In stop after 8 turns, Doodle Post books stop at 8 pages).
+// length down (Doodle Post books stop at 8 pages; everyone still draws or guesses on every page).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -28,12 +28,12 @@ test('the six party games allow 10', () => {
   for (const id of ['openmic', 'tales', 'hoard', 'tunein', 'tint', 'doodle']) assert.equal(gamesById.get(id).maxPlayers, 10, id);
 });
 
-for (const [id, key] of [['tint', 'turns'], ['tunein', 'turns'], ['doodle', 'steps']]) {
-  test(`${id}: 8 ${key} with 9 or 10 players, everyone at 8`, () => {
-    const def = gamesById.get(id);
-    for (const [n, want] of [[8, 8], [9, 8], [10, 8]]) {
-      const game = def.create({ players: table(n) });
-      assert.equal(game.snapshot()[key], want, `${n} players`);
-    }
-  });
-}
+test('tint and tunein: everyone gets a turn with 9 or 10 players', () => {
+  for (const id of ['tint', 'tunein']) {
+    for (const n of [9, 10]) assert.equal(gamesById.get(id).create({ players: table(n) }).snapshot().turns, n, `${id}, ${n} players`);
+  }
+});
+
+test('doodle: books stop at 8 pages with 9 or 10 players (everyone still plays every page)', () => {
+  for (const [n, want] of [[8, 8], [9, 8], [10, 8]]) assert.equal(gamesById.get('doodle').create({ players: table(n) }).snapshot().steps, want, `${n} players`);
+});
