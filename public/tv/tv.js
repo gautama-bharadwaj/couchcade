@@ -33,25 +33,67 @@ let intro = null; // { step, id, at, until } the how-to-play step showing (perfo
 let waiting = null; // { ids, until } the game is paused for phones that dropped (performance.now() time)
 let showNet = false;
 
-// --- Join info -----------------------------------------------------------------
-fetch('/api/join-info')
-  .then((r) => r.json())
-  .then((info) => {
-    arena = info.arena;
-    if (info.tickHz) renderDelayMs = 1.5 * (1000 / info.tickHz);
-    showJoin(info);
-    joinCandidates = info.candidates ?? [];
-    joinIndex = Math.max(0, joinCandidates.findIndex((c) => c.address === info.address));
-    $('switchIp').hidden = joinCandidates.length < 2;
-    resize();
-  });
+// --- Room and join info ----------------------------------------------------------
+// On a server with rooms (online play), this page gets its own room. Its code is kept in the
+// address (/tv?room=BKTW), so a reload or a bookmark comes back to the same room. On a LAN the
+// server has one room and says so with code null.
+let roomCode = new URLSearchParams(location.search).get('room') || null;
+let joinInfoFor; // the room code the QR code was drawn for
+
+function onRoom(msg) {
+  roomCode = msg.code;
+  $('gate').classList.remove('show');
+  if (roomCode && new URLSearchParams(location.search).get('room') !== roomCode) {
+    const u = new URL(location.href);
+    u.searchParams.set('room', roomCode);
+    history.replaceState(null, '', u);
+  }
+  if (joinInfoFor !== roomCode) loadJoinInfo();
+}
+
+function loadJoinInfo() {
+  const code = roomCode;
+  fetch(`/api/join-info${code ? `?room=${code}` : ''}`)
+    .then((r) => r.json())
+    .then((info) => {
+      if (info.error) return;
+      joinInfoFor = code;
+      arena = info.arena;
+      if (info.tickHz) renderDelayMs = 1.5 * (1000 / info.tickHz);
+      showJoin(info);
+      joinCandidates = info.candidates ?? [];
+      joinIndex = Math.max(0, joinCandidates.findIndex((c) => c.address === info.address));
+      $('switchIp').hidden = joinCandidates.length < 2;
+      resize();
+    })
+    .catch(() => setTimeout(loadJoinInfo, 3000));
+}
 
 function showJoin(info) {
   joinUrl = info.url.replace(/\/$/, '');
   $('qr').innerHTML = info.qrSvg;
   $('qrSmall').innerHTML = info.qrSvg;
-  $('url').textContent = joinUrl;
+  // With a room, the address shown is the short one to type; the code goes underneath.
+  $('url').textContent = info.room ? info.base.replace(/^https?:\/\//, '').replace(/\/$/, '') : joinUrl;
+  $('roomBox').hidden = !info.room;
+  $('roomCode').textContent = info.room ?? '';
+  $('roomSmall').textContent = info.room ? `Room ${info.room}` : '';
 }
+
+// The host PIN (HOST_PIN on the server), asked once and remembered by this browser. Also shows why
+// a room couldn't be opened (the server is full), and tries again a little later.
+function showGate(message, askPin) {
+  $('gateMsg').textContent = message;
+  $('gateForm').hidden = !askPin;
+  $('gate').classList.add('show');
+  if (askPin) setTimeout(() => $('gatePin').focus(), 50);
+}
+$('gateForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  localStorage.setItem('cc.hostPin', $('gatePin').value.trim());
+  $('gatePin').value = '';
+  hello();
+});
 
 // A machine with VPNs, VMs or two networks can guess the wrong address for the QR code.
 // Cycle through the others; the server draws the code (and only for its own addresses).
@@ -59,7 +101,7 @@ async function switchJoinAddress() {
   if (joinCandidates.length < 2) return showToast('No other network addresses found (HOST_IP sets one)');
   const i = (joinIndex + 1) % joinCandidates.length;
   const c = joinCandidates[i];
-  const info = await fetch(`/api/join-info?ip=${encodeURIComponent(c.address)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const info = await fetch(`/api/join-info?ip=${encodeURIComponent(c.address)}${roomCode ? `&room=${roomCode}` : ''}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!info) return showToast('Could not switch address; reload the page');
   joinIndex = i;
   showJoin(info);
@@ -73,10 +115,21 @@ let pingMs = null;
 
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', role: 'tv' }));
+  ws.onopen = hello;
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
-    if (msg.t === 'state') {
+    if (msg.t === 'room') {
+      onRoom(msg);
+    } else if (msg.t === 'needPin') {
+      showGate(msg.wrong ? 'That PIN is wrong. Try again.' : 'Enter the host PIN to open a room on this server.', true);
+    } else if (msg.t === 'error' && !phase) {
+      // Not in a room yet: the server is full, or too many tries. Try again in a while.
+      showGate(msg.message, false);
+      clearTimeout(gateRetry);
+      gateRetry = setTimeout(hello, 15_000);
+    } else if (msg.t === 'error') {
+      showToast(msg.message);
+    } else if (msg.t === 'state') {
       const prevSnap = snapshots.at(-1);
       onSnapshot(msg, prevSnap?.gameId === msg.gameId ? prevSnap.data : null);
       snapshots.push({ at: performance.now(), gameId: msg.gameId, data: msg.data, pads: msg.pads });
@@ -93,6 +146,10 @@ function connect() {
     statusEl.textContent = 'Disconnected — retrying…';
     setTimeout(connect, 1000);
   };
+}
+let gateRetry = 0;
+function hello() {
+  sendCmd({ t: 'hello', role: 'tv', room: roomCode, pin: localStorage.getItem('cc.hostPin') || undefined });
 }
 connect();
 setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ t: 'ping', at: performance.now() })), 2000);
@@ -467,6 +524,7 @@ window.addEventListener('mousemove', () => {
 });
 
 window.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input')) return; // typing the host PIN
   const key = e.key.toLowerCase();
   unlockSound();
   if (key === 'm') showToast(audio.toggleMute() ? 'Sound muted' : 'Sound on');

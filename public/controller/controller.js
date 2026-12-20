@@ -3,6 +3,8 @@
 // Turn-based games (controller.type 'screens') show the game's own screen instead of the pad;
 // see "Phone screens" in server/games/index.js.
 // Keeps a token in localStorage so a locked phone rejoins as the same player.
+// On a server with rooms (online play), the room code comes from the QR code (/?room=BKTW) or is
+// typed in, and is remembered too, so a reload lands back in the same room.
 //
 // Desktop testing: open http://localhost:3000 and use WASD / arrows to move,
 // Space = A, Shift = B. Use different browsers/private windows for more players.
@@ -23,13 +25,37 @@ let joined = false;
 let me = null; // {id, name, color}
 let phase = null; // latest phase message
 
+const cleanRoom = (v) => String(v ?? '').replace(/[^a-z]/gi, '').toUpperCase().slice(0, 4);
+const urlRoom = cleanRoom(new URLSearchParams(location.search).get('room'));
+if (urlRoom) localStorage.setItem('cc.room', urlRoom);
+let room = urlRoom || localStorage.getItem('cc.room') || '';
+
 $('name').value = localStorage.getItem('cc.name') ?? '';
+$('room').value = room;
 $('joinBtn').addEventListener('click', join);
 $('name').addEventListener('keydown', (e) => e.key === 'Enter' && join());
+$('room').addEventListener('keydown', (e) => e.key === 'Enter' && join());
+$('room').addEventListener('input', () => ($('room').value = cleanRoom($('room').value)));
 if (localStorage.getItem('cc.token')) join(); // auto-rejoin after reload
+// A server with rooms asks for the code up front when the link didn't carry one.
+fetch('/api/server')
+  .then((r) => r.json())
+  .then((info) => info.rooms && !room && askForRoom(''))
+  .catch(() => {});
+
+function askForRoom(message) {
+  $('room').hidden = false;
+  $('joinMsg').textContent = message;
+}
 
 function join() {
   localStorage.setItem('cc.name', $('name').value.trim());
+  if (!$('room').hidden) {
+    room = cleanRoom($('room').value);
+    if (room.length !== 4) return void ($('joinMsg').textContent = 'Type the 4-letter room code shown on the TV.');
+    localStorage.setItem('cc.room', room);
+  }
+  $('joinMsg').textContent = '';
   joined = true;
   connect();
 }
@@ -43,7 +69,7 @@ function connect() {
   ws.onopen = () => {
     $('conn').textContent = '';
     setOffline(false);
-    ws.send(JSON.stringify({ t: 'hello', role: 'player', name: localStorage.getItem('cc.name') ?? '', token: localStorage.getItem('cc.token') }));
+    ws.send(JSON.stringify({ t: 'hello', role: 'player', name: localStorage.getItem('cc.name') ?? '', token: localStorage.getItem('cc.token'), room }));
     rtt = null;
   };
 
@@ -54,6 +80,7 @@ function connect() {
       case 'welcome':
         me = msg;
         localStorage.setItem('cc.token', msg.token);
+        if (msg.room) localStorage.setItem('cc.room', msg.room);
         document.documentElement.style.setProperty('--accent', msg.color);
         $('meName').textContent = $('who').textContent = msg.name;
         if (phase) render();
@@ -72,7 +99,29 @@ function connect() {
       case 'pong':
         rtt = Math.round(performance.now() - msg.at);
         break;
+      case 'noRoom':
+        // A wrong code, or the room closed (nobody was in it for a while, or the server restarted).
+        joined = false;
+        me = null;
+        room = '';
+        localStorage.removeItem('cc.room');
+        ws.close();
+        setOffline(false);
+        $('conn').textContent = '';
+        show('join');
+        $('room').value = '';
+        askForRoom(msg.room ? `There's no room ${msg.room} right now. Check the code on the TV.` : 'Type the room code shown on the TV.');
+        break;
       case 'error':
+        if (!me) {
+          // Refused before joining (too many tries): say why on the join screen and stop retrying.
+          joined = false;
+          ws.close();
+          setOffline(false);
+          show('join');
+          $('joinMsg').textContent = msg.message;
+          break;
+        }
         $('lobbyMsg').textContent = msg.message;
         setTimeout(() => ($('lobbyMsg').textContent = ''), 3000);
         break;

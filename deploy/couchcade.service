@@ -18,6 +18,10 @@ ExecStart=/usr/local/bin/couchcade --port 3000 --no-open
 Environment=LOG_FILE=off
 # Uncomment if the QR code shows the wrong address:
 # Environment=HOST_IP=192.168.1.50
+# Online play through a Cloudflare Tunnel (README: "Play from anywhere"). Turns on room codes;
+# HOST_PIN is what a TV must enter to open a room.
+# Environment=PUBLIC_URL=https://play.example.com
+# Environment=HOST_PIN=2468
 DynamicUser=yes
 Restart=always
 RestartSec=3

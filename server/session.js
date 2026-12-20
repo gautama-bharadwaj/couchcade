@@ -47,6 +47,7 @@ export class Session {
     this.waitFrom = new Map(); // id -> when the game first waited on this player since their phone dropped
     this.wait = null; // { ids, until } while the game is paused for dropped phones
     this.waitKey = '';
+    this.tag = ''; // '[ABCD] ' in the log when the server runs several rooms
   }
 
   get def() {
@@ -97,7 +98,7 @@ export class Session {
     this.phase = 'playing';
     this.startedAt = Date.now();
     this.intro = this.def.rules?.length ? { step: 0, stepAt: Date.now() } : null;
-    log.info('session', `${this.def.title} started with ${n} players`, this.lobby.summary().map((p) => `${p.name}${p.connected ? '' : ' (away)'}`));
+    log.info('session', `${this.tag}${this.def.title} started with ${n} players`, this.lobby.summary().map((p) => `${p.name}${p.connected ? '' : ' (away)'}`));
     this.changed();
     return {};
   }
@@ -145,7 +146,7 @@ export class Session {
     const p = this.lobby.players.get(id);
     if (!p || p.gone) return;
     p.gone = true;
-    log.info('session', `Playing on without ${p.name} (#${id}): ${why}`);
+    log.info('session', `${this.tag}Playing on without ${p.name} (#${id}): ${why}`);
   }
 
   clearWait() {
@@ -197,7 +198,7 @@ export class Session {
       this.results = this.game.results();
       this.game = null;
       this.clearWait();
-      log.info('session', `${this.def.title} ended early by the host after ${this.minutes()}`);
+      log.info('session', `${this.tag}${this.def.title} ended early by the host after ${this.minutes()}`);
       this.toLobby();
     } else if (this.phase === 'results') {
       this.toLobby();
@@ -212,7 +213,7 @@ export class Session {
       standings = this.game?.results()?.standings ?? [];
     } catch {}
     this.results = { title, standings };
-    log.warn('session', `${this.def.title} aborted after ${this.minutes()}`);
+    log.warn('session', `${this.tag}${this.def.title} aborted after ${this.minutes()}`);
     this.game = null;
     this.intro = null;
     this.clearWait();
@@ -255,7 +256,7 @@ export class Session {
       if (this.game.isOver()) {
         this.results = this.game.results();
         this.phase = 'results';
-        log.info('session', `${this.def.title} finished after ${this.minutes()}: ${this.results?.title ?? ''}`);
+        log.info('session', `${this.tag}${this.def.title} finished after ${this.minutes()}: ${this.results?.title ?? ''}`);
         this.resultsUntil = Date.now() + RESULTS_MS;
         this.game = null;
         this.clearWait();

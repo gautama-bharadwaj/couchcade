@@ -17,6 +17,9 @@ services:
     environment:
       PORT: 3000
       # HOST_IP: 192.168.1.50   # only if the QR code shows the wrong address
+      # Online play through a Cloudflare Tunnel (README: "Play from anywhere"). Turns on room codes.
+      # PUBLIC_URL: https://play.example.com
+      # HOST_PIN: '2468'         # a TV must enter this to open a room
     # Without host networking:
     # ports: ['3000:3000']
     # environment: { PORT: 3000, HOST_IP: 192.168.1.50 }   # HOST_IP is required then

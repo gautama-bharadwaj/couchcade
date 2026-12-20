@@ -9,9 +9,11 @@ import { WebSocketServer } from 'ws';
 import { log } from './log.js';
 import { joinAddresses } from './address.js';
 import { MAC_WINDOW, PACKAGED, SEA, openBrowser, showMacAlert, showMacWindow } from './runtime.js';
-import { Lobby, MAX_PLAYERS } from './lobby.js';
-import { Session } from './session.js';
+import { MAX_PLAYERS } from './lobby.js';
 import { ARENA } from './arena.js';
+import { Rooms, RateLimiter, cleanCode, pinMatches } from './rooms.js';
+import { send, stats, resetStats } from './room.js';
+import { clientIp, cleanPublicUrl, forwarded, publicBase } from './proxy.js';
 
 // PORT set: use exactly that port (and stop if it's busy). Not set: 3000, or if another app
 // already has it, the first free one of 3001-3010, so a double-click never just fails.
@@ -25,20 +27,36 @@ const OPEN_BROWSER = process.env.OPEN_BROWSER === '1' || (PACKAGED && process.en
 // TICK_HZ=30 npm start halves the CPU work if a small machine struggles.
 const TICK_HZ = Number(process.env.TICK_HZ) || 60;
 const VIEW_HZ = 10; // phone status updates
-// A TV that falls this far behind (a frozen or throttled tab) skips frames instead of queueing
-// them, so it catches up to the present the moment it recovers. Same idea for phones, smaller.
-const TV_BACKLOG_BYTES = 64 * 1024;
-const PHONE_BACKLOG_BYTES = 16 * 1024;
-// Turn-based games often don't change for many ticks; the TV then gets a repeat at least this often.
-const TV_KEEPALIVE_MS = 1000;
 // On a shared network (office, dorm) you may not want the log readable by everyone on it.
 const LOG_API_OFF = process.env.DISABLE_LOG_API === '1';
+// Online play (see rooms.js and proxy.js). PUBLIC_URL is the address the world reaches this
+// server on, e.g. https://play.example.com through a Cloudflare Tunnel; setting it turns rooms on.
+const PUBLIC_URL = cleanPublicUrl(process.env.PUBLIC_URL);
+if (process.env.PUBLIC_URL && !PUBLIC_URL) log.warn('server', `PUBLIC_URL "${process.env.PUBLIC_URL}" isn't a web address (like https://play.example.com); ignoring it`);
+const ROOMS_ON = process.env.ROOMS ? process.env.ROOMS === '1' : Boolean(PUBLIC_URL);
+const HOST_PIN = ROOMS_ON ? String(process.env.HOST_PIN ?? '').trim() : '';
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+// Limits per visitor address, with rooms on. A whole household shares one address (8 phones and a
+// TV behind one router, reconnecting after screen locks), so the socket limits are generous; the
+// ones that matter against strangers are new rooms, wrong codes and wrong PINs.
+const LIMITS = {
+  socketsOpen: 40, // at once
+  socketsPerMin: 120,
+  roomsPer10Min: 10,
+  wrongCodesPerMin: 20,
+  wrongPinsPer10Min: 10,
+  joinInfoPerMin: 60, // drawing a QR code costs a little CPU
+};
 const PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
 // Phones join at http://<LAN address>:<port>/. The address is worked out per request (see
 // address.js), so reloading the TV after the machine changes networks shows the right code.
 let port = PORT; // the port actually bound, once listening
-const joinUrlFor = (address) => `http://${address}:${port}/`;
+const baseUrlFor = (address) => `http://${address}:${port}/`;
+const withRoom = (base, code) => (code ? `${base}?room=${code}` : base);
+
+const rooms = new Rooms({ multi: ROOMS_ON, maxRooms: Number(process.env.MAX_ROOMS) || 20, idleMs: (Number(process.env.ROOM_IDLE_MIN) || 10) * 60_000 });
+const limiter = new RateLimiter();
 
 // ---------------------------------------------------------------------------
 // HTTP: static files + a tiny join-info API
@@ -63,25 +81,43 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
 
     if (url.pathname === '/api/join-info') {
+      if (rooms.multi && !limiter.take(`join-info:${clientIp(req, TRUST_PROXY)}`, LIMITS.joinInfoPerMin, 60_000)) return sendJson(res, { error: 'Too many requests' }, 429);
+      // ?room= is the TV's room code (rooms on), which goes in the QR code.
+      const code = cleanCode(url.searchParams.get('room'));
+      if (rooms.multi && !code) return sendJson(res, { error: 'Which room?' }, 400);
+      const common = { room: rooms.multi ? code : null, maxPlayers: MAX_PLAYERS, arena: ARENA, tickHz: TICK_HZ };
+      const qr = (u) => QRCode.toString(u, { type: 'svg', margin: 1, color: { dark: '#000', light: '#fff' } });
+      // Opened through the tunnel (or on PUBLIC_URL's host): phones use the public address.
+      // This machine's LAN addresses are nobody's business out there, so no alternatives.
+      const pub = publicBase(req, { publicUrl: PUBLIC_URL, trustAll: TRUST_PROXY });
+      if (pub) {
+        const joinUrl = withRoom(pub, common.room);
+        return sendJson(res, { ...common, url: joinUrl, base: pub, address: new URL(pub).host, public: true, qrSvg: await qr(joinUrl), candidates: [] });
+      }
       // ?ip= picks another of this machine's addresses (the TV's "Switch" control). Only real
       // candidates are accepted, so the TV can never be made to show a code for some other host.
       const { primary, candidates } = await joinAddresses();
       const ip = url.searchParams.get('ip');
       if (ip && !candidates.some((c) => c.address === ip)) return sendJson(res, { error: 'Not an address of this machine' }, 400);
       const address = ip || primary;
-      const joinUrl = joinUrlFor(address);
-      const qrSvg = await QRCode.toString(joinUrl, { type: 'svg', margin: 1, color: { dark: '#000', light: '#fff' } });
+      const joinUrl = withRoom(baseUrlFor(address), common.room);
       return sendJson(res, {
+        ...common,
         url: joinUrl,
+        base: baseUrlFor(address),
         address,
-        qrSvg,
-        candidates: candidates.map((c) => ({ ...c, url: joinUrlFor(c.address) })),
-        maxPlayers: MAX_PLAYERS,
-        arena: ARENA,
-        tickHz: TICK_HZ,
+        public: false,
+        qrSvg: await qr(joinUrl),
+        candidates: candidates.map((c) => ({ ...c, url: withRoom(baseUrlFor(c.address), common.room) })),
       });
     }
-    if (url.pathname === '/api/logs' && !LOG_API_OFF) {
+    if (url.pathname === '/api/server') {
+      // What the phone page needs before joining: whether to ask for a room code.
+      return sendJson(res, { rooms: rooms.multi, maxPlayers: MAX_PLAYERS });
+    }
+    // Never through a proxy: the log has player names and addresses, and through a tunnel
+    // "anyone on the Wi-Fi" becomes anyone on the internet.
+    if (url.pathname === '/api/logs' && !LOG_API_OFF && !forwarded(req)) {
       // Recent log lines plus live numbers, for debugging from any browser on the Wi-Fi.
       // Anyone on the network can read it (player names, addresses), hence DISABLE_LOG_API=1.
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -137,8 +173,8 @@ function notFound(res) {
 
 // ---------------------------------------------------------------------------
 // WebSockets
-//   client -> server  {t:'hello', role:'tv'}
-//                     {t:'hello', role:'player', name, token?}
+//   client -> server  {t:'hello', role:'tv', room?, pin?}     room: the code it had (rooms on), pin: HOST_PIN
+//                     {t:'hello', role:'player', name, token?, room?}
 //                     {t:'input', x, y, a, b}               players, ~30/s
 //                     {t:'act', key, value?}                players, screens games only
 //                     {t:'select', gameId} {t:'start'} {t:'end'}   host phone or TV only
@@ -147,7 +183,8 @@ function notFound(res) {
 //                     {t:'skipWait'}                        host phone or TV: stop waiting for a dropped phone
 //                     {t:'ping', at, rtt?}                  rtt = player's last measured round trip
 //                     {t:'clientError', message}            TV or phone script error, for the server log
-//   server -> player  {t:'welcome', id, token, name, color} | {t:'full'}
+//   server -> tv      {t:'room', code, pin} | {t:'needPin', wrong}   code null on a LAN (one room)
+//   server -> player  {t:'welcome', id, token, name, color, room} | {t:'full'} | {t:'noRoom', room}
 //                     {t:'you', data}                       game's playerView, ~10/s, only when it changed
 //   server -> all     {t:'phase', phase, gameId, games, controller, hostId, players, results, rules, intro, waiting}
 //   server -> tv      {t:'state', gameId, data, pads}       game snapshot, up to TICK_HZ (unchanged ones are skipped,
@@ -161,21 +198,28 @@ const wss = new WebSocketServer({ server, path: '/ws', perMessageDeflate: false,
 // ws re-emits the http server's errors (like EADDRINUSE while trying ports). Without a listener
 // that would throw; start() and the server's own handler below already report them.
 wss.on('error', () => {});
-const lobby = new Lobby();
-const session = new Session(lobby, (msg) => {
-  // A phase change can swap the phone's screen; make sure every phone gets a fresh view after it.
-  for (const c of wss.clients) c.lastView = null;
-  broadcastAll(msg);
-  if (msg.phase === 'playing') queueViews();
-});
-const tvs = new Set();
+const socketsByIp = new Map(); // visitor address -> open sockets (rooms on)
 
 wss.on('connection', (ws, req) => {
   ws.role = null;
+  ws.room = null; // set by a successful hello
   ws.playerId = null;
   ws.isAlive = true;
   ws.lastView = null; // last 'you' JSON sent, so unchanged views aren't resent
-  const addr = req.socket.remoteAddress;
+  const addr = clientIp(req, TRUST_PROXY);
+  if (rooms.multi) {
+    const open = socketsByIp.get(addr) ?? 0;
+    if (open >= LIMITS.socketsOpen || !limiter.take(`ws:${addr}`, LIMITS.socketsPerMin, 60_000)) {
+      if (log.every(`ws-limit:${addr}`, 60_000)) log.warn('ws', `Too many connections from ${addr}; refusing for now`);
+      return ws.close(4429, 'Too many connections');
+    }
+    socketsByIp.set(addr, open + 1);
+    ws.on('close', () => {
+      const n = (socketsByIp.get(addr) ?? 1) - 1;
+      if (n > 0) socketsByIp.set(addr, n);
+      else socketsByIp.delete(addr);
+    });
+  }
   ws.on('pong', () => (ws.isAlive = true));
   ws.on('error', (err) => log.warn('ws', `socket error from ${addr}`, err.message));
 
@@ -199,62 +243,39 @@ wss.on('connection', (ws, req) => {
   });
 
   ws.on('close', (code) => {
-    if (ws.role === 'tv') {
-      tvs.delete(ws);
-      log.info('tv', `TV disconnected (${addr}, code ${code})`);
-    }
-    if (ws.role === 'player' && ws.playerId) {
-      // Only mark offline if no newer socket took over this player.
-      const stillConnected = [...wss.clients].some((c) => c !== ws && c.playerId === ws.playerId);
-      if (!stillConnected) {
-        const p = lobby.players.get(ws.playerId);
-        log.info('lobby', `Disconnected: ${p?.name ?? '?'} (#${ws.playerId}, code ${code})`);
-        lobby.disconnect(ws.playerId);
-        session.changed();
-      }
+    const room = ws.room;
+    if (!room) return;
+    room.remove(ws);
+    if (ws.role === 'tv') log.info('tv', `${room.tag}TV disconnected (${addr}, code ${code})`);
+    // Only mark offline if no newer socket took over this player.
+    if (ws.role === 'player' && ws.playerId && !room.otherSocketFor(ws)) {
+      const p = room.lobby.players.get(ws.playerId);
+      log.info('lobby', `${room.tag}Disconnected: ${p?.name ?? '?'} (#${ws.playerId}, code ${code})`);
+      room.lobby.disconnect(ws.playerId);
+      room.session.changed();
     }
   });
 });
 
 function onMessage(ws, msg, addr) {
+  const room = ws.room;
   switch (msg.t) {
     case 'hello':
       if (ws.role) return; // one hello per socket; a second could leave a ghost player behind
-      if (msg.role === 'tv') {
-        ws.role = 'tv';
-        tvs.add(ws);
-        lastTvSentAt = 0; // the new TV needs a snapshot now, even if the game hasn't changed
-        send(ws, session.phaseMessage());
-        log.info('tv', `TV connected (${addr})`);
-      } else if (msg.role === 'player') {
-        const result = lobby.join(msg.name, msg.token);
-        if (result.error) {
-          log.info('lobby', `Turned away ${addr}: the game is full`);
-          return send(ws, { t: 'full' });
-        }
-        const p = result.player;
-        // If this player was connected on another socket (old tab), close it.
-        for (const other of wss.clients) {
-          if (other !== ws && other.playerId === p.id) other.close(4000, 'replaced');
-        }
-        ws.role = 'player';
-        ws.playerId = p.id;
-        send(ws, { t: 'welcome', id: p.id, token: p.token, name: p.name, color: p.color });
-        session.changed(); // everyone sees the new player list
-        log.info('lobby', `${result.rejoined ? 'Rejoined' : 'Joined'}: ${p.name} (#${p.id}) from ${addr}`);
-      }
+      if (msg.role === 'tv') helloTv(ws, msg, addr);
+      else if (msg.role === 'player') helloPlayer(ws, msg, addr);
       break;
 
     case 'input':
       if (ws.role === 'player') {
-        lobby.setInput(ws.playerId, msg);
+        room.lobby.setInput(ws.playerId, msg);
         noteInput(ws);
       }
       break;
 
     case 'act':
-      if (log.debugOn) log.debug('act', `#${ws.playerId} ${String(msg.key).slice(0, 40)}`, msg.value === undefined ? undefined : String(msg.value).slice(0, 40));
-      if (ws.role === 'player' && session.action(ws.playerId, msg)) queueViews();
+      if (log.debugOn) log.debug('act', `${room?.tag ?? ''}#${ws.playerId} ${String(msg.key).slice(0, 40)}`, msg.value === undefined ? undefined : String(msg.value).slice(0, 40));
+      if (ws.role === 'player' && room.session.action(ws.playerId, msg)) room.queueViews();
       break;
 
     case 'select':
@@ -264,7 +285,9 @@ function onMessage(ws, msg, addr) {
     case 'removeBot':
     case 'rules':
     case 'skipWait': {
-      const isHost = ws.role === 'tv' || (ws.role === 'player' && ws.playerId === lobby.hostId());
+      if (!room) return;
+      const session = room.session;
+      const isHost = ws.role === 'tv' || (ws.role === 'player' && ws.playerId === room.lobby.hostId());
       if (!isHost) {
         log.debug('host', `refused '${msg.t}' from non-host #${ws.playerId ?? '?'}`);
         return send(ws, { t: 'error', message: 'Only the host can do that' });
@@ -278,7 +301,7 @@ function onMessage(ws, msg, addr) {
         : msg.t === 'skipWait' ? session.skipWait()
         : session.end();
       if (r?.error) send(ws, { t: 'error', message: r.error });
-      else if (log.debugOn) log.debug('host', `${msg.t}${msg.t === 'select' ? ` ${msg.gameId}` : msg.t === 'rules' ? ` ${String(msg.do).slice(0, 10)}` : ''} by ${ws.role === 'tv' ? 'TV' : `#${ws.playerId}`}`);
+      else if (log.debugOn) log.debug('host', `${room.tag}${msg.t}${msg.t === 'select' ? ` ${msg.gameId}` : msg.t === 'rules' ? ` ${String(msg.do).slice(0, 10)}` : ''} by ${ws.role === 'tv' ? 'TV' : `#${ws.playerId}`}`);
       break;
     }
 
@@ -297,47 +320,67 @@ function onMessage(ws, msg, addr) {
   }
 }
 
-function rawSend(ws, data) {
-  ws.send(data);
-  stats.msgsOut++;
-  stats.bytesOut += data.length;
-}
-
-function send(ws, obj) {
-  if (ws.readyState === ws.OPEN) rawSend(ws, JSON.stringify(obj));
-}
-
-function broadcastTv(obj) {
-  const data = JSON.stringify(obj);
-  for (const tv of tvs) if (tv.readyState === tv.OPEN) rawSend(tv, data);
-}
-
-function broadcastAll(obj) {
-  const data = JSON.stringify(obj);
-  for (const c of wss.clients) if (c.role && c.readyState === c.OPEN) rawSend(c, data);
-}
-
-// TV snapshots. Card games change a few times a second at most, so most ticks would resend the
-// same JSON; skip those (with a repeat now and then, in case anything was missed).
-let lastTvData = '';
-let lastTvSentAt = 0;
-function sendTvState(state) {
-  if (!tvs.size) return;
-  const body = JSON.stringify(state.data);
-  const now = performance.now();
-  if (body === lastTvData && now - lastTvSentAt < TV_KEEPALIVE_MS) return;
-  lastTvData = body;
-  lastTvSentAt = now;
-  // Built by hand so the snapshot is stringified once, not once for the check and again to send.
-  const data = `{"t":"state","gameId":${JSON.stringify(state.gameId)},"tick":${tick},"pads":${JSON.stringify(pads())},"data":${body}}`;
-  for (const tv of tvs) {
-    if (tv.readyState !== tv.OPEN) continue;
-    if (tv.bufferedAmount > TV_BACKLOG_BYTES) {
-      stats.tvSkipped++;
-      continue;
+/**
+ * A TV page. On a LAN it joins the one room. With rooms on it gets the room whose code it already
+ * has (a reload, a second screen), or a new one; with HOST_PIN set, only if it knows the PIN.
+ */
+function helloTv(ws, msg, addr) {
+  if (rooms.multi && HOST_PIN) {
+    const key = `pin:${addr}`;
+    if (limiter.isOver(key, LIMITS.wrongPinsPer10Min)) return send(ws, { t: 'error', message: 'Too many wrong PINs. Try again in a few minutes.' });
+    if (!pinMatches(msg.pin, HOST_PIN)) {
+      if (msg.pin) {
+        limiter.take(key, LIMITS.wrongPinsPer10Min, 600_000);
+        log.info('tv', `Wrong host PIN from ${addr}`);
+      }
+      return send(ws, { t: 'needPin', wrong: Boolean(msg.pin) });
     }
-    rawSend(tv, data);
   }
+  let room = rooms.find(msg.room);
+  if (!room) {
+    if (!limiter.take(`rooms:${addr}`, LIMITS.roomsPer10Min, 600_000)) return send(ws, { t: 'error', message: 'Too many new rooms from this address. Try again in a few minutes.' });
+    const r = rooms.create(msg.room);
+    if (r.error) {
+      log.warn('room', `Refused a new room for ${addr}: ${rooms.size} open (MAX_ROOMS)`);
+      return send(ws, { t: 'error', message: r.error });
+    }
+    room = r.room;
+    log.info('room', `Room ${room.code} opened by a TV at ${addr} (${rooms.size} open)`);
+  }
+  ws.role = 'tv';
+  ws.room = room;
+  room.addTv(ws);
+  send(ws, { t: 'room', code: room.code, pin: Boolean(HOST_PIN) });
+  send(ws, room.session.phaseMessage());
+  log.info('tv', `${room.tag}TV connected (${addr})`);
+}
+
+/** A phone: joins (or rejoins, by token) the room it names, or the one room on a LAN. */
+function helloPlayer(ws, msg, addr) {
+  const room = rooms.find(msg.room);
+  if (!room) {
+    const key = `code:${addr}`;
+    if (limiter.isOver(key, LIMITS.wrongCodesPerMin)) return send(ws, { t: 'error', message: 'Too many tries. Wait a minute and check the code on the TV.' });
+    if (msg.room) limiter.take(key, LIMITS.wrongCodesPerMin, 60_000);
+    return send(ws, { t: 'noRoom', room: cleanCode(msg.room) });
+  }
+  const result = room.lobby.join(msg.name, msg.token);
+  if (result.error) {
+    log.info('lobby', `${room.tag}Turned away ${addr}: the game is full`);
+    return send(ws, { t: 'full' });
+  }
+  const p = result.player;
+  // If this player was connected on another socket (old tab), close it.
+  for (const other of room.phones) {
+    if (other !== ws && other.playerId === p.id) other.close(4000, 'replaced');
+  }
+  ws.role = 'player';
+  ws.room = room;
+  ws.playerId = p.id;
+  room.phones.add(ws);
+  send(ws, { t: 'welcome', id: p.id, token: p.token, name: p.name, color: p.color, room: room.code });
+  room.session.changed(); // everyone sees the new player list
+  log.info('lobby', `${room.tag}${result.rejoined ? 'Rejoined' : 'Joined'}: ${p.name} (#${p.id}) from ${addr}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -346,6 +389,7 @@ function sendTvState(state) {
 let tick = 0;
 let last = performance.now();
 let tickMaxMs = 0; // longest gap between ticks this second: shows if the machine can't keep up
+const VIEW_EVERY = Math.max(1, Math.round(TICK_HZ / VIEW_HZ));
 setInterval(() => {
   const now = performance.now();
   const gap = now - last;
@@ -355,19 +399,7 @@ setInterval(() => {
   last = now;
   tick++;
 
-  let state = null;
-  try {
-    state = session.tick(dt);
-  } catch (err) {
-    // A game bug ends that game (back to the lobby) instead of crashing the server for everyone.
-    log.error('game', `${session.selectedId} crashed during a tick; ending it`, err);
-    session.abort('Game stopped after an error');
-    return;
-  }
-  if (state) sendTvState(state);
-
-  // Per-player phone updates at ~10/s.
-  if (state && tick % Math.max(1, Math.round(TICK_HZ / VIEW_HZ)) === 0) pushViews();
+  for (const room of rooms) room.tick(dt, tick, VIEW_EVERY);
 
   const work = performance.now() - now;
   stats.ticks++;
@@ -375,15 +407,14 @@ setInterval(() => {
   if (work > stats.workMax) stats.workMax = work;
   if (work > 8) {
     const n = log.every('slow-tick', 5000);
-    if (n) log.warn('tick', `slow tick: ${work.toFixed(1)} ms of work in ${session.selectedId}${n > 1 ? ` (${n - 1} more since last report)` : ''}`);
+    if (n) log.warn('tick', `slow tick: ${work.toFixed(1)} ms of work (${playingSummary()})${n > 1 ? ` (${n - 1} more since last report)` : ''}`);
   }
 }, 1000 / TICK_HZ);
 
-/** Which buttons each phone holds right now, e.g. { '1': 'a', '2': '' }. Drives the overlay's press lights. */
-function pads() {
-  const out = {};
-  for (const p of lobby.players.values()) if (!p.bot) out[p.id] = (p.input.a ? 'a' : '') + (p.input.b ? 'b' : '');
-  return out;
+/** 'shed, bumper' — what's being played right now, for the log. */
+function playingSummary() {
+  const ids = [...rooms].filter((r) => r.session.phase === 'playing').map((r) => `${r.tag}${r.session.selectedId}`);
+  return ids.length ? ids.join(', ') : 'no game';
 }
 
 // ---------------------------------------------------------------------------
@@ -409,77 +440,28 @@ function noteRtt(ws, rtt) {
   if (n.rtts.length > 10) n.rtts.shift();
 }
 setInterval(() => {
-  const players = [];
-  for (const c of wss.clients) {
-    if (c.role !== 'player' || !c.net) continue;
-    const n = c.net;
-    const p = lobby.players.get(c.playerId);
-    players.push({
-      id: c.playerId,
-      name: p?.name ?? '?',
-      color: p?.color ?? '#888',
-      rtt: n.rtts.at(-1) ?? null,
-      rttMax: n.rtts.length ? Math.max(...n.rtts) : null,
-      gapMax: Math.round(n.gapMax),
-      rate: n.inputs,
-    });
-    n.gapMax = 0;
-    n.inputs = 0;
-  }
-  broadcastTv({ t: 'net', tickHz: TICK_HZ, tickMaxMs: Math.round(tickMaxMs), players });
+  for (const room of rooms) room.sendNet(TICK_HZ, Math.round(tickMaxMs));
   tickMaxMs = 0;
 }, 1000);
-
-// Phone views. Only changed views go out: in card games most phones' screens don't change
-// between updates, and every message costs Wi-Fi airtime that the other phones' presses need.
-function pushViews() {
-  viewsQueued = false;
-  for (const c of wss.clients) {
-    if (c.role !== 'player' || c.readyState !== c.OPEN) continue;
-    let data;
-    try {
-      data = session.playerView(c.playerId);
-    } catch (err) {
-      const n = log.every('view-error', 5000);
-      if (n) log.error('game', `${session.selectedId} playerView failed`, err);
-      continue;
-    }
-    if (!data) continue;
-    const json = JSON.stringify({ t: 'you', data });
-    if (json === c.lastView) continue;
-    // Wi-Fi is stalled for this phone: leave lastView alone so the newest view goes out once it drains.
-    if (c.bufferedAmount > PHONE_BACKLOG_BYTES) {
-      stats.viewsSkipped++;
-      continue;
-    }
-    c.lastView = json;
-    rawSend(c, json);
-  }
-}
-
-// After a tap, everyone's view is refreshed right away, but taps that arrive together (bots
-// acting in the same tick, several phones at once) share one refresh.
-let viewsQueued = false;
-function queueViews() {
-  if (viewsQueued) return;
-  viewsQueued = true;
-  setImmediate(pushViews);
-}
 
 // ---------------------------------------------------------------------------
 // Server health, for the log and /api/logs. Plain counters: no work per message beyond an add.
 // ---------------------------------------------------------------------------
 const loopDelay = monitorEventLoopDelay({ resolution: 10 });
 loopDelay.enable();
-const stats = { since: performance.now(), msgsIn: 0, msgsOut: 0, bytesOut: 0, ticks: 0, workSum: 0, workMax: 0, gapMax: 0, tvSkipped: 0, viewsSkipped: 0 };
 
 function statsLine() {
   const secs = Math.max(0.001, (performance.now() - stats.since) / 1000);
-  const phones = [...wss.clients].filter((c) => c.role === 'player').length;
-  const players = lobby.players.size;
-  const bots = [...lobby.players.values()].filter((p) => p.bot).length;
+  let phones = 0, players = 0, bots = 0, tvCount = 0;
+  for (const r of rooms) {
+    phones += r.phones.size;
+    tvCount += r.tvs.size;
+    players += r.lobby.players.size;
+    for (const p of r.lobby.players.values()) if (p.bot) bots++;
+  }
+  const where = rooms.multi ? `rooms ${rooms.size} (playing: ${playingSummary()})` : `${rooms.only.session.phase}${rooms.only.session.phase === 'lobby' ? '' : ` ${rooms.only.session.selectedId}`}`;
   return (
-    `${session.phase}${session.phase === 'lobby' ? '' : ` ${session.selectedId}`} · players ${players} (${phones} phones, ${bots} bots), TVs ${tvs.size} · ` +
+    `${where} · players ${players} (${phones} phones, ${bots} bots), TVs ${tvCount} · ` +
     `tick work avg ${(stats.workSum / Math.max(1, stats.ticks)).toFixed(2)} ms, max ${stats.workMax.toFixed(1)} ms, longest gap ${Math.round(stats.gapMax)} ms · ` +
     // The histogram samples every 10 ms and includes that interval, so subtract it to get the actual stall.
     `event loop stall p99 ${Math.max(0, loopDelay.percentile(99) / 1e6 - 10).toFixed(1)} ms · ` +
@@ -492,24 +474,18 @@ function statsLine() {
 // Every 10 s at debug level; at info level once a minute, and only while a game is on.
 const STATS_EVERY_S = log.debugOn ? 10 : 60;
 setInterval(() => {
-  if (log.debugOn || session.phase === 'playing') log.info('stats', statsLine());
-  Object.assign(stats, { since: performance.now(), msgsIn: 0, msgsOut: 0, bytesOut: 0, ticks: 0, workSum: 0, workMax: 0, gapMax: 0, tvSkipped: 0, viewsSkipped: 0 });
+  if (log.debugOn || [...rooms].some((r) => r.session.phase === 'playing')) log.info('stats', statsLine());
+  resetStats();
   loopDelay.reset();
 }, STATS_EVERY_S * 1000).unref();
 
-// Housekeeping: drop long-gone players, kill dead sockets.
+// Housekeeping: drop long-gone players and rooms nobody is in, kill dead sockets.
 setInterval(() => {
-  // Mid-game, keep everyone's seat (long turn-based games), so prune only outside games.
-  if (session.phase !== 'playing') {
-    const gone = lobby.prune();
-    if (gone.length) {
-      log.info('lobby', `Removed after a minute away: #${gone.join(', #')}`);
-      session.changed();
-    }
-  }
+  for (const room of rooms) room.prune();
+  for (const room of rooms.sweep()) log.info('room', `Room ${room.code} closed: nobody connected for ${Math.round(rooms.idleMs / 60_000)} min (${rooms.size} open)`);
   for (const ws of wss.clients) {
     if (!ws.isAlive) {
-      log.info('ws', `No answer to ping from ${ws.role ?? 'unknown'}${ws.playerId ? ` #${ws.playerId}` : ''}; closing`);
+      log.info('ws', `${ws.room?.tag ?? ''}No answer to ping from ${ws.role ?? 'unknown'}${ws.playerId ? ` #${ws.playerId}` : ''}; closing`);
       ws.terminate();
       continue;
     }
@@ -555,7 +531,7 @@ async function start() {
     log.error('server', `server error: ${err.message}`, err);
   });
 
-  const joinUrl = joinUrlFor(primary);
+  const joinUrl = baseUrlFor(primary);
   const tvUrl = `http://localhost:${port}/tv`;
   const lines = [
     '',
@@ -565,6 +541,11 @@ async function start() {
     '               Open it on the computer connected to the TV, then press F for full screen.',
     `  Phones join: ${joinUrl}   (scan the QR code on the TV)`,
   ];
+  if (PUBLIC_URL) lines.push(`  Online:      ${PUBLIC_URL}tv for a TV anywhere; its phones join through ${PUBLIC_URL}`);
+  if (rooms.multi) {
+    lines.push(`  Rooms:       on. Every TV page gets its own room code (up to ${rooms.maxRooms} rooms, ${MAX_PLAYERS} players each).`);
+    lines.push(HOST_PIN ? '               A TV needs the host PIN (HOST_PIN) to open a room.' : '               Anyone who can reach this server can open a room. HOST_PIN=<pin> limits that to people you tell.');
+  }
   if (port !== PORT) lines.push(`  Note:        port ${PORT} was busy, so this uses ${port}.`);
   // In a Docker bridge network the only address is the container's own (skipped, or 172.16-31.x),
   // which phones can't reach. With --network host it finds the real one and needs no warning.
@@ -581,7 +562,7 @@ async function start() {
     '',
   );
   console.log(lines.join('\n'));
-  log.info('server', `started on ${joinUrl} at ${TICK_HZ} ticks/s, node ${process.version}${PACKAGED ? ' (packaged)' : ''}`);
+  log.info('server', `started on ${joinUrl} at ${TICK_HZ} ticks/s, node ${process.version}${PACKAGED ? ' (packaged)' : ''}${rooms.multi ? `, rooms on${PUBLIC_URL ? ` at ${PUBLIC_URL}` : ''}${HOST_PIN ? ' with a host PIN' : ''}` : ''}`);
   if (OPEN_BROWSER) openBrowser(tvUrl);
   if (MAC_WINDOW) showMacWindow({ tvUrl, joinUrl, onQuit: () => stop('Quit in the app window') });
 }
