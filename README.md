@@ -58,7 +58,7 @@ A team word-clue game. 25 words on the TV each hide an Ember gem, a Frost gem, d
 </p>
 
 #### Tune In · 2–8 players, co-op
-A radio-dial guessing game. Each card is a band between two opposites (Bland ↔ Spicy) with a secret station on it. The DJ gives a clue; everyone drags their own needle, and the red needle on the TV is the crowd's average, so talk it out. 436 original cards.
+A radio-dial guessing game. Each card is a band between two opposites (Bland ↔ Spicy) with a secret station on it. The DJ gives a clue; everyone drags their own needle, and the red needle on the TV is the crowd's average, so talk it out. 423 original cards.
 
 <p>
   <img src="docs/screenshots/tunein-tv.webp" alt="Tune In on the TV" width="560">
