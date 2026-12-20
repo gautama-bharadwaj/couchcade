@@ -160,7 +160,7 @@ To build only for the machine you're on: `npm run build:release` (needs Node 25.
 - [x] M3 Bumper Arena (first version; tune feel on real phones)
 - [x] Phone screens for turn-based games; players keep their seat for the whole game
 - [x] Midnight Gala (first version; needs a real game night to tune)
-- [x] Shed! (color-matching card game)
+- [x] Shed! (suit-matching card game)
 - [x] Live Wire (push-your-luck bomb card game)
 - [x] Stickup (stick-figure brawler; tune weapons and arenas on real phones)
 - [x] Hot Potato Pileup (bomb-passing brawl; tune fuse and tackle range on real phones)

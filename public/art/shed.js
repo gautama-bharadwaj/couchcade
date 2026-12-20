@@ -1,12 +1,86 @@
 // Shed! art, drawn in code: card faces, the card back and little symbols. Shared by the TV
 // renderer (public/tv/games/shed.js) and the phones (screens with art: 'shed'; see "Drawn art" in
-// server/games/index.js). The face is Shed!'s own: a coloured card with a scalloped cream seal in
-// the middle, drawn symbols for the action cards (a hop for Skip, a loop for Reverse, a fanned
-// pair for Draw 2) and a four-colour pinwheel for the Wilds.
+// server/games/index.js). The face is Shed!'s own: a card in one of four suits (Sun, Leaf, Ember,
+// Moon), each with its symbol in the corners and a faint watermark of it top and bottom, a
+// scalloped cream seal in the middle, and drawn symbols for the action cards (a hop for Skip, a
+// loop for Reverse, a fanned pair for +2, two cards trading places for Swap). The Wilds have a
+// light cream face showing all four suit symbols, a four-colour pinwheel (Wild) or a fan of four
+// cards (Storm +4) on a dark seal.
 
 import { CREAM, INK, SERIF, cardBody, darken, lighten, outlined, roundRect, star } from './cards.js';
 
-export const WILD = ['#e8484d', '#2f8fe6', '#2fb866', '#e6a817'];
+/** Suit colours, the same as COLORS in server/games/shed.js. */
+export const SUITS = { sun: '#d9a21b', leaf: '#1d9b8f', ember: '#e8694a', moon: '#8a4fb8' };
+const SUIT_ORDER = ['sun', 'leaf', 'ember', 'moon'];
+export const WILD = SUIT_ORDER.map((k) => SUITS[k]);
+const isWildKind = (kind) => kind === 'wild' || kind === 'storm';
+/** A suit id from a card's `color` (already an id) or a suit colour. */
+function suitOf(color) {
+  if (!color) return null;
+  if (SUITS[color]) return color;
+  const hex = color.toLowerCase();
+  return SUIT_ORDER.find((k) => SUITS[k] === hex) ?? null;
+}
+
+/** A suit's symbol, about s across, centred on (x, y): a sunburst, a leaf, a flame or a crescent. */
+export function suitIcon(g, suit, x, y, s, fill, stroke = INK) {
+  g.save();
+  g.translate(x, y);
+  g.fillStyle = fill;
+  g.strokeStyle = stroke;
+  g.lineWidth = Math.max(1, s * 0.09);
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.beginPath();
+  if (suit === 'sun') {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const r = i % 2 ? s * 0.32 : s * 0.5;
+      g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    g.closePath();
+    g.fill();
+    g.stroke();
+  } else if (suit === 'leaf') {
+    g.moveTo(0, -s * 0.5);
+    g.quadraticCurveTo(s * 0.5, -s * 0.1, 0, s * 0.45);
+    g.quadraticCurveTo(-s * 0.5, -s * 0.1, 0, -s * 0.5);
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.moveTo(0, -s * 0.35);
+    g.lineTo(0, s * 0.5);
+    g.stroke();
+  } else if (suit === 'ember') {
+    g.moveTo(0, -s * 0.52);
+    g.bezierCurveTo(s * 0.15, -s * 0.2, s * 0.42, -s * 0.05, s * 0.36, s * 0.2);
+    g.bezierCurveTo(s * 0.3, s * 0.48, -s * 0.3, s * 0.48, -s * 0.36, s * 0.2);
+    g.bezierCurveTo(-s * 0.42, -s * 0.02, -s * 0.12, -s * 0.12, 0, -s * 0.52);
+    g.fill();
+    g.stroke();
+  } else if (suit === 'moon') {
+    g.arc(0, 0, s * 0.45, Math.PI * 0.35, Math.PI * 1.65);
+    g.arc(s * 0.2, -s * 0.02, s * 0.34, Math.PI * 1.5, Math.PI * 0.5, true);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  }
+  g.restore();
+}
+
+/** A suit tile (the phone's suit choice for a Wild): the symbol on a rounded square of its colour. */
+export function drawSuitTile(g, suit, x, y, s) {
+  const c = SUITS[suit] ?? '#888888';
+  g.save();
+  g.fillStyle = INK;
+  roundRect(g, x - s / 2, y - s / 2, s, s, s * 0.18);
+  g.fill();
+  g.fillStyle = c;
+  roundRect(g, x - s / 2 + 2, y - s / 2 + 2, s - 4, s - 4, s * 0.16);
+  g.fill();
+  g.restore();
+  suitIcon(g, suit, x, y, s * 0.62, CREAM);
+}
 
 /** A scalloped seal (a circle with bumps), centred on (x, y). */
 function seal(g, x, y, r, fill, stroke) {
@@ -74,7 +148,7 @@ export function pinwheel(g, x, y, r, spin = 0, colors = WILD) {
 
 /**
  * A card's symbol centred on (x, y), about s across, in `ink` (the card's colour).
- * kind: number | skip | reverse | draw2 | wild | wild4; value: the number.
+ * kind: number | skip | reverse | draw2 | swap | wild | storm; value: the number.
  */
 export function drawSymbol(g, kind, value, x, y, s, ink, { t = 0, small = false } = {}) {
   g.save();
@@ -139,9 +213,39 @@ export function drawSymbol(g, kind, value, x, y, s, ink, { t = 0, small = false 
       arrowHead(g, Math.cos(a) * s * 0.3, Math.sin(a) * s * 0.3, a - Math.PI / 2, s * 0.1, ink);
       g.restore();
     }
-  } else if (kind === 'draw2' || kind === 'wild4') {
-    // A small fan of cards: two in the card's colour, or four in all colours for the Wild.
-    const cols = kind === 'wild4' ? WILD : [ink, ink];
+  } else if (kind === 'swap') {
+    // Two cards trading places, with arrows chasing round them.
+    for (const k of [-1, 1]) {
+      g.save();
+      g.translate(k * s * 0.17, k * s * 0.05);
+      g.rotate(k * 0.25);
+      g.fillStyle = CREAM;
+      roundRect(g, -s * 0.15, -s * 0.22, s * 0.3, s * 0.44, s * 0.05);
+      g.fill();
+      g.strokeStyle = INK;
+      g.lineWidth = Math.max(1, s * 0.03);
+      g.stroke();
+      g.fillStyle = ink;
+      roundRect(g, -s * 0.11, -s * 0.18, s * 0.22, s * 0.36, s * 0.03);
+      g.fill();
+      g.restore();
+    }
+    if (!small) {
+      for (const [a0, a1] of [[-2.6, -0.6], [0.55, 2.55]]) {
+        g.strokeStyle = INK;
+        g.lineWidth = s * 0.11;
+        g.beginPath();
+        g.arc(0, 0, s * 0.38, a0, a1);
+        g.stroke();
+        g.strokeStyle = CREAM;
+        g.lineWidth = s * 0.055;
+        g.stroke();
+        arrowHead(g, Math.cos(a1) * s * 0.38, Math.sin(a1) * s * 0.38, a1 + Math.PI / 2, s * 0.1, INK);
+      }
+    }
+  } else if (kind === 'draw2' || kind === 'storm') {
+    // A small fan of cards: two in the card's colour, or four in all suit colours for Storm +4.
+    const cols = kind === 'storm' ? WILD : [ink, ink];
     const n = cols.length;
     cols.forEach((c, i) => {
       g.save();
@@ -159,34 +263,36 @@ export function drawSymbol(g, kind, value, x, y, s, ink, { t = 0, small = false 
       g.fill();
       g.restore();
     });
-    if (!small) outlined(g, kind === 'wild4' ? '+4' : '+2', 0, s * 0.3, { size: s * 0.36, color: CREAM, stroke: INK, line: Math.max(2, s * 0.07) });
+    if (!small) outlined(g, kind === 'storm' ? '+4' : '+2', 0, s * 0.3, { size: s * 0.36, color: CREAM, stroke: INK, line: Math.max(2, s * 0.07) });
   } else if (kind === 'wild') {
     pinwheel(g, 0, 0, s * 0.42, t);
   }
   g.restore();
 }
 
-const SHORT = { skip: null, reverse: null, draw2: '+2', wild: null, wild4: '+4' };
+const SHORT = { skip: null, reverse: null, draw2: '+2', swap: null, wild: null, storm: '+4' };
 
 /**
- * A Shed! card face, w x h, centred on (x, y). card = { kind, value } and hex = its colour (null
- * for a Wild). chosen = the colour a played Wild was given. t animates the pinwheel / loop.
+ * A Shed! card face, w x h, centred on (x, y). card = { kind, value, color? } and hex = its suit
+ * colour (null for a Wild). chosen = the suit colour a played Wild was given. t animates the
+ * pinwheel / loop.
  */
 export function drawFace(g, card, hex, x, y, w, h, { chosen = null, t = 0, rot = 0, glow = null, shadow = true } = {}) {
   const kind = card?.kind ?? 'number';
-  const wild = kind === 'wild' || kind === 'wild4';
-  const ink = wild ? CREAM : hex ?? '#888888';
+  const wild = isWildKind(kind);
+  const ink = wild ? INK : hex ?? '#888888';
+  const suit = wild ? null : suitOf(card?.color) ?? suitOf(hex);
   g.save();
   g.translate(x, y);
   if (rot) g.rotate(rot);
   cardBody(g, w, h, {
-    top: wild ? '#3a3550' : lighten(ink, 0.12),
-    bottom: wild ? '#15131f' : darken(ink, 0.28),
+    top: wild ? '#fffaf0' : lighten(ink, 0.12),
+    bottom: wild ? '#eadfc6' : darken(ink, 0.28),
     shadow,
     glow,
     inside(g2, iw, ih) {
       // Faint diagonal stripes.
-      g2.strokeStyle = wild ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.1)';
+      g2.strokeStyle = wild ? 'rgba(120,100,60,.08)' : 'rgba(255,255,255,.1)';
       g2.lineWidth = iw * 0.07;
       for (let i = -6; i <= 6; i++) {
         g2.beginPath();
@@ -195,16 +301,14 @@ export function drawFace(g, card, hex, x, y, w, h, { chosen = null, t = 0, rot =
         g2.stroke();
       }
       if (wild) {
-        // Four colour bands peeking in from the corners.
-        WILD.forEach((c, i) => {
-          g2.fillStyle = c;
-          g2.globalAlpha = 0.85;
-          const sx = i % 2 ? 1 : -1;
-          const sy = i < 2 ? -1 : 1;
-          g2.beginPath();
-          g2.arc((sx * iw) / 2, (sy * ih) / 2, iw * 0.26, 0, Math.PI * 2);
-          g2.fill();
-        });
+        // All four suit symbols: two by the top corner mark, two by the bottom one.
+        const at = [[0.12, -0.4], [0.34, -0.4], [-0.34, 0.4], [-0.12, 0.4]];
+        SUIT_ORDER.forEach((k, i) => suitIcon(g2, k, at[i][0] * iw, at[i][1] * ih, iw * 0.17, SUITS[k]));
+      } else if (suit) {
+        // A faint watermark of the suit, above and below the seal.
+        g2.globalAlpha = 0.18;
+        suitIcon(g2, suit, 0, ih * 0.36, iw * 0.3, '#ffffff', 'rgba(0,0,0,0)');
+        suitIcon(g2, suit, 0, -ih * 0.36, iw * 0.3, '#ffffff', 'rgba(0,0,0,0)');
         g2.globalAlpha = 1;
       }
     },
@@ -232,9 +336,10 @@ export function drawFace(g, card, hex, x, y, w, h, { chosen = null, t = 0, rot =
     const cx = -w / 2 + w * 0.17;
     const cy = -h / 2 + w * 0.19;
     if (kind === 'number') outlined(g, String(card.value), cx, cy, { size: w * 0.2, color: CREAM, stroke: INK, font: SERIF, line: Math.max(2, w * 0.035) });
-    else if (SHORT[kind]) outlined(g, SHORT[kind], cx + w * 0.02, cy, { size: w * 0.16, color: CREAM, stroke: INK, line: Math.max(2, w * 0.03) });
+    else if (SHORT[kind]) outlined(g, SHORT[kind], cx + w * 0.02, cy, { size: w * 0.16, color: wild ? '#fff7dc' : CREAM, stroke: INK, line: Math.max(2, w * 0.03) });
     else if (kind === 'wild') pinwheel(g, cx, cy, w * 0.09);
-    else drawSymbol(g, kind, null, cx, cy, w * 0.24, CREAM, { small: true });
+    else drawSymbol(g, kind, null, cx, cy, w * 0.24, kind === 'swap' ? ink : CREAM, { small: true });
+    if (suit) suitIcon(g, suit, cx, cy + w * 0.2, w * 0.13, CREAM);
     g.restore();
   }
   g.restore();
@@ -316,10 +421,14 @@ export function drawHandCard(g, c, w, h) {
   drawFace(g, { kind: c.art, value: c.label }, c.color, w / 2, h / 2, w - 4, h - 6, { shadow: false });
 }
 
-/** 'paint' (a colour choice), or a mini card named 'kind' or 'kind:value' (the top card). */
+/**
+ * 'paint' (a colour splat), 'suit:<id>' (a suit choice), or a mini card named 'kind' or
+ * 'kind:value' (the top card).
+ */
 export function drawNamed(g, name, x, y, s, c) {
   if (name === 'paint') return drawPaint(g, x, y, s, c ?? '#888888');
+  if (name.startsWith('suit:')) return drawSuitTile(g, name.slice(5), x, y, s * 0.9);
   const [kind, value] = name.split(':');
-  const wild = kind === 'wild' || kind === 'wild4';
+  const wild = isWildKind(kind);
   drawFace(g, { kind, value }, wild ? null : c, x, y, s * 0.68, s * 0.97, { chosen: wild ? c : null, shadow: false });
 }

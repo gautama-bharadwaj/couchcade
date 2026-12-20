@@ -1,23 +1,26 @@
 // Shed!: a shedding card game for 2–8. Hands are private on each phone;
 // the TV shows the discard pile, whose turn it is and how many cards everyone holds.
 //
-// Deck (108): four colors, each with one 0, two of 1–9, two Skip, two Reverse, two Draw 2;
-// plus 4 Wild and 4 Wild Draw 4. Everyone starts with 7.
-// On your turn, play a card that matches the top card's color, number or symbol, or any Wild.
+// Deck (112): four suits (Sun, Leaf, Ember, Moon), each with one 0, two of 1–9, two Skip,
+// two Reverse, two +2 and one Swap; plus 4 Wild and 4 Storm +4. Everyone starts with 7.
+// (A card's `color` field holds its suit id.)
+// On your turn, play a card that matches the top card's suit, number or symbol, or any Wild.
 // Otherwise draw one; if it fits you may play it, or pass.
 //   Skip: next player loses their turn. Reverse: direction flips (with 2 players it acts as Skip).
-//   Draw 2 / Wild Draw 4: next player draws and loses their turn, unless they stack:
+//   +2 / Storm +4: next player draws and loses their turn, unless they stack:
 //   a +2 or +4 on a +2, or a +4 on a +4, passes the growing total to the next player.
-//   Wilds: you pick the color.
-// Down to one card? Tap "Last card!" before someone catches you, or draw 2.
+//   Swap: you trade hands with any player you choose (after the Swap leaves your hand).
+//   Wilds: you pick the suit.
+// Down to one card? Tap "Shed!" before someone catches you, or draw 2.
 // Bots (lobby "Add bot") play from the bot section below, with small human-like delays.
-// First to empty their hand wins. Others score the points left in their hand (lower is better).
+// First to empty their hand wins. Others score the points left in their hand (lower is better):
+// numbers at face value, Skip / Reverse / +2 / Swap 10, Wild and Storm +4 25.
 
 const COLORS = [
-  { id: 'red', label: 'Red', hex: '#e8484d' },
-  { id: 'blue', label: 'Blue', hex: '#2f8fe6' },
-  { id: 'green', label: 'Green', hex: '#2fb866' },
-  { id: 'yellow', label: 'Yellow', hex: '#e6a817' },
+  { id: 'sun', label: 'Sun', hex: '#d9a21b' },
+  { id: 'leaf', label: 'Leaf', hex: '#1d9b8f' },
+  { id: 'ember', label: 'Ember', hex: '#e8694a' },
+  { id: 'moon', label: 'Moon', hex: '#8a4fb8' },
 ];
 const colorById = new Map(COLORS.map((c) => [c.id, c]));
 
@@ -25,24 +28,26 @@ const TURN_SECONDS = 30;
 const AWAY_TURN_SECONDS = 5; // turn length for a player whose phone dropped and didn't come back in time
 const HAND_SIZE = 7;
 const CATCH_PENALTY = 2;
-const CATCH_GRACE_S = 3; // time to say "Last card!" before anyone can catch you
+const CATCH_GRACE_S = 3; // time to say "Shed!" before anyone can catch you
+const isWild = (c) => c.kind === 'wild' || c.kind === 'storm';
 
 export default {
   id: 'shed',
   title: 'Shed!',
   tab: 'board',
   icon: '🃏',
-  description: 'Match colors and numbers, empty your hand first.',
+  description: 'Match suits and numbers, empty your hand first.',
   minPlayers: 2,
   maxPlayers: 8,
   controller: { type: 'screens' },
   // How to play, shown on the TV at the start (host can skip). Pictures: public/tv/games/rules/shed.js.
   rules: [
-    { art: 'match', title: 'Empty your hand first', text: "Play a card that matches the top card's color, number or symbol. Wilds go on anything, and you pick the color." },
+    { art: 'match', title: 'Empty your hand first', text: "Play a card that matches the top card's suit, number or symbol. Wilds go on anything, and you pick the suit." },
     { art: 'draw', title: 'Nothing fits? Draw one', text: 'If the new card fits, you may play it. If not, keep it and pass.' },
-    { art: 'specials', title: 'Special cards', text: 'Skip jumps the next player. Reverse turns play around. Draw 2 makes the next player draw two and miss their turn.' },
-    { art: 'stack', title: 'Stack the draws', text: 'Hit by a Draw 2? Play your own +2 or +4, and the growing total passes to the next player.' },
-    { art: 'last', title: 'One card left? Say so!', text: 'Tap Last card! on your phone. Forget, and anyone can catch you: you draw two.' },
+    { art: 'specials', title: 'Special cards', text: 'Skip jumps the next player. Reverse turns play around. +2 makes the next player draw two and miss their turn.' },
+    { art: 'swap', title: 'Swap hands', text: 'Play a Swap and pick any player: you trade hands with them. Great when someone is about to win!' },
+    { art: 'stack', title: 'Stack the draws', text: 'Hit by a +2? Play your own +2 or a Storm +4, and the growing total passes to the next player.' },
+    { art: 'last', title: 'One card left? Shout Shed!', text: 'Tap Shed! on your phone. Forget, and anyone can catch you: you draw two.' },
   ],
 
   create({ players }) {
@@ -59,15 +64,16 @@ export default {
       left: TURN_SECONDS,
       drewThisTurn: null, // card id drawn this turn (may be played or passed)
       pending: 0, // stacked draw penalty waiting for the current player
-      pendingKind: null, // 'draw2' | 'wild4': what can be stacked on it
-      choosingWild: null, // card waiting for a color pick
-      called: new Set(), // said "Last card!" while holding one card
+      pendingKind: null, // 'draw2' | 'storm': what can be stacked on it
+      choosingWild: null, // card waiting for a suit pick
+      choosingSwap: null, // Swap card waiting for the player to pick who to trade hands with
+      called: new Set(), // said "Shed!" while holding one card
       oneSince: new Map(), // id -> when they went down to one card
       log: [], // public event lines, newest last
       winner: null,
       endLeft: 0,
       over: false,
-      lastPlayed: null, // { by, card } for the TV animation
+      lastPlayed: null, // { by, card, swapWith? } for the TV animation
       seq: 0,
       dry: 0, // draws that found no card (all of them in hands) since a card was last played
     };
@@ -120,8 +126,8 @@ export default {
     function playable(card) {
       const t = top();
       // Facing a stack: only another draw card (a +2 can't go on a +4).
-      if (st.pending) return card.kind === 'wild4' || (card.kind === 'draw2' && st.pendingKind === 'draw2');
-      if (card.kind === 'wild' || card.kind === 'wild4') return true;
+      if (st.pending) return card.kind === 'storm' || (card.kind === 'draw2' && st.pendingKind === 'draw2');
+      if (isWild(card)) return true;
       if (card.color === st.color) return true;
       if (card.kind === 'number' && t.kind === 'number' && card.value === t.value) return true;
       if (card.kind !== 'number' && card.kind === t.kind) return true;
@@ -138,9 +144,13 @@ export default {
       st.left = TURN_SECONDS;
       st.drewThisTurn = null;
       st.choosingWild = null;
+      st.choosingSwap = null;
     }
 
-    function play(id, card, chosenColor) {
+    // Other players a Swap can trade with.
+    const swapTargets = (id) => order.filter((o) => o !== id);
+
+    function play(id, card, chosenColor, swapWith = null) {
       const hand = hands.get(id);
       hand.splice(hand.indexOf(card), 1);
       discard.push(card);
@@ -148,6 +158,8 @@ export default {
       st.color = card.color ?? chosenColor;
       st.lastPlayed = { by: id, card, seq: ++st.seq };
       trackOne(id);
+      st.choosingWild = null;
+      st.choosingSwap = null;
 
       const nextId = order[(st.turn + st.dir + order.length) % order.length];
       let skip = 0;
@@ -159,14 +171,23 @@ export default {
         if (order.length === 2) skip = 1;
         else st.dir *= -1;
         line += order.length === 2 ? ` · ${name(nextId)} is skipped` : ' · direction reversed';
-      } else if (card.kind === 'draw2' || card.kind === 'wild4') {
+      } else if (card.kind === 'draw2' || card.kind === 'storm') {
         st.pending += card.kind === 'draw2' ? 2 : 4;
         st.pendingKind = card.kind;
         line += ` · ${name(nextId)} must stack or draw ${st.pending}`;
+      } else if (card.kind === 'swap' && hand.length && hands.has(swapWith) && swapWith !== id) {
+        // Trade hands (a Swap played as your last card just wins: there's nothing left to trade).
+        const theirs = hands.get(swapWith);
+        hands.set(swapWith, hand);
+        hands.set(id, theirs);
+        st.lastPlayed.swapWith = swapWith;
+        trackOne(id);
+        trackOne(swapWith);
+        line += ` · swapped hands with ${name(swapWith)}`;
       }
       say(line);
 
-      if (hand.length === 0) {
+      if (hands.get(id).length === 0) {
         if (st.pending) {
           draw(nextId, st.pending); // the last card's penalty still lands
           say(`${name(nextId)} draws ${st.pending}`);
@@ -193,6 +214,7 @@ export default {
       // Time ran out: finish a pending wild with a sensible color, otherwise draw (if not yet) and pass.
       const id = current();
       if (st.choosingWild) return play(id, st.choosingWild, bestColor(hands.get(id)));
+      if (st.choosingSwap) return play(id, st.choosingSwap, null, swapPick(id));
       if (st.pending) return takePenalty(id);
       if (!st.drewThisTurn) {
         draw(id, 1);
@@ -225,12 +247,29 @@ export default {
       const canPlay = (c) => myTurn && playable(c) && (!st.drewThisTurn || c.id === st.drewThisTurn);
 
       if (myTurn && st.choosingWild) {
-        // The hand stays in view (the wild raised) so you can pick a color with your cards in mind,
+        // The hand stays in view (the wild raised) so you can pick a suit with your cards in mind,
         // tap another card to play that instead, or go back.
-        s.title = 'Pick a color';
+        s.title = 'Pick a suit';
         s.lines.push('Changed your mind? Tap Back, or tap another card to play it instead.');
-        s.choose = { key: 'color', options: COLORS.map((c) => ({ id: c.id, label: c.label, color: c.hex, art: 'paint', artColor: c.hex })) };
+        s.choose = { key: 'color', options: COLORS.map((c) => ({ id: c.id, label: c.label, color: c.hex, art: `suit:${c.id}`, artColor: c.hex })) };
         s.hand = { key: 'play', cards: hand.map((c) => ({ ...cardView(c, canPlay(c)), selected: c === st.choosingWild })) };
+        s.actions = [{ key: 'back', label: 'Back', style: 'secondary' }];
+        s.footer = `${st.left}s`;
+        return s;
+      }
+
+      if (myTurn && st.choosingSwap) {
+        // Same idea for a Swap: pick who to trade hands with, with your hand still in view.
+        s.title = 'Swap hands with…';
+        s.lines.push('Changed your mind? Tap Back, or tap another card to play it instead.');
+        s.choose = {
+          key: 'swap',
+          options: swapTargets(id).map((o) => {
+            const n = hands.get(o).length;
+            return { id: o, label: name(o), sub: `${n} card${n === 1 ? '' : 's'}`, color: players.get(o)?.color ?? '#888888' };
+          }),
+        };
+        s.hand = { key: 'play', cards: hand.map((c) => ({ ...cardView(c, canPlay(c)), selected: c === st.choosingSwap })) };
         s.actions = [{ key: 'back', label: 'Back', style: 'secondary' }];
         s.footer = `${st.left}s`;
         return s;
@@ -250,7 +289,7 @@ export default {
         else s.actions.push({ key: 'pass', label: 'Keep it and pass', style: 'secondary' });
         if (st.drewThisTurn) s.lines.push(hand.some((c) => c.id === st.drewThisTurn && playable(c)) ? 'You drew a card that fits. Play it or pass.' : "The card you drew doesn't fit. Pass.");
       }
-      if (hand.length === 1 && !st.called.has(id)) s.actions.unshift({ key: 'last', label: 'Last card!', style: 'primary' });
+      if (hand.length === 1 && !st.called.has(id)) s.actions.unshift({ key: 'last', label: 'Shed!', style: 'primary' });
       for (const o of order) {
         if (o !== id && catchable(o)) s.actions.push({ key: `catch:${o}`, label: `Catch ${name(o)}! (+${CATCH_PENALTY})`, style: 'primary' });
       }
@@ -271,7 +310,7 @@ export default {
       for (const id of order) {
         if (!isBot(id)) continue;
         const hand = hands.get(id);
-        // Say "Last card!" quickly, but forget sometimes so you can catch them.
+        // Call "Shed!" quickly, but forget sometimes so you can catch them.
         if (hand.length === 1 && !st.called.has(id)) {
           if (!botTimers.has(`last:${id}`)) botTimers.set(`last:${id}`, Math.random() < 0.2 ? Infinity : clock + rand(0.4, 2));
           if (after(`last:${id}`)) api.onAction(id, { key: 'last' });
@@ -290,11 +329,20 @@ export default {
       botWait = clock + rand(0.7, 1.4); // pause between steps of the same turn
       const hand = hands.get(id);
       if (st.choosingWild) return api.onAction(id, { key: 'color', value: bestColor(hand.filter((c) => c !== st.choosingWild)) });
-      const options = hand.filter((c) => playable(c) && (!st.drewThisTurn || c.id === st.drewThisTurn));
+      if (st.choosingSwap) return api.onAction(id, { key: 'swap', value: swapPick(id) });
+      // A Swap that would leave the bot with more cards than it has now isn't worth playing.
+      const options = hand.filter((c) => playable(c) && (!st.drewThisTurn || c.id === st.drewThisTurn) && (c.kind !== 'swap' || swapGain(id) > 0 || hand.length === 1));
       if (options.length) return api.onAction(id, { key: 'play', value: botPick(options).id });
       if (st.pending) return api.onAction(id, { key: 'draw' });
       api.onAction(id, { key: st.drewThisTurn ? 'pass' : 'draw' });
     }
+
+    // Who to trade with: whoever holds the fewest cards (ties: the one closest to going out next).
+    function swapPick(id) {
+      return swapTargets(id).reduce((best, o) => (hands.get(o).length < hands.get(best).length ? o : best));
+    }
+    // How many cards a Swap would save (the Swap itself leaves the hand first).
+    const swapGain = (id) => hands.get(id).length - 1 - hands.get(swapPick(id)).length;
 
     function botPick(options) {
       // Get mean when the next player is close to winning; otherwise save wilds and actions for later.
@@ -304,7 +352,8 @@ export default {
         (c.kind === 'number' ? 10 + c.value / 10 : 0) +
         (['skip', 'reverse', 'draw2'].includes(c.kind) ? (threat ? 30 : 5) : 0) +
         (c.kind === 'wild' ? (threat ? 2 : 1) : 0) +
-        (c.kind === 'wild4' ? (threat ? 40 : 0) : 0) +
+        (c.kind === 'storm' ? (threat ? 40 : 0) : 0) +
+        (c.kind === 'swap' ? 8 + swapGain(current()) * 6 : 0) +
         (c.color === st.color ? 3 : 0) +
         Math.random();
       return options.reduce((best, c) => (score(c) > score(best) ? c : best));
@@ -344,7 +393,7 @@ export default {
 
         if (key === 'last' && hand.length === 1 && !st.called.has(id)) {
           st.called.add(id);
-          say(`${name(id)}: "Last card!"`);
+          say(`${name(id)}: "Shed!"`);
           return;
         }
         if (key.startsWith('catch:')) {
@@ -359,22 +408,31 @@ export default {
         if (current() !== id) return;
 
         if (key === 'color' && st.choosingWild && colorById.has(value)) return play(id, st.choosingWild, value);
+        if (key === 'swap' && st.choosingSwap && swapTargets(id).includes(value)) return play(id, st.choosingSwap, null, value);
         if (key === 'back') {
           st.choosingWild = null;
+          st.choosingSwap = null;
           return;
         }
-        if (st.choosingWild && key !== 'play') return;
+        if ((st.choosingWild || st.choosingSwap) && key !== 'play') return;
 
         if (key === 'play') {
           const card = hand.find((c) => c.id === value);
-          if (card && card === st.choosingWild) {
-            st.choosingWild = null; // tapping the raised wild again puts it back
+          if (card && (card === st.choosingWild || card === st.choosingSwap)) {
+            st.choosingWild = null; // tapping the raised card again puts it back
+            st.choosingSwap = null;
             return;
           }
           if (!card || !playable(card) || (st.drewThisTurn && card.id !== st.drewThisTurn)) return;
           st.choosingWild = null;
-          if (card.kind === 'wild' || card.kind === 'wild4') {
+          st.choosingSwap = null;
+          if (isWild(card)) {
             st.choosingWild = card;
+            return;
+          }
+          // A Swap asks who to trade with, unless it's your last card (then you're simply out).
+          if (card.kind === 'swap' && hand.length > 1) {
+            st.choosingSwap = card;
             return;
           }
           return play(id, card);
@@ -407,6 +465,7 @@ export default {
           turn: st.winner ? null : current(),
           left: st.left,
           choosing: !!st.choosingWild,
+          choosingSwap: !!st.choosingSwap,
           pending: st.pending,
           log: st.log,
           lastPlayed: st.lastPlayed,
@@ -449,14 +508,15 @@ function makeDeck() {
     for (let k = 0; k < 2; k++) {
       add('skip', color, null, '⦸', 'Skip');
       add('reverse', color, null, '⇄', 'Reverse');
-      add('draw2', color, null, '+2', 'Draw 2');
+      add('draw2', color, null, '+2');
     }
+    add('swap', color, null, '⇆', 'Swap');
   }
   for (let k = 0; k < 4; k++) {
     add('wild', null, null, '★', 'Wild');
-    add('wild4', null, null, '+4', 'Wild');
+    add('storm', null, null, '+4', 'Storm');
   }
-  return deck; // 108
+  return deck; // 112
 }
 
 function cardName(card, activeColor) {
@@ -465,18 +525,19 @@ function cardName(card, activeColor) {
     case 'number': return `${color} ${card.value}`;
     case 'skip': return `${color} Skip`;
     case 'reverse': return `${color} Reverse`;
-    case 'draw2': return `${color} Draw 2`;
+    case 'draw2': return `${color} +2`;
+    case 'swap': return `${color} Swap`;
     case 'wild': return `Wild (${color})`;
-    case 'wild4': return `Wild Draw 4 (${color})`;
+    case 'storm': return `Storm +4 (${color})`;
   }
   return '?';
 }
 
 function handPoints(hand) {
-  return hand.reduce((sum, c) => sum + (c.kind === 'number' ? c.value : c.kind.startsWith('wild') ? 50 : 20), 0);
+  return hand.reduce((sum, c) => sum + (c.kind === 'number' ? c.value : isWild(c) ? 25 : 10), 0);
 }
 
-const KIND_ORDER = { number: 0, skip: 1, reverse: 2, draw2: 3, wild: 4, wild4: 5 };
+const KIND_ORDER = { number: 0, skip: 1, reverse: 2, draw2: 3, swap: 4, wild: 5, storm: 6 };
 function sortHand(hand) {
   const ci = (c) => (c.color ? COLORS.findIndex((x) => x.id === c.color) : 9);
   return [...hand].sort((a, b) => ci(a) - ci(b) || KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || (a.value ?? 0) - (b.value ?? 0));
@@ -500,3 +561,5 @@ function shuffle(a) {
   }
   return a;
 }
+
+export { makeDeck, handPoints }; // for tests
