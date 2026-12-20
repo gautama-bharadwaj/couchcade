@@ -186,6 +186,14 @@ function onPhase(msg) {
   renderGames(msg);
   renderPlayers(msg);
   if (msg.phase === 'results' && msg.results) renderResults(msg.results);
+  prepareLines(msg);
+}
+
+// Lines the natural narrator voice can make before they're needed, so they play with no wait:
+// each player's turn (the line most games say most often) and the selected game's first rules step.
+function prepareLines(msg) {
+  for (const p of msg.players) audio.prepare(`${p.name}'s turn.`);
+  if (msg.firstRule) audio.prepare(msg.firstRule, { rate: 1 }); // the rate tv.js reads the rules at
 }
 
 // Game picker: tabs (Board & Card, Arcade) over a grid of the open tab's games. The open tab is
@@ -313,7 +321,10 @@ function onIntro(msg) {
   const shown = isNew ? 0 : now - intro.at; // same step re-sent (someone joined): keep its animation going
   intro = { step: msg.intro.step, id: msg.intro.id, at: now - shown, until: now + msg.intro.msLeft };
   const step = msg.rules?.[msg.intro.step];
-  if (isNew && step && msg.rulesVoice !== false) audio.say(step.text, { interrupt: true, rate: 1, delay: 0.25 });
+  if (isNew && step && msg.rulesVoice !== false) {
+    audio.say(step.text, { interrupt: true, rate: 1, delay: 0.25 });
+    for (const s of msg.rules.slice(msg.intro.step + 1)) audio.prepare(s.text, { rate: 1 }); // the next steps, in order
+  }
 }
 
 // --- Waiting for a dropped phone ---------------------------------------------------
@@ -502,6 +513,15 @@ function unlockSound() {
   $('soundHint').classList.add('hide');
   showToast(audio.isMuted() ? 'Sound is muted (M to unmute)' : 'Sound on · M mute · N narrator');
 }
+
+// The natural narrator voice downloads in the background the first time (~110 MB, then it's kept).
+let voiceShown = '';
+audio.onNaturalVoice(({ state }) => {
+  if (state === voiceShown) return;
+  if (state === 'ready' && voiceShown === 'loading') showToast('Natural narrator voice ready · V to switch');
+  if (state === 'loading' && phase) prepareLines(phase);
+  voiceShown = state;
+});
 window.addEventListener('pointerdown', unlockSound);
 
 let toastTimer = 0;
@@ -530,6 +550,7 @@ window.addEventListener('keydown', (e) => {
   if (key === 'm') showToast(audio.toggleMute() ? 'Sound muted' : 'Sound on');
   if (key === 'l') showToast((showNet = !showNet) ? 'Latency overlay on' : 'Latency overlay off');
   if (key === 'n') showToast(audio.toggleNarrator() ? 'Narrator on' : 'Narrator off');
+  if (key === 'v') showToast(audio.toggleNatural() ? 'Natural narrator voice' : 'System narrator voice');
   if (key === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   if (key === 'j' && phase?.phase === 'playing') $('joinSmall').classList.toggle('show');
   if (key === 'i' && !e.repeat) switchJoinAddress();

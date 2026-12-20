@@ -74,6 +74,11 @@ const MIME = {
   '.wav': 'audio/wav',
 };
 
+// The TV page asks to be cross-origin isolated so the natural narrator voice (public/tv/voice/) can use
+// several CPU cores. Browsers only allow that on https or localhost; elsewhere these headers do nothing.
+// credentialless still lets the page load cross-origin files that send CORS headers (the voice's downloads).
+const CROSS_ORIGIN_ISOLATED = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' };
+
 const ROUTES = { '/': '/controller/index.html', '/tv': '/tv/index.html', '/tv/': '/tv/index.html' };
 
 const server = http.createServer(async (req, res) => {
@@ -131,6 +136,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, {
       'Content-Type': MIME[path.extname(rel)] ?? 'application/octet-stream',
       'Cache-Control': 'no-store', // dev-friendly: always serve the latest file
+      ...(rel.startsWith('/tv/') ? CROSS_ORIGIN_ISOLATED : {}),
     });
     res.end(body);
   } catch (err) {
