@@ -17,11 +17,11 @@ function gameWithWild() {
   throw new Error('never dealt a wild');
 }
 
-test('picking a color keeps the hand in view, with the wild raised and a Back button', () => {
+test('picking a suit keeps the hand in view, with the wild raised and a Back button', () => {
   const { g, id, wild } = gameWithWild();
   g.onAction(id, { key: 'play', value: wild.id });
   const s = g.playerView(id).screen;
-  assert.equal(s.title, 'Pick a color');
+  assert.equal(s.title, 'Pick a suit');
   assert.ok(s.choose.options.length >= 4);
   assert.ok(s.hand.cards.find((c) => c.id === wild.id).selected);
   assert.ok(s.actions.some((a) => a.key === 'back'));
@@ -46,17 +46,17 @@ test('tapping the raised wild again also goes back', () => {
   assert.equal(g.playerView(id).screen.title, 'Your turn');
 });
 
-test('drawing is ignored while the color picker is open', () => {
+test('drawing is ignored while the suit picker is open', () => {
   const { g, id, wild } = gameWithWild();
   const before = g.playerView(id).screen.hand.cards.length;
   g.onAction(id, { key: 'play', value: wild.id });
   g.onAction(id, { key: 'draw' });
   const s = g.playerView(id).screen;
-  assert.equal(s.title, 'Pick a color');
+  assert.equal(s.title, 'Pick a suit');
   assert.equal(s.hand.cards.length, before);
 });
 
-test('picking a color still plays the wild', () => {
+test('picking a suit still plays the wild', () => {
   const { g, id, wild } = gameWithWild();
   const before = g.playerView(id).screen.hand.cards.length;
   g.onAction(id, { key: 'play', value: wild.id });

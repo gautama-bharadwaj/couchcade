@@ -18,7 +18,7 @@ The game picker has two tabs. **Board & Card** games are turn-based: your hand, 
 ### Board & Card
 
 #### Shed! · 2–8 players
-A color-matching card game. Your hand is on your phone: match the top card's color or number, use Skip, Reverse, Draw 2 and Wilds, stack +2s and +4s to pass the penalty along, and tap **Last card!** before someone catches you.
+A suit-matching card game with four suits: Sun, Leaf, Ember and Moon. Your hand is on your phone: match the top card's suit or number, use Skip, Reverse, +2, Wilds and Storm +4, play a Swap to trade hands with anyone, stack +2s and +4s to pass the penalty along, and tap **Shed!** before someone catches you.
 
 <p>
   <img src="docs/screenshots/shed-tv.webp" alt="Shed! on the TV" width="560">

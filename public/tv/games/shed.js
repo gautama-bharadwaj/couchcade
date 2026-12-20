@@ -5,9 +5,10 @@
 //
 // Things that happen get a little show: played cards fly from the player's seat onto the pile,
 // drawn cards fly from the deck, a Skip stamps the skipped seat, a Reverse whirls the ring,
-// Draw stacks grow a burning "+N" badge and land with a thud, and the winner gets confetti.
+// a Swap stamps both seats that traded hands, draw stacks grow a burning "+N" badge and land with
+// a thud, and the winner gets confetti.
 
-import { drawBack, drawFace, drawSymbol, pinwheel } from '../../art/shed.js';
+import { WILD, drawBack, drawFace, drawSymbol, pinwheel } from '../../art/shed.js';
 import { CREAM, INK, SERIF, clamp01, darken, ease, easeBack, lighten, outlined, particles, ribbon, rng, roundRect, star } from '../../art/cards.js';
 
 const CW = 156; // card size on the table
@@ -23,7 +24,7 @@ const fx = particles();
 let pile = []; // the discard pile as drawn: { card, chosen, rot, dx, dy }
 let flights = []; // { card?, chosen?, from, to, at, dur, spin, onLand? }
 let stamps = []; // { kind, x, y, at, color }
-let bubbles = new Map(); // player id -> when they called "Last card!"
+let bubbles = new Map(); // player id -> when they called "Shed!"
 let banner = null; // { text, sub, color, at, dur }
 let lastSeq = -1;
 let lastNow = 0;
@@ -77,7 +78,7 @@ function onChange(prev, s, now) {
           fx.burst(PILE.x, PILE.y, 46, { colors: [chosen ?? CREAM, lighten(chosen ?? CREAM, 0.3)], kind: 'drop', speed: [200, 700], life: [0.5, 1], size: [6, 12], gravity: 900 });
           spinBoostAt = now + 420;
         }
-        if (card.kind === 'draw2' || card.kind === 'wild4') {
+        if (card.kind === 'draw2' || card.kind === 'storm') {
           stackBumpAt = performance.now();
           stamps.push({ kind: card.kind, x: PILE.x, y: PILE.y, at: performance.now(), color: ink });
         }
@@ -94,10 +95,21 @@ function onChange(prev, s, now) {
         stamps.push({ kind: 'skip', x: at.x, y: at.y - 40, at: now + 380, color: ink });
       }
     }
+    if (card.kind === 'swap' && played.swapWith) {
+      for (const id of [played.by, played.swapWith]) {
+        const at = seatPos(s, id);
+        stamps.push({ kind: 'swap', x: at.x, y: at.y - 40, at: now + 380, color: ink });
+      }
+      const other = s.players.find((p) => p.id === played.swapWith);
+      const me = s.players.find((p) => p.id === played.by);
+      if (me && other) say('Swap!', ink, `${me.name} ⇆ ${other.name}`);
+    }
   }
 
-  // Cards drawn: backs fly from the deck to whoever drew.
+  // Cards drawn: backs fly from the deck to whoever drew (not hands that a Swap traded).
+  const swapped = played?.card.kind === 'swap' && played.swapWith ? new Set([played.by, played.swapWith]) : new Set();
   for (const p of s.players) {
+    if (swapped.has(p.id)) continue;
     const before = prevById.get(p.id)?.cards ?? p.cards;
     const gained = p.cards - before;
     if (gained <= 0) continue;
@@ -111,7 +123,7 @@ function onChange(prev, s, now) {
     }
   }
 
-  // "Last card!" calls and catches.
+  // "Shed!" calls and catches.
   for (const p of s.players) if (p.called && !prevById.get(p.id)?.called) bubbles.set(p.id, now);
   const line = s.log.at(-1) !== prev.log.at(-1) ? s.log.at(-1) : null;
   if (line?.includes(' caught ')) say('Caught!', '#ff9f1c', line.split(' caught ')[1]?.replace(/, who draws (\d+)/, ' draws $1'));
@@ -121,7 +133,7 @@ function onChange(prev, s, now) {
   if (s.winner && !prev.winner) {
     winAt = now + 500;
     const at = seatPos(s, s.winner);
-    for (let k = 0; k < 4; k++) fx.burst(at.x, at.y - 40, 50, { colors: ['#e8484d', '#2f8fe6', '#2fb866', '#e6a817', CREAM], kind: 'confetti', speed: [250, 800], angle: -Math.PI / 2, spread: 1.6, life: [1.4, 2.6], size: [5, 9], gravity: 500, drag: 0.94, delay: 0.5 + k * 0.25 });
+    for (let k = 0; k < 4; k++) fx.burst(at.x, at.y - 40, 50, { colors: [...WILD, CREAM], kind: 'confetti', speed: [250, 800], angle: -Math.PI / 2, spread: 1.6, life: [1.4, 2.6], size: [5, 9], gravity: 500, drag: 0.94, delay: 0.5 + k * 0.25 });
   }
 }
 
@@ -144,7 +156,13 @@ export default {
       if (played.kind === 'skip') setTimeout(sfx.buzz, 120);
       if (played.kind === 'reverse') setTimeout(sfx.whoosh, 120);
       if (played.kind === 'wild') setTimeout(sfx.chime, 120);
-      if (played.kind === 'draw2' || played.kind === 'wild4') {
+      if (played.kind === 'swap' && s.lastPlayed.swapWith) {
+        setTimeout(sfx.whoosh, 120);
+        const me = byId.get(s.lastPlayed.by)?.name ?? 'Someone';
+        const other = byId.get(s.lastPlayed.swapWith)?.name ?? 'someone';
+        speak(pick([`${me} swaps hands with ${other}!`, `Swap! ${me} and ${other} trade hands.`]), { interrupt: true });
+      }
+      if (played.kind === 'draw2' || played.kind === 'storm') {
         setTimeout(() => sfx.danger(s.pending / 2), 120);
         if (s.pending >= 6 && s.pending > (prev.pending ?? 0)) speak(s.pending >= 10 ? `Plus ${s.pending}! This is getting ugly.` : `The stack is at ${s.pending}!`, { interrupt: true });
       }
@@ -152,7 +170,8 @@ export default {
 
     // Cards drawn (anyone's hand grew without a play); a big stack landing gets a thud.
     let drawn = 0;
-    for (const p of s.players) drawn += Math.max(0, p.cards - (prevById.get(p.id)?.cards ?? p.cards));
+    const traded = played?.kind === 'swap' ? new Set([s.lastPlayed.by, s.lastPlayed.swapWith]) : new Set();
+    for (const p of s.players) if (!traded.has(p.id)) drawn += Math.max(0, p.cards - (prevById.get(p.id)?.cards ?? p.cards));
     if (drawn) {
       sfx.shuffle(drawn);
       if (drawn >= 4) {
@@ -162,11 +181,11 @@ export default {
       }
     }
 
-    // "Last card!" calls and catches.
+    // "Shed!" calls and catches.
     for (const p of s.players) {
       if (p.called && !prevById.get(p.id)?.called) {
         sfx.beep(true);
-        speak(`${p.name}: last card!`, { rate: 1.1, pitch: 1.1 });
+        speak(`${p.name}: Shed!`, { rate: 1.1, pitch: 1.1 });
       }
     }
     const newLine = s.log.at(-1) !== prev.log.at(-1) ? s.log.at(-1) : null;
@@ -441,7 +460,7 @@ function seat(ctx, s, p, { x, y }, now) {
   if (p.cards === 1 && !s.winner) {
     const since = bubbles.get(p.id);
     const pop = since ? easeBack(clamp01((now - since) / 300)) : 1;
-    bubble(ctx, x + 46, y - 150, p.called ? 'Last card!' : 'one card…', p.called ? '#ffd23f' : '#ff8c8c', pop);
+    bubble(ctx, x + 46, y - 150, p.called ? 'Shed!' : 'one card…', p.called ? '#ffd23f' : '#ff8c8c', pop);
   }
 }
 
@@ -616,7 +635,7 @@ function winner(ctx, s, W, now) {
   if (!p || now < winAt) return;
   const t = (now - winAt) / 1000;
   const k = easeBack(clamp01(t / 0.4));
-  if (Math.random() < 0.3) fx.burst(rnd(100, 1500), -20, 6, { colors: ['#e8484d', '#2f8fe6', '#2fb866', '#e6a817', CREAM], kind: 'confetti', speed: [40, 160], angle: Math.PI / 2, spread: 1, life: [2.5, 4], size: [5, 9], gravity: 120, drag: 0.97 });
+  if (Math.random() < 0.3) fx.burst(rnd(100, 1500), -20, 6, { colors: [...WILD, CREAM], kind: 'confetti', speed: [40, 160], angle: Math.PI / 2, spread: 1, life: [2.5, 4], size: [5, 9], gravity: 120, drag: 0.97 });
   ctx.save();
   ctx.translate(730, 175);
   ctx.scale(k, k);
