@@ -1,14 +1,14 @@
 // Bazaar TV: the market. Five cards on a rug in the middle with the deck beside them, the coin
 // stacks of each good on a brass tray below (top coin first, so everyone sees what a sale pays),
-// the bonus-coin pouches, and the two merchants along the bottom: their hand size, herd, coins,
-// bonus coins and seals. Hands stay on the phones. Rules are in server/games/bazaar.js; the cards
+// the bonus-coin pouches, and the two merchants along the bottom: their hand size, carts, coins,
+// bonus coins and trophies. Hands stay on the phones. Rules are in server/games/bazaar.js; the cards
 // and coins are drawn by public/art/bazaar.js.
 //
 // Moves get a little show: taken cards fly to the merchant, new cards deal in from the deck, swaps
 // fly both ways, sold cards fly off and their coins (and any bonus coin) fly to the seller, and
 // each round ends with a ledger of who earned what.
 
-import { GOOD_COLORS, GOOD_LABELS, GOLD, drawBack, drawBonus, drawCamel, drawCoin, drawFace, drawGood, drawSeal } from '../../art/bazaar.js';
+import { GOOD_COLORS, GOOD_LABELS, GOLD, drawBack, drawBonus, drawCart, drawCoin, drawFace, drawGood, drawTrophy } from '../../art/bazaar.js';
 import { CREAM, INK, SERIF, clamp01, darken, ease, easeBack, lighten, outlined, particles, ribbon, rng, roundRect } from '../../art/cards.js';
 
 const CW = 156;
@@ -82,7 +82,7 @@ function onChange(prev, s, now) {
   const prevPos = new Map(prev.market.map((c, i) => [c.id, movers.get(c.id) ? moverPos(movers.get(c.id), now) : slotPos(i)]));
   (move.refill ?? []).forEach((id, k) => origins.set(id, { from: DECK, delay: 520 + k * 140 }));
 
-  if (move.kind === 'take' || move.kind === 'camels' || move.kind === 'swap') {
+  if (move.kind === 'take' || move.kind === 'carts' || move.kind === 'swap') {
     (move.took ?? []).forEach((c, k) => {
       const from = prevPos.get(c.id) ?? slotPos(2);
       flights.push({ kind: 'card', type: c.type, from, to: seatCard(s, by), at: now + k * 90, dur: 520, shrink: true });
@@ -92,7 +92,7 @@ function onChange(prev, s, now) {
     (move.gave ?? []).forEach((c, k) => origins.set(c.id, { from: seatCard(s, by), delay: 260 + k * 110, dur: 560 }));
     say('Swap!', '#2f7f8a', `${nameIn(s, by)}: ${move.gave.length} for ${move.took.length}`);
   }
-  if (move.kind === 'camels' && move.took.length >= 3) say(`${move.took.length} camels!`, '#a8773a', `${nameIn(s, by)} takes the herd`);
+  if (move.kind === 'carts' && move.took.length >= 3) say(`${move.took.length} carts!`, '#a8773a', `${nameIn(s, by)} takes the whole convoy`);
   if (move.kind === 'sell') {
     const { type, cards, coins, bonus } = move.sold;
     const gi = GOOD_ORDER.indexOf(type);
@@ -128,10 +128,10 @@ export default {
       const who = nameIn(s, move.by);
       if (move.refill?.length) setTimeout(() => sfx.shuffle(move.refill.length), 500);
       if (move.kind === 'take') sfx.swish();
-      if (move.kind === 'camels') {
+      if (move.kind === 'carts') {
         sfx.hop();
         setTimeout(sfx.hop, 140);
-        if (move.took.length >= 3) speak(`${who} takes ${move.took.length} camels.`);
+        if (move.took.length >= 3) speak(`${who} takes ${move.took.length} bullock carts.`);
       }
       if (move.kind === 'swap') {
         sfx.whoosh();
@@ -155,9 +155,9 @@ export default {
         const l = sum.rows.find((r) => r.id !== sum.winner);
         sfx.drumroll(1.4);
         setTimeout(() => (s.phase === 'over' ? sfx.fanfare() : sfx.jingle()), 1500);
-        const camel = sum.camelWinner ? ` The camel bonus goes to ${nameIn(s, sum.camelWinner)}.` : '';
+        const cart = sum.cartWinner ? ` The cart bonus goes to ${nameIn(s, sum.cartWinner)}.` : '';
         const line = w ? `${w.name} wins round ${sum.round}, ${w.total} coins to ${l.total}.` : `Round ${sum.round} is a dead heat!`;
-        speak(`${line}${camel}${s.phase === 'over' ? ` ${nameIn(s, s.winner)} wins the bazaar!` : ''}`, { delay: 1.6, interrupt: true });
+        speak(`${line}${cart}${s.phase === 'over' ? ` ${nameIn(s, s.winner)} wins the bazaar!` : ''}`, { delay: 1.6, interrupt: true });
       }
     }
     if (s.turn && s.turn !== prev.turn) sfx.click();
@@ -339,9 +339,9 @@ function header(ctx, s, now) {
   ctx.rotate(-0.03);
   outlined(ctx, 'BAZAAR', -96, -6, { size: 62, color: GOLD, stroke: INK, font: SERIF, align: 'right', line: 8 });
   ctx.restore();
-  drawCamel(ctx, 1470, 80, 70, { blink: Math.floor(now / 3000) % 4 === 0 && now % 3000 < 160 });
+  drawCart(ctx, 1470, 80, 70, { blink: Math.floor(now / 3000) % 4 === 0 && now % 3000 < 160 });
   const empty = Object.values(s.tokens).filter((t) => !t.length).length;
-  outlined(ctx, `Round ${s.round} · first to ${s.sealsToWin} seals`, 1520, 136, { size: 20, color: '#e9c9a8', stroke: 'rgba(0,0,0,.5)', align: 'right', weight: 700 });
+  outlined(ctx, `Round ${s.round} · first to ${s.trophiesToWin} trophies`, 1520, 136, { size: 20, color: '#e9c9a8', stroke: 'rgba(0,0,0,.5)', align: 'right', weight: 700 });
   outlined(ctx, `Sold out: ${empty} of 3 ends the round`, 1520, 162, { size: 18, color: empty >= 2 ? '#ffb38a' : '#c9a98a', stroke: 'rgba(0,0,0,.5)', align: 'right', weight: 700 });
 }
 
@@ -378,7 +378,7 @@ function deck(ctx, s) {
 }
 
 function market(ctx, s, now) {
-  const camels = s.market.filter((c) => c.type === 'camel').length;
+  const carts = s.market.filter((c) => c.type === 'cart').length;
   // Draw the cards that have arrived, then the ones still flying, so those sit on top.
   const entries = s.market.map((c) => ({ c, m: movers.get(c.id) }));
   entries.sort((a, b) => (a.m ? moverPos(a.m, now).t : 1) - (b.m ? moverPos(b.m, now).t : 1)).reverse();
@@ -390,12 +390,12 @@ function market(ctx, s, now) {
     const flying = pos.t < 1;
     const k = flying && m.from === DECK ? 0.75 + 0.25 * ease(pos.t) : 1;
     if (flying && m.from === DECK && pos.t < 0.5) drawBack(ctx, pos.x, pos.y, CW * k, CH * k, { rot: (1 - pos.t) * 0.3 });
-    else drawFace(ctx, c.type, pos.x, pos.y, CW * k, CH * k, { coin: c.type === 'camel' ? null : s.tokens[c.type]?.[0] ?? null, rot: flying ? (1 - pos.t) * 0.2 : 0 });
+    else drawFace(ctx, c.type, pos.x, pos.y, CW * k, CH * k, { coin: c.type === 'cart' ? null : s.tokens[c.type]?.[0] ?? null, rot: flying ? (1 - pos.t) * 0.2 : 0 });
   }
-  if (camels >= 3 && s.phase === 'play') {
-    // A herd waiting in the market: a little nudge so nobody misses it.
+  if (carts >= 3 && s.phase === 'play') {
+    // A convoy waiting in the market: a little nudge so nobody misses it.
     const bob = Math.sin(now / 300) * 3;
-    outlined(ctx, `${camels} camels waiting`, 970, 162 + bob, { size: 20, color: '#f6d79a', stroke: 'rgba(0,0,0,.6)', weight: 800 });
+    outlined(ctx, `${carts} carts waiting`, 970, 162 + bob, { size: 20, color: '#f6d79a', stroke: 'rgba(0,0,0,.6)', weight: 800 });
   }
 }
 
@@ -432,7 +432,7 @@ function tray(ctx, s, now) {
   outlined(ctx, 'BONUS COINS', POUCH[4].x, 516, { size: 18, color: '#e2c9f5', stroke: 'rgba(0,0,0,.5)', weight: 900 });
 }
 
-// A merchant: crest and name, hand size, herd, coins, bonus coins and seals.
+// A merchant: crest and name, hand size, carts, coins, bonus coins and trophies.
 function seat(ctx, s, p, b, now, dt) {
   const isTurn = s.turn === p.id;
   const won = s.winner === p.id;
@@ -487,10 +487,10 @@ function seat(ctx, s, p, b, now, dt) {
   }
   outlined(ctx, `${p.hand}/7`, hx, b.y + 124, { size: 20, color: p.hand >= 7 ? '#ffb38a' : '#e9dcc0', stroke: 'rgba(0,0,0,.6)', weight: 800 });
 
-  // Herd.
+  // Carts.
   const kx = b.x + 280;
-  drawCamel(ctx, kx, b.y + 64, 74);
-  outlined(ctx, `×${p.herd}`, kx, b.y + 124, { size: 22, color: '#f6d79a', stroke: 'rgba(0,0,0,.6)', weight: 900 });
+  drawCart(ctx, kx, b.y + 64, 74);
+  outlined(ctx, `×${p.carts}`, kx, b.y + 124, { size: 22, color: '#f6d79a', stroke: 'rgba(0,0,0,.6)', weight: 900 });
 
   // Coins, counting up as they land.
   const coin = seatCoin(s, p.id);
@@ -504,8 +504,8 @@ function seat(ctx, s, p, b, now, dt) {
   } else outlined(ctx, '—', bx + 30, b.y + 60, { size: 22, color: '#7a6688', stroke: 'rgba(0,0,0,0)', line: 0 });
   outlined(ctx, 'bonus', bx + 30, b.y + 124, { size: 18, color: '#e2c9f5', stroke: 'rgba(0,0,0,.6)', weight: 700 });
 
-  // Seals.
-  for (let i = 0; i < (s.sealsToWin ?? 2); i++) drawSeal(ctx, b.x + b.w - 34, b.y + 40 + i * 52, 20, i < p.seals);
+  // Trophies.
+  for (let i = 0; i < (s.trophiesToWin ?? 2); i++) drawTrophy(ctx, b.x + b.w - 34, b.y + 40 + i * 52, 20, i < p.trophies);
   ctx.restore();
 }
 
@@ -606,7 +606,7 @@ function ledger(ctx, s, now) {
 
   const cols = [-150, 250];
   const rowsY = [-60, 10, 80, 160];
-  const labels = ['Goods coins', 'Bonus coins', 'Camel bonus', 'Total'];
+  const labels = ['Goods coins', 'Bonus coins', 'Cart bonus', 'Total'];
   labels.forEach((l, i) => outlined(ctx, l, -w / 2 + 60, rowsY[i], { size: i === 3 ? 30 : 26, color: '#4a2c1a', stroke: 'rgba(0,0,0,0)', align: 'left', weight: i === 3 ? 900 : 800, line: 0 }));
   ctx.strokeStyle = 'rgba(74,44,26,.4)';
   ctx.lineWidth = 2;
@@ -633,11 +633,11 @@ function ledger(ctx, s, now) {
     else outlined(ctx, '—', x - 40, rowsY[1], { size: 30, color: '#6b4a2b', stroke: 'rgba(0,0,0,0)', line: 0 });
     outlined(ctx, `= ${r.bonus}`, x + 190, rowsY[1], { size: 28, color: '#2a1a10', stroke: 'rgba(0,0,0,0)', align: 'right', weight: 900, line: 0 });
     ctx.globalAlpha = (1 - gone) * reveal(2);
-    drawCamel(ctx, x - 40, rowsY[2] + 2, 46);
-    outlined(ctx, `${r.camels} → ${r.camel ? `+${r.camel}` : '0'}`, x + 10, rowsY[2], { size: 28, color: r.camel ? '#8e1720' : '#6b4a2b', stroke: 'rgba(0,0,0,0)', align: 'left', weight: 900, line: 0 });
+    drawCart(ctx, x - 40, rowsY[2] + 2, 46);
+    outlined(ctx, `${r.carts} → ${r.cart ? `+${r.cart}` : '0'}`, x + 10, rowsY[2], { size: 28, color: r.cart ? '#8e1720' : '#6b4a2b', stroke: 'rgba(0,0,0,0)', align: 'left', weight: 900, line: 0 });
     ctx.globalAlpha = (1 - gone) * reveal(3);
     outlined(ctx, String(r.total), x + 10, rowsY[3], { size: 48, color: r.id === sum.winner ? '#8e1720' : '#2a1a10', stroke: 'rgba(0,0,0,0)', align: 'left', font: SERIF, weight: 900, line: 0 });
-    if (r.id === sum.winner) drawSeal(ctx, x - 40, rowsY[3], 26 * easeBack(clamp01((t - 2.6) * 2.5)));
+    if (r.id === sum.winner) drawTrophy(ctx, x - 40, rowsY[3], 26 * easeBack(clamp01((t - 2.6) * 2.5)));
     ctx.globalAlpha = 1 - gone;
   });
   if (s.phase === 'roundEnd') {
@@ -665,6 +665,6 @@ function champion(ctx, s, now) {
   const w = Math.max(560, ctx.measureText(str).width + 140);
   ribbon(ctx, 0, 0, w, 116, '#8e1720');
   outlined(ctx, str, 0, 4, { size: 72, color: CREAM, stroke: INK, font: SERIF, line: 10 });
-  for (let i = 0; i < p.seals; i++) drawSeal(ctx, (i - (p.seals - 1) / 2) * 90, 130, 36);
+  for (let i = 0; i < p.trophies; i++) drawTrophy(ctx, (i - (p.trophies - 1) / 2) * 90, 130, 36);
   ctx.restore();
 }

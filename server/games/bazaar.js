@@ -1,39 +1,40 @@
 // Bazaar: a two-merchant trading game. A market row of five cards sits on the TV; each hand stays
-// private on its phone, and each merchant keeps a herd of camels in front of them.
+// private on its phone, and each merchant keeps a line of bullock carts in front of them.
 //
-// Deck (55): Saffron 6, Pearls 6, Indigo 6, Silk 8, Tea 8, Pepper 10, Camels 11.
-// The market starts with 3 camels and 2 cards from the deck; each merchant gets 5 cards (any
-// camels among them go straight to their herd).
+// Deck (57): Saffron 6, Pearls 6, Indigo 7, Silk 8, Tea 9, Pepper 9, Bullock carts 12.
+// The market starts with 3 carts and 2 cards from the deck; each merchant gets 5 cards (any
+// carts among them go straight to their line of carts).
 // On your turn, do one thing:
-//   Take one good from the market into your hand (7 cards at most; camels don't count).
-//   Take every camel in the market into your herd.
-//   Swap: take 2 or more goods and give back as many cards from your hand and/or herd
+//   Take one good from the market into your hand (7 cards at most; carts don't count).
+//   Take every cart in the market.
+//   Swap: take 2 or more goods and give back as many cards from your hand and/or carts
 //     (you can't take and give the same good).
 //   Sell any number of one good from your hand (Saffron, Pearls and Indigo: 2 or more). Each sold
 //     card earns the top coin of that good's stack, so early sales pay best. Selling 3, 4 or 5+ at
 //     once also earns a hidden bonus coin from that size's pile.
 // Gaps in the market refill from the deck. The round ends when three goods' coin stacks are empty
-// or the deck can't refill the market. The bigger herd earns 5 more. The richest merchant wins the
-// round and a seal; two seals win the game. The loser of a round starts the next one.
+// or the deck can't refill the market. Whoever has more carts earns 4 more. The richest merchant
+// wins the round and a trophy; two trophies win the game. The loser of a round starts the next one.
 // Bots (lobby "Add bot") play from the bot section below.
 
+// Each good has one coin fewer than it has cards.
 export const GOODS = [
-  { id: 'saffron', label: 'Saffron', count: 6, tokens: [7, 7, 5, 5, 5], precious: true },
-  { id: 'pearl', label: 'Pearls', count: 6, tokens: [6, 6, 5, 5, 5], precious: true },
-  { id: 'indigo', label: 'Indigo', count: 6, tokens: [5, 5, 5, 5, 5], precious: true },
-  { id: 'silk', label: 'Silk', count: 8, tokens: [5, 3, 3, 2, 2, 1, 1] },
-  { id: 'tea', label: 'Tea', count: 8, tokens: [5, 3, 3, 2, 2, 1, 1] },
-  { id: 'pepper', label: 'Pepper', count: 10, tokens: [4, 3, 2, 1, 1, 1, 1, 1, 1] },
+  { id: 'saffron', label: 'Saffron', count: 6, tokens: [8, 7, 6, 5, 4], precious: true },
+  { id: 'pearl', label: 'Pearls', count: 6, tokens: [7, 6, 5, 5, 4], precious: true },
+  { id: 'indigo', label: 'Indigo', count: 7, tokens: [6, 5, 5, 4, 4, 3], precious: true },
+  { id: 'silk', label: 'Silk', count: 8, tokens: [5, 4, 3, 2, 2, 1, 1] },
+  { id: 'tea', label: 'Tea', count: 9, tokens: [4, 4, 3, 2, 2, 1, 1, 1] },
+  { id: 'pepper', label: 'Pepper', count: 9, tokens: [4, 3, 2, 2, 1, 1, 1, 1] },
 ];
 const goodById = new Map(GOODS.map((g) => [g.id, g]));
-const CAMELS = 11;
-const BONUS = { 3: [1, 1, 2, 2, 2, 3, 3], 4: [4, 4, 5, 5, 6, 6], 5: [8, 8, 9, 10, 10] };
-const CAMEL_BONUS = 5;
+const CARTS = 12;
+const BONUS = { 3: [1, 1, 2, 2, 3, 3, 4], 4: [3, 4, 4, 5, 6, 7], 5: [7, 8, 9, 9, 11] };
+const CART_BONUS = 4;
 const HAND_LIMIT = 7;
 const MARKET_SIZE = 5;
-const START_CAMELS = 3;
+const START_CARTS = 3;
 const START_HAND = 5;
-const SEALS_TO_WIN = 2;
+const TROPHIES_TO_WIN = 2;
 const EMPTY_STACKS_END = 3;
 const TURN_SECONDS = 60;
 const AWAY_TURN_SECONDS = 8;
@@ -41,25 +42,25 @@ const ROUND_END_SECONDS = 20; // the round summary stays up this long (or until 
 const GAME_END_SECONDS = 9;
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const labelOf = (type) => (type === 'camel' ? 'Camel' : goodById.get(type).label);
-const nameOf = (type, n) => (type === 'camel' ? plural(n, 'camel') : `${n} ${goodById.get(type).label}`);
+const labelOf = (type) => (type === 'cart' ? 'Bullock cart' : goodById.get(type).label);
+const nameOf = (type, n) => (type === 'cart' ? plural(n, 'cart') : `${n} ${goodById.get(type).label}`);
 
 export default {
   id: 'bazaar',
   title: 'Bazaar',
   tab: 'board',
-  icon: '🐪',
-  description: 'Two merchants, one market. Trade spices, sell sets, keep your camels.',
+  icon: '🐂',
+  description: 'Two merchants, one market. Trade spices, sell sets, keep your bullock carts.',
   minPlayers: 2,
   maxPlayers: 2,
   controller: { type: 'screens' },
   // How to play, shown on the TV at the start (host can skip). Pictures: public/tv/games/rules/bazaar.js.
   rules: [
     { art: 'goal', title: 'Out-trade your rival', text: 'Two merchants share one market. Collect goods, sell them for coins, and win two rounds to win the bazaar.' },
-    { art: 'take', title: 'Take a good, or all the camels', text: 'Take one card from the market into your hand, seven at most. Or take every camel at once. New cards fill the gaps.' },
-    { art: 'swap', title: 'Or make a swap', text: 'Take two or more goods, and give back the same number of cards from your hand or your camels.' },
+    { art: 'take', title: 'Take a good, or all the carts', text: 'Take one card from the market into your hand, seven at most. Or take every bullock cart at once. New cards fill the gaps.' },
+    { art: 'swap', title: 'Or make a swap', text: 'Take two or more goods, and give back the same number of cards from your hand or your bullock carts.' },
     { art: 'sell', title: 'Sell a set', text: 'Sell any number of one good. The first coins pay the most, so sell early. Saffron, pearls and indigo sell in twos or more.' },
-    { art: 'bonus', title: 'Big sets earn bonus coins', text: 'Sell three, four or five at once for a bonus coin. The bigger herd of camels earns five more at the end of the round.' },
+    { art: 'bonus', title: 'Big sets earn bonus coins', text: 'Sell three, four or five at once for a bonus coin. Whoever has more bullock carts earns four more at the end of the round.' },
     { art: 'end', title: 'When the round ends', text: 'When three kinds of coins run out, or the deck can\'t refill the market, the richest merchant wins the round.' },
   ],
 
@@ -74,7 +75,7 @@ export default {
     let clock = 0;
     let seq = 0;
     let nextCard = 0;
-    const seals = new Map(order.map((id) => [id, 0]));
+    const trophies = new Map(order.map((id) => [id, 0]));
     const totals = new Map(order.map((id) => [id, 0])); // coins over the whole game, for the results
     const st = {
       phase: 'play', // 'play' | 'roundEnd' | 'over'
@@ -88,8 +89,8 @@ export default {
       winner: null,
       ready: new Set(),
     };
-    let R; // this round: { deck, market, hands, herds, tokens, bonus, earned }
-    const sel = { market: new Set(), hand: new Set(), camels: 0 };
+    let R; // this round: { deck, market, hands, carts, tokens, bonus, earned }
+    const sel = { market: new Set(), hand: new Set(), carts: 0 };
 
     const say = (line) => {
       st.log.push(line);
@@ -102,23 +103,23 @@ export default {
       st.round++;
       const deck = [];
       for (const g of GOODS) for (let i = 0; i < g.count; i++) deck.push(card(g.id));
-      for (let i = 0; i < CAMELS - START_CAMELS; i++) deck.push(card('camel'));
+      for (let i = 0; i < CARTS - START_CARTS; i++) deck.push(card('cart'));
       R = {
         deck: shuffle(deck),
         market: [],
         hands: new Map(order.map((id) => [id, []])),
-        herds: new Map(order.map((id) => [id, []])),
+        carts: new Map(order.map((id) => [id, []])),
         tokens: new Map(GOODS.map((g) => [g.id, [...g.tokens]])),
         bonus: Object.fromEntries(Object.entries(BONUS).map(([k, v]) => [k, shuffle(v)])),
         earned: new Map(order.map((id) => [id, { goods: [], bonus: [] }])),
         sold: 0, // cards sold this round (a stack can run out of coins before its cards do)
       };
-      for (let i = 0; i < START_CAMELS; i++) R.market.push(card('camel'));
+      for (let i = 0; i < START_CARTS; i++) R.market.push(card('cart'));
       while (R.market.length < MARKET_SIZE) R.market.push(R.deck.pop());
       for (const id of order) {
         for (let i = 0; i < START_HAND; i++) {
           const c = R.deck.pop();
-          (c.type === 'camel' ? R.herds : R.hands).get(id).push(c);
+          (c.type === 'cart' ? R.carts : R.hands).get(id).push(c);
         }
       }
       st.phase = 'play';
@@ -135,7 +136,7 @@ export default {
     function clearSel() {
       sel.market.clear();
       sel.hand.clear();
-      sel.camels = 0;
+      sel.carts = 0;
     }
 
     const coinsOf = (id) => R.earned.get(id).goods.reduce((s, t) => s + t.value, 0);
@@ -165,14 +166,14 @@ export default {
       return { cards, type };
     }
 
-    function validSwap(id, takeIds, giveIds, camels) {
+    function validSwap(id, takeIds, giveIds, carts) {
       const hand = R.hands.get(id);
       const take = takeIds.map((cid) => R.market.find((c) => c.id === cid));
       const give = giveIds.map((cid) => hand.find((c) => c.id === cid));
-      if (take.some((c) => !c || c.type === 'camel') || give.some((c) => !c)) return { error: 'Those cards moved. Pick again.' };
+      if (take.some((c) => !c || c.type === 'cart') || give.some((c) => !c)) return { error: 'Those cards moved. Pick again.' };
       if (take.length < 2) return { error: 'A swap takes at least 2 goods.' };
-      if (camels > R.herds.get(id).length) return { error: 'You don\'t have that many camels.' };
-      const n = give.length + camels;
+      if (carts > R.carts.get(id).length) return { error: 'You don\'t have that many carts.' };
+      const n = give.length + carts;
       if (n !== take.length) return { error: `Give ${plural(take.length, 'card')} for the ${take.length} you take (you've picked ${n}).` };
       const takeTypes = new Set(take.map((c) => c.type));
       if (give.some((c) => takeTypes.has(c.type))) return { error: 'You can\'t take and give back the same good.' };
@@ -196,7 +197,7 @@ export default {
     function doTake(id, cid) {
       const i = R.market.findIndex((c) => c.id === cid);
       const c = R.market[i];
-      if (!c || c.type === 'camel') return 'Pick a good to take.';
+      if (!c || c.type === 'cart') return 'Pick a good to take.';
       if (R.hands.get(id).length >= HAND_LIMIT) return `Your hand is full (${HAND_LIMIT}). Sell or swap instead.`;
       R.market.splice(i, 1);
       R.hands.get(id).push(c);
@@ -205,22 +206,22 @@ export default {
       return null;
     }
 
-    function doCamels(id) {
-      const camels = R.market.filter((c) => c.type === 'camel');
-      if (!camels.length) return 'There are no camels in the market.';
-      R.market = R.market.filter((c) => c.type !== 'camel');
-      R.herds.get(id).push(...camels);
-      say(`${name(id)} took ${nameOf('camel', camels.length)}`);
-      finishMove(id, { kind: 'camels', took: camels });
+    function doCarts(id) {
+      const carts = R.market.filter((c) => c.type === 'cart');
+      if (!carts.length) return 'There are no carts in the market.';
+      R.market = R.market.filter((c) => c.type !== 'cart');
+      R.carts.get(id).push(...carts);
+      say(`${name(id)} took ${nameOf('cart', carts.length)}`);
+      finishMove(id, { kind: 'carts', took: carts });
       return null;
     }
 
-    function doSwap(id, takeIds, giveIds, camels) {
-      const v = validSwap(id, takeIds, giveIds, camels);
+    function doSwap(id, takeIds, giveIds, carts) {
+      const v = validSwap(id, takeIds, giveIds, carts);
       if (v.error) return v.error;
       const hand = R.hands.get(id);
-      const herd = R.herds.get(id);
-      const given = [...v.give, ...herd.splice(herd.length - camels, camels)];
+      const ownCarts = R.carts.get(id);
+      const given = [...v.give, ...ownCarts.splice(ownCarts.length - carts, carts)];
       for (const c of v.give) hand.splice(hand.indexOf(c), 1);
       // Given cards take the places of the taken ones, so the market stays in order.
       const gaps = v.take.map((c) => R.market.indexOf(c)).sort((a, b) => a - b);
@@ -254,24 +255,24 @@ export default {
     }
 
     function endRound(why) {
-      const herd = order.map((id) => R.herds.get(id).length);
-      const camelWinner = herd[0] === herd[1] ? null : order[herd[0] > herd[1] ? 0 : 1];
+      const ownCarts = order.map((id) => R.carts.get(id).length);
+      const cartWinner = ownCarts[0] === ownCarts[1] ? null : order[ownCarts[0] > ownCarts[1] ? 0 : 1];
       const rows = order.map((id) => {
         const goods = coinsOf(id);
         const bonus = bonusSum(id);
-        const camel = id === camelWinner ? CAMEL_BONUS : 0;
-        return { id, name: name(id), color: color(id), goods, goodsCount: R.earned.get(id).goods.length, bonus, bonusCoins: R.earned.get(id).bonus.map((b) => b.value), camels: R.herds.get(id).length, camel, total: goods + bonus + camel };
+        const cart = id === cartWinner ? CART_BONUS : 0;
+        return { id, name: name(id), color: color(id), goods, goodsCount: R.earned.get(id).goods.length, bonus, bonusCoins: R.earned.get(id).bonus.map((b) => b.value), carts: R.carts.get(id).length, cart, total: goods + bonus + cart };
       });
       const [a, b] = rows;
       // Ties: more bonus coins, then more goods coins.
       const cmp = a.total - b.total || a.bonusCoins.length - b.bonusCoins.length || a.goodsCount - b.goodsCount;
       const winner = cmp === 0 ? null : cmp > 0 ? a.id : b.id;
       for (const r of rows) totals.set(r.id, totals.get(r.id) + r.total);
-      if (winner) seals.set(winner, seals.get(winner) + 1);
-      st.summary = { round: st.round, why, rows, winner, camelWinner };
+      if (winner) trophies.set(winner, trophies.get(winner) + 1);
+      st.summary = { round: st.round, why, rows, winner, cartWinner };
       st.last = { seq: ++seq, kind: 'roundEnd' };
       say(winner ? `${name(winner)} wins round ${st.round}, ${Math.max(a.total, b.total)} to ${Math.min(a.total, b.total)}` : `Round ${st.round} is a dead heat`);
-      const champ = order.find((id) => seals.get(id) >= SEALS_TO_WIN);
+      const champ = order.find((id) => trophies.get(id) >= TROPHIES_TO_WIN);
       if (champ) {
         st.phase = 'over';
         st.winner = champ;
@@ -290,11 +291,11 @@ export default {
       startRound(starter);
     }
 
-    /** Out of time: take the camels, else the cheapest good, else sell the biggest set. */
+    /** Out of time: take the carts, else the cheapest good, else sell the biggest set. */
     function autoMove(timedOut = true) {
       const id = current();
       if (timedOut) say(`${name(id)} ran out of time`);
-      if (R.market.some((c) => c.type === 'camel')) return doCamels(id);
+      if (R.market.some((c) => c.type === 'cart')) return doCarts(id);
       const hand = R.hands.get(id);
       if (hand.length < HAND_LIMIT) {
         const cheapest = [...R.market].sort((x, y) => topCoin(x.type) - topCoin(y.type))[0];
@@ -319,24 +320,24 @@ export default {
     // ---- Phone screens --------------------------------------------------------------------
 
     const handOrder = (hand) => [...hand].sort((x, y) => GOODS.findIndex((g) => g.id === x.type) - GOODS.findIndex((g) => g.id === y.type));
-    const cardView = (c, extra = {}) => ({ id: c.id, label: labelOf(c.type), color: null, art: c.type, coin: c.type === 'camel' ? null : topCoin(c.type), ...extra });
+    const cardView = (c, extra = {}) => ({ id: c.id, label: labelOf(c.type), color: null, art: c.type, coin: c.type === 'cart' ? null : topCoin(c.type), ...extra });
 
     /** What the current selection means: the one move it makes, if any, or a hint. */
     function selectionMove(id) {
-      const takeGoods = R.market.filter((c) => sel.market.has(c.id) && c.type !== 'camel');
-      const takeCamels = R.market.filter((c) => sel.market.has(c.id) && c.type === 'camel');
+      const takeGoods = R.market.filter((c) => sel.market.has(c.id) && c.type !== 'cart');
+      const takeCarts = R.market.filter((c) => sel.market.has(c.id) && c.type === 'cart');
       const give = [...sel.hand];
       const hand = R.hands.get(id);
-      if (takeCamels.length) return { key: 'camels', label: `Take ${plural(takeCamels.length, 'camel')}` };
-      if (takeGoods.length === 1 && !give.length && !sel.camels) {
+      if (takeCarts.length) return { key: 'carts', label: `Take ${plural(takeCarts.length, 'cart')}` };
+      if (takeGoods.length === 1 && !give.length && !sel.carts) {
         const full = hand.length >= HAND_LIMIT;
         return { key: 'take', label: `Take the ${labelOf(takeGoods[0].type)}`, disabled: full, why: full ? `Your hand is full (${HAND_LIMIT}). Sell or swap instead.` : null };
       }
       if (takeGoods.length) {
-        const v = takeGoods.length >= 2 ? validSwap(id, takeGoods.map((c) => c.id), give, sel.camels) : { error: 'Pick one more good to swap, or give nothing to take just one.' };
-        return { key: 'swap', label: `Swap ${takeGoods.length} for ${give.length + sel.camels}`, disabled: !!v.error, why: v.error ?? null };
+        const v = takeGoods.length >= 2 ? validSwap(id, takeGoods.map((c) => c.id), give, sel.carts) : { error: 'Pick one more good to swap, or give nothing to take just one.' };
+        return { key: 'swap', label: `Swap ${takeGoods.length} for ${give.length + sel.carts}`, disabled: !!v.error, why: v.error ?? null };
       }
-      if (give.length && !sel.camels) {
+      if (give.length && !sel.carts) {
         const v = validSale(id, give);
         if (v.error) return { key: 'sell', label: 'Sell', disabled: true, why: v.error };
         const coins = R.tokens.get(v.type).slice(0, v.cards.length);
@@ -345,7 +346,7 @@ export default {
         const bonus = size >= 3 && R.bonus[size].length;
         return { key: 'sell', label: `Sell ${nameOf(v.type, v.cards.length)} for ${sum}${bonus ? ' + bonus' : ''}`, why: coins.length < v.cards.length ? `Only ${coins.length} ${goodById.get(v.type).label} coins are left.` : null };
       }
-      if (sel.camels) return { key: 'swap', label: 'Swap', disabled: true, why: 'Now pick the goods you want from the market.' };
+      if (sel.carts) return { key: 'swap', label: 'Swap', disabled: true, why: 'Now pick the goods you want from the market.' };
       return null;
     }
 
@@ -353,7 +354,7 @@ export default {
       if (!order.includes(id)) return { title: 'Watching', lines: ['Bazaar is for two merchants. Watch the TV, and join the next game!'] };
       const opp = other(id);
       const s = { art: 'bazaar', lines: [] };
-      const score = `Seals: you ${seals.get(id)}, ${name(opp)} ${seals.get(opp)}`;
+      const score = `Trophies: you ${trophies.get(id)}, ${name(opp)} ${trophies.get(opp)}`;
 
       if (st.phase !== 'play') {
         const sum = st.summary;
@@ -363,7 +364,7 @@ export default {
         else s.title = sum.winner === id ? `You win round ${sum.round}!` : sum.winner ? `${name(sum.winner)} wins round ${sum.round}` : `Round ${sum.round}: a dead heat`;
         s.cards = [mine, theirs].map((r) => ({
           label: `${r.id === id ? 'You' : r.name}: ${r.total} coins`,
-          sub: `Goods ${r.goods} · Bonus ${r.bonus}${r.bonusCoins.length ? ` (${r.bonusCoins.join(', ')})` : ''} · Camels ${r.camel ? `+${r.camel}` : '0'} (${r.camels})`,
+          sub: `Goods ${r.goods} · Bonus ${r.bonus}${r.bonusCoins.length ? ` (${r.bonusCoins.join(', ')})` : ''} · Carts ${r.cart ? `+${r.cart}` : '0'} (${r.carts})`,
           color: r.color,
           art: 'coin',
         }));
@@ -377,12 +378,12 @@ export default {
 
       const myTurn = current() === id;
       const hand = handOrder(R.hands.get(id));
-      const herd = R.herds.get(id).length;
+      const ownCarts = R.carts.get(id).length;
       s.title = myTurn ? 'Your turn' : `${name(opp)}'s turn`;
       if (myTurn) s.timer = { left: Math.max(0, st.left), limit: TURN_SECONDS };
       const move = myTurn ? selectionMove(id) : null;
       if (!myTurn) s.lines.push('Plan your next move while you wait.');
-      else if (!move) s.lines.push('Tap a good to take it, a camel to take them all, or cards in your hand to sell. Pick goods and your own cards to swap.');
+      else if (!move) s.lines.push('Tap a good to take it, a cart to take them all, or cards in your hand to sell. Pick goods and your own cards to swap.');
       else if (move.why) s.lines.push(move.why);
 
       s.hands = [
@@ -396,14 +397,14 @@ export default {
           key: 'h',
           cards: [
             ...hand.map((c) => cardView(c, { selected: myTurn && sel.hand.has(c.id), playable: myTurn })),
-            { id: 'herd', label: `${herd} camels`, art: 'herd', count: herd, give: myTurn ? sel.camels : 0, selected: myTurn && sel.camels > 0, playable: myTurn && herd > 0 },
+            { id: 'carts', label: plural(ownCarts, 'cart'), art: 'carts', count: ownCarts, give: myTurn ? sel.carts : 0, selected: myTurn && sel.carts > 0, playable: myTurn && ownCarts > 0 },
           ],
         },
       ];
       if (myTurn) {
         s.actions = [];
         if (move) s.actions.push({ key: move.key, label: move.label, style: 'primary', disabled: !!move.disabled });
-        if (sel.market.size || sel.hand.size || sel.camels) s.actions.push({ key: 'clear', label: 'Clear', style: 'secondary' });
+        if (sel.market.size || sel.hand.size || sel.carts) s.actions.push({ key: 'clear', label: 'Clear', style: 'secondary' });
       }
       const purse = (who) => `${coinsOf(who)} coins${R.earned.get(who).bonus.length ? ` + ${plural(R.earned.get(who).bonus.length, 'bonus coin')}` : ''}`;
       s.footer = `You: ${purse(id)} · ${name(opp)}: ${purse(opp)} · ${score}`;
@@ -412,12 +413,12 @@ export default {
 
     // ---- Bots ---------------------------------------------------------------------------------
     // A greedy merchant: scores every move it could make (sales by coins, takes by how they build
-    // sets, camels by herd and hand room, a few swaps) with a little noise, and makes the best one.
+    // sets, carts by how many it has and hand room, a few swaps) with a little noise, and makes the best one.
     let botWait = 0;
 
     function botMoves(id) {
       const hand = R.hands.get(id);
-      const herd = R.herds.get(id);
+      const ownCarts = R.carts.get(id);
       const count = (type) => hand.filter((c) => c.type === type).length;
       const room = HAND_LIMIT - hand.length;
       const moves = [];
@@ -430,25 +431,25 @@ export default {
         const patience = room <= 1 ? 0 : ids.length >= 3 || goodById.get(type).precious ? 1 : 4;
         moves.push({ score: coins.reduce((s, x) => s + x, 0) + bonus - patience, act: { key: 'sell', ids } });
       }
-      const goods = R.market.filter((c) => c.type !== 'camel');
+      const goods = R.market.filter((c) => c.type !== 'cart');
       if (room > 0) {
         for (const c of goods) {
           const have = count(c.type);
           moves.push({ score: topCoin(c.type) * 0.5 + have * 1.3 + (goodById.get(c.type).precious ? 1 : 0) - 1, act: { key: 'take', id: c.id } });
         }
       }
-      const camels = R.market.filter((c) => c.type === 'camel').length;
-      if (camels) moves.push({ score: camels * 1.1 + (herd.length < 3 ? 1 : 0) + (room <= 0 ? 2 : 0) - (camels >= 3 ? 1.5 : 0), act: { key: 'camels' } });
-      // Swaps: the two goods that best build its sets, for camels or the loneliest cards in hand.
+      const onOffer = R.market.filter((c) => c.type === 'cart').length;
+      if (onOffer) moves.push({ score: onOffer * 1.1 + (ownCarts.length < 3 ? 1 : 0) + (room <= 0 ? 2 : 0) - (onOffer >= 3 ? 1.5 : 0), act: { key: 'carts' } });
+      // Swaps: the two goods that best build its sets, for carts or the loneliest cards in hand.
       const wanted = [...goods].sort((x, y) => count(y.type) - count(x.type) || topCoin(y.type) - topCoin(x.type)).slice(0, 2);
       if (wanted.length === 2) {
         const takeTypes = new Set(wanted.map((c) => c.type));
         const spare = handOrder(hand).filter((c) => !takeTypes.has(c.type) && count(c.type) === 1);
-        const fromHerd = Math.min(2, herd.length);
-        const give = spare.slice(0, 2 - fromHerd).map((c) => c.id);
-        if (give.length + fromHerd === 2 && !validSwap(id, wanted.map((c) => c.id), give, fromHerd).error) {
+        const fromCarts = Math.min(2, ownCarts.length);
+        const give = spare.slice(0, 2 - fromCarts).map((c) => c.id);
+        if (give.length + fromCarts === 2 && !validSwap(id, wanted.map((c) => c.id), give, fromCarts).error) {
           const gain = wanted.reduce((s, c) => s + topCoin(c.type) * 0.5 + count(c.type) * 1.3, 0);
-          moves.push({ score: gain - fromHerd * 1.2 - give.length * 1.5, act: { key: 'swap', take: wanted.map((c) => c.id), give, camels: fromHerd } });
+          moves.push({ score: gain - fromCarts * 1.2 - give.length * 1.5, act: { key: 'swap', take: wanted.map((c) => c.id), give, carts: fromCarts } });
         }
       }
       return moves;
@@ -464,8 +465,8 @@ export default {
         const err =
           act.key === 'sell' ? doSell(id, act.ids)
           : act.key === 'take' ? doTake(id, act.id)
-          : act.key === 'camels' ? doCamels(id)
-          : doSwap(id, act.take, act.give, act.camels);
+          : act.key === 'carts' ? doCarts(id)
+          : doSwap(id, act.take, act.give, act.carts);
         if (!err) return;
       }
       autoMove(false);
@@ -510,24 +511,24 @@ export default {
         if (key === 'm') {
           const c = R.market.find((k) => k.id === value);
           if (!c) return;
-          if (c.type === 'camel') {
-            // Camels come all together, and only on their own.
+          if (c.type === 'cart') {
+            // Carts come all together, and only on their own.
             const on = !sel.market.has(c.id);
             clearSel();
-            if (on) for (const k of R.market) if (k.type === 'camel') sel.market.add(k.id);
+            if (on) for (const k of R.market) if (k.type === 'cart') sel.market.add(k.id);
             return;
           }
-          for (const k of R.market) if (k.type === 'camel') sel.market.delete(k.id);
+          for (const k of R.market) if (k.type === 'cart') sel.market.delete(k.id);
           if (sel.market.has(c.id)) sel.market.delete(c.id);
           else sel.market.add(c.id);
           return;
         }
         if (key === 'h') {
-          for (const k of R.market) if (k.type === 'camel') sel.market.delete(k.id);
-          if (value === 'herd') {
-            // Each tap gives one more camel; past the whole herd it goes back to none.
-            const herd = R.herds.get(id).length;
-            sel.camels = sel.camels >= herd ? 0 : sel.camels + 1;
+          for (const k of R.market) if (k.type === 'cart') sel.market.delete(k.id);
+          if (value === 'carts') {
+            // Each tap gives one more cart; past all of them it goes back to none.
+            const ownCarts = R.carts.get(id).length;
+            sel.carts = sel.carts >= ownCarts ? 0 : sel.carts + 1;
             return;
           }
           if (!R.hands.get(id).some((c) => c.id === value)) return;
@@ -537,10 +538,10 @@ export default {
         }
         const move = selectionMove(id);
         if (!move || move.key !== key || move.disabled) return;
-        const takeGoods = R.market.filter((c) => sel.market.has(c.id) && c.type !== 'camel').map((c) => c.id);
+        const takeGoods = R.market.filter((c) => sel.market.has(c.id) && c.type !== 'cart').map((c) => c.id);
         if (key === 'take') doTake(id, takeGoods[0]);
-        else if (key === 'camels') doCamels(id);
-        else if (key === 'swap') doSwap(id, takeGoods, [...sel.hand], sel.camels);
+        else if (key === 'carts') doCarts(id);
+        else if (key === 'swap') doSwap(id, takeGoods, [...sel.hand], sel.carts);
         else if (key === 'sell') doSell(id, [...sel.hand]);
       },
 
@@ -561,11 +562,11 @@ export default {
           log: st.log,
           summary: st.summary,
           winner: st.winner,
-          sealsToWin: SEALS_TO_WIN,
+          trophiesToWin: TROPHIES_TO_WIN,
           players: order.map((id) => ({
             id, name: name(id), color: color(id), connected: players.get(id)?.connected ?? false,
-            hand: R.hands.get(id).length, herd: R.herds.get(id).length, coins: coinsOf(id),
-            bonus: R.earned.get(id).bonus.map((b) => b.size), seals: seals.get(id), ready: st.ready.has(id),
+            hand: R.hands.get(id).length, carts: R.carts.get(id).length, coins: coinsOf(id),
+            bonus: R.earned.get(id).bonus.map((b) => b.size), trophies: trophies.get(id), ready: st.ready.has(id),
           })),
         };
       },
@@ -578,15 +579,15 @@ export default {
       isOver: () => !!st.over,
 
       results() {
-        const ranked = [...order].sort((a, b) => seals.get(b) - seals.get(a) || totals.get(b) - totals.get(a));
+        const ranked = [...order].sort((a, b) => trophies.get(b) - trophies.get(a) || totals.get(b) - totals.get(a));
         return {
           title: st.winner ? `${name(st.winner)} wins the bazaar!` : 'Game ended',
-          standings: ranked.map((id) => ({ id, name: name(id), color: color(id), score: `${plural(seals.get(id), 'seal')} · ${totals.get(id)} coins` })),
+          standings: ranked.map((id) => ({ id, name: name(id), color: color(id), score: `${plural(trophies.get(id), 'trophy', 'trophies')} · ${totals.get(id)} coins` })),
         };
       },
 
       // For tests only.
-      _debug: { st, sel, get R() { return R; }, order, seals },
+      _debug: { st, sel, get R() { return R; }, order, trophies },
     };
     return api;
   },

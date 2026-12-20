@@ -82,7 +82,7 @@ A two-player card game across five dive sites: Coral Reef, Kelp Forest, Shipwrec
 </p>
 
 #### Bazaar · 2 players
-A trading duel between two merchants at one market. On your turn take a good, take all the camels, swap cards with the market, or sell a set of one good for coins: the first sales of each good pay the most, and big sets earn bonus coins. The bigger camel herd earns a bonus too. Win two rounds to win the bazaar.
+A trading duel between two merchants at one market. On your turn take a good, take all the bullock carts, swap cards with the market, or sell a set of one good for coins: the first sales of each good pay the most, and big sets earn bonus coins. Whoever has more bullock carts earns a bonus too. Win two rounds to win the bazaar.
 
 <p>
   <img src="docs/screenshots/bazaar-tv.webp" alt="Bazaar on the TV" width="560">
