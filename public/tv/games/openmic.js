@@ -462,12 +462,14 @@ function playerStrip(ctx, s, t) {
     ctx.strokeStyle = 'rgba(255,210,122,.35)';
     ctx.stroke();
     drawToken(ctx, x + 26, TILE_Y + 33, 17, p.color, initial(p.name));
+    // 9 or 10 tiles are narrow: the name gets the whole top line and the score drops below it.
+    const narrow = tw < 160;
     ctx.font = `800 21px ${SANS}`;
     let nm = p.name;
-    while (ctx.measureText(nm).width > tw - 110 && nm.length > 3) nm = nm.slice(0, -1);
+    while (ctx.measureText(nm).width > tw - (narrow ? 60 : 110) && nm.length > 3) nm = nm.slice(0, -1);
     if (nm !== p.name) nm += '…';
     text(ctx, nm, x + 50, TILE_Y + 30, { size: 21, weight: 800, align: 'left', color: CREAM });
-    text(ctx, String(p.score), x + tw - 12, TILE_Y + 46, { size: 26, weight: 900, align: 'right', color: GOLD });
+    text(ctx, String(p.score), x + tw - 12, TILE_Y + (narrow ? 57 : 46), { size: narrow ? 22 : 26, weight: 900, align: 'right', color: GOLD });
     let status = '';
     if (writing) {
       if (s.done.includes(p.id)) drawCheck(ctx, x + 62, TILE_Y + 48, 18);
@@ -477,7 +479,7 @@ function playerStrip(ctx, s, t) {
       drawCheck(ctx, x + 62, TILE_Y + 48, 18);
       status = 'voted';
     } else if (!p.connected) status = 'away';
-    text(ctx, status, x + 76, TILE_Y + 55, { size: 15, weight: 700, align: 'left', color: '#c9ae8f' });
+    if (!narrow) text(ctx, status, x + 76, TILE_Y + 55, { size: 15, weight: 700, align: 'left', color: '#c9ae8f' });
     ctx.restore();
   });
 }

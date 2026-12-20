@@ -248,13 +248,13 @@ test('rooms on: each TV gets its own room, and phones only see theirs', async (t
   assert.notEqual((await w).token, ann.welcome.token);
   assert.equal((await b.tv.phase()).players.length, 2, 'a fresh seat in room B, not Ann\'s');
 
-  // 8 players a room.
-  for (let i = 0; i < 6; i++) b.tv.send({ t: 'addBot' });
+  // 10 players a room.
+  for (let i = 0; i < 8; i++) b.tv.send({ t: 'addBot' });
   await sleep(200);
-  assert.equal((await b.tv.phase()).players.length, 8);
-  const ninth = await client(port);
-  const full = ninth.next('full');
-  ninth.send({ t: 'hello', role: 'player', name: 'Ninth', room: b.code });
+  assert.equal((await b.tv.phase()).players.length, 10);
+  const eleventh = await client(port);
+  const full = eleventh.next('full');
+  eleventh.send({ t: 'hello', role: 'player', name: 'Eleventh', room: b.code });
   await full;
 
   // The QR code carries the room code; join info needs one.
@@ -264,7 +264,7 @@ test('rooms on: each TV gets its own room, and phones only see theirs', async (t
   assert.equal((await get(port, '/api/join-info')).status, 400);
   assert.deepEqual((await get(port, '/api/server')).json().rooms, true);
 
-  for (const c of [again.tv, b.tv, ann.phone, bo.phone, lost, sneak, ninth]) c.close();
+  for (const c of [again.tv, b.tv, ann.phone, bo.phone, lost, sneak, eleventh]) c.close();
 });
 
 test('online: PUBLIC_URL in the QR code through the tunnel, host PIN, room cap, no logs', async (t) => {

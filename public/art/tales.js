@@ -153,7 +153,9 @@ export function drawSlip(g, x, y, w, h, str, { rot = 0, pin = RED_INK, size = 34
   g.font = `700 ${size}px ${TYPE}`;
   let fs = size;
   let lines = wrap(g, str, w - 40);
-  while ((lines.length > 2 || lines.some((l) => g.measureText(l).width > w - 30)) && fs > 14) {
+  // Smaller until it fits: two lines at most, and both inside the slip (short slips with 9–10 players).
+  const tooBig = () => lines.length > 2 || lines.some((l) => g.measureText(l).width > w - 30) || lines.length * fs * 1.1 + 18 > h;
+  while (tooBig() && fs > 14) {
     fs -= 2;
     g.font = `700 ${fs}px ${TYPE}`;
     lines = wrap(g, str, w - 40);

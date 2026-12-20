@@ -20,6 +20,7 @@
 import { ARENA } from './arena.js';
 import { GAMES, TABS, gamesById, gameList } from './games/index.js';
 import { log } from './log.js';
+import { MAX_PLAYERS } from './lobby.js';
 
 const RESULTS_MS = 8000;
 // Long enough to unlock a phone, rejoin the Wi-Fi or reload the page (and scan the code again);
@@ -65,6 +66,7 @@ export class Session {
       controller: this.def.controller,
       hostId: this.lobby.hostId(),
       players: this.lobby.summary(),
+      maxPlayers: MAX_PLAYERS,
       results: this.results,
       rules: this.phase === 'playing' ? this.def.rules ?? null : null,
       rulesVoice: this.def.rulesVoice !== false, // false: the TV shows the rules without reading them out

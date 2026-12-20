@@ -7,7 +7,7 @@ Party games on the big screen, with your phone as the controller. Any computer c
   <img src="docs/screenshots/lobby-phone.webp" alt="The host's phone picking a game" height="360">
 </p>
 
-Twenty games for 2 to 8 players (some work solo), from card and board games played on your phone's screen to joystick brawlers. Bots can fill any empty seats. It runs on macOS, Windows and Linux, from a download, `npx couchcade`, Docker or the source.
+Twenty games for 2 to 10 players (some work solo), from card and board games played on your phone's screen to joystick brawlers. Bots can fill any empty seats. It runs on macOS, Windows and Linux, from a download, `npx couchcade`, Docker or the source.
 
 **Contents:** [Games](#games) · [Run it](#run-it) · [Playing](#playing) · [Troubleshooting](#troubleshooting) · [Contributing](CONTRIBUTING.md)
 
@@ -41,7 +41,7 @@ Hidden roles in a mansion. Secret Thieves steal gems at night; everyone picks a 
   <img src="docs/screenshots/gala-phone.webp" alt="Voting on a phone in Midnight Gala" height="315">
 </p>
 
-#### Tint & Tell · 2–8 players
+#### Tint & Tell · 2–10 players
 A color-clue game around a big color wheel. The Teller picks a secret swatch and gives a one-word clue (no color names); everyone pins a guess on their phone's wheel. Then a two-word clue, and a chance to move. Closer pins score more, and the Teller scores the best guess.
 
 <p>
@@ -49,7 +49,7 @@ A color-clue game around a big color wheel. The Teller picks a secret swatch and
   <img src="docs/screenshots/tint-phone.webp" alt="Placing a pin on the color wheel on a phone" height="315">
 </p>
 
-#### Dragon Hoard · 4–8 players in two teams, or 2–3 co-op
+#### Dragon Hoard · 4–10 players in two teams, or 2–3 co-op
 A team word-clue game. 25 words on the TV each hide an Ember gem, a Frost gem, dust or the sleeping dragon. Each team's Keeper sees the key on their phone and gives one word and a number ("ocean 3"); teammates talk it over and vote on their phones. Find all your gems first, and don't wake the dragon. 1,628 words, and no word comes back until the whole list has been dealt.
 
 <p>
@@ -57,7 +57,7 @@ A team word-clue game. 25 words on the TV each hide an Ember gem, a Frost gem, d
   <img src="docs/screenshots/hoard-phone.webp" alt="Voting for a word on a phone in Dragon Hoard" height="315">
 </p>
 
-#### Tune In · 2–8 players, co-op
+#### Tune In · 2–10 players, co-op
 A radio-dial guessing game. Each card is a band between two opposites (Bland ↔ Spicy) with a secret station on it. The DJ gives a clue; everyone drags their own needle, and the red needle on the TV is the crowd's average, so talk it out. 423 original cards.
 
 <p>
@@ -105,7 +105,7 @@ Hidden loyalties at a lighthouse. Most of you are Keepers; two or three are secr
   <img src="docs/screenshots/wreckers-phone.webp" alt="Choosing to light or douse the lamp on a phone in Wreckers" height="315">
 </p>
 
-#### Open Mic · 3–8 players
+#### Open Mic · 3–10 players
 A comedy club of funny answers. Everyone gets two prompts on their phone ("A terrible name for a hair salon") and types the funniest answer they can. Each prompt goes to two players, and their answers face off on the TV with no names on them while everyone else votes. Every vote scores; take every vote for a Mic Drop. Round 2 is worth double, and the final round, The Encore, has everyone answer the same prompt for triple points. 580 prompts, never repeated until they've all been played.
 
 <p>
@@ -113,7 +113,7 @@ A comedy club of funny answers. Everyone gets two prompts on their phone ("A ter
   <img src="docs/screenshots/openmic-phone.webp" alt="Voting for the funnier answer on a phone in Open Mic" height="315">
 </p>
 
-#### Doodle Post · 4–8 players
+#### Doodle Post · 4–10 players
 A drawing-and-guessing relay. Everyone picks a secret word for their own sketchbook; then the books go round the table. Draw the word on your phone, the next player writes what they think your drawing shows, the next draws that guess, and so on, each seeing only the page before theirs. At the end the TV opens the mail: every book, page by page, so you see what your word turned into. Matching guesses score for the guesser and the artist, and everyone votes for the best page in each book.
 
 <p>
@@ -121,7 +121,7 @@ A drawing-and-guessing relay. Everyone picks a secret word for their own sketchb
   <img src="docs/screenshots/doodle-phone.webp" alt="Drawing a word on a phone in Doodle Post" height="315">
 </p>
 
-#### Tall Tales · 3–8 players
+#### Tall Tales · 3–10 players
 A bluffing trivia game. The TV shows a strange but true fact with a word missing ("A group of flamingos is called a ___"). Everyone types a fake answer that sounds true; then all the fakes go up with the real one, and everyone picks the one they believe. 1,000 points for finding the truth, 500 for every friend your fake fools. Over 400 original facts.
 
 <p>

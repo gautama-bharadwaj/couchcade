@@ -1,4 +1,4 @@
-// Tune In: a co-op radio-dial party game for 2–8. The TV shows an old radio tuner. Each card is a
+// Tune In: a co-op radio-dial party game for 2–10. The TV shows an old radio tuner. Each card is a
 // band between two opposite ideas (Bland ↔ Spicy). Somewhere on it is a secret station.
 //
 // Each turn one player is the DJ. Their phone shows where the station is; they pick one of two
@@ -12,7 +12,7 @@
 //   within 3 = Crystal clear, 4 · within 8 = Clear, 3 · within 13 = Crackly, 2 · further = Static, 0
 // Those points go to the whole crew (the crew score), and to the DJ's own score. Each Listener's
 // own needle is scored the same way for their own score: the "sharpest ear" wins the results.
-// Everyone is DJ the same number of times. Cards don't repeat until the whole deck has been used.
+// Everyone is DJ the same number of times (with 9 or 10 players the game stops after 8 turns). Cards don't repeat until the whole deck has been used.
 // Bots (lobby "Add bot") give plain clues like "Leaning: Spicy" and follow the crowd when guessing.
 
 import { DECK } from './tunein-deck.js';
@@ -28,6 +28,7 @@ export function zoneFor(d) {
 
 const T = { pick: 25, clue: 75, tune: 60, reveal: 10 };
 const MAX_CLUE = 40;
+const MAX_TURNS = 8;
 
 // Cards are dealt from one shuffled pile for as long as the server runs, so a group playing
 // several games in an evening doesn't see a card again until the whole deck has gone round.
@@ -44,7 +45,7 @@ export default {
   icon: '📻',
   description: 'The DJ clues a secret station between two ideas. Tune the dial together.',
   minPlayers: 2,
-  maxPlayers: 8,
+  maxPlayers: 10,
   controller: { type: 'screens' },
   // How to play, shown on the TV at the start (host can skip). Drawn by drawRules in public/tv/games/tunein.js.
   rules: [
@@ -58,7 +59,8 @@ export default {
     const roster = shuffle([...players.values()].filter((p) => p.connected).map((p) => p.id));
     const n = roster.length;
     const rounds = n === 2 ? 3 : n <= 4 ? 2 : 1;
-    const djs = Array.from({ length: rounds }, () => roster).flat();
+    // 9 or 10 players: 8 turns, so the game doesn't drag. Two players (picked at random) don't DJ.
+    const djs = Array.from({ length: rounds }, () => roster).flat().slice(0, MAX_TURNS);
     const score = new Map(roster.map((id) => [id, 0]));
     const name = (id) => players.get(id)?.name ?? '?';
     const color = (id) => players.get(id)?.color ?? '#888';

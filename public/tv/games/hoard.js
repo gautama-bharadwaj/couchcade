@@ -357,7 +357,7 @@ function teamBanner(ctx, s, t, side, byId, active, tnow) {
   }
   text(ctx, `Keeper: ${keeper?.name ?? '?'}`, x + dir * 84, 180, { size: 20, weight: 800, align: left ? 'left' : 'right', color: '#f2e9d8' });
   const seekers = t.members.filter((id) => id !== t.keeper).map((id) => byId.get(id)?.name ?? '?');
-  text(ctx, clip(seekers.join(', '), 34), x + dir * 84, 202, { size: 16, weight: 600, align: left ? 'left' : 'right', color: '#a99f8f' });
+  text(ctx, clip(seekers.join(', '), 44), x + dir * 84, 202, { size: 16, weight: 600, align: left ? 'left' : 'right', color: '#a99f8f' });
   ctx.restore();
 }
 

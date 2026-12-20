@@ -74,7 +74,7 @@ docs/screenshots/       images for the README
 
 ## Adding a game
 
-1. **Rules:** `server/games/<id>.js` exports `{ id, title, description, tab, icon, minPlayers, maxPlayers, controller, rules, create }`. The full contract is documented at the top of `server/games/index.js`; read it first.
+1. **Rules:** `server/games/<id>.js` exports `{ id, title, description, tab, icon, minPlayers, maxPlayers, controller, rules, create }`. The full contract is documented at the top of `server/games/index.js`; read it first. The lobby holds up to 10; most games stop at 8. Allow 9 or 10 only once the TV layout fits that many (player strips and score lists get narrow) and a game still ends in about 20 to 30 minutes.
    - `tab` puts the game under **Board & Card** (`'board'`, turn-based games played on phone screens) or **Arcade** (`'arcade'`, real-time joystick games). Leave it out and phone-screen games go to Board & Card, joystick games to Arcade. `icon` is one emoji for the picker tile.
    - `controller: { buttons: [...] }` gives the phone a joystick plus up to two buttons (ids `a` and `b`). `controller: { type: 'screens' }` is for turn-based or hidden-information games: the phone shows whatever `playerView(id).screen` describes (title, role badge, cards, a hand or several titled rows of cards, choices, a text box, a color wheel, a hex map, a dial, a word grid, buttons), and taps come back to the game's `onAction(id, { key, value })`. Never trust an action: check the phase, the player and the value.
 2. **Drawing:** `public/tv/games/<id>.js` exports `{ draw(ctx, { prev, cur, alpha, arena, now }) }`, and optionally `onSnapshot(prev, cur, audio)` for sound effects and narration. If a sound needs an event the snapshot doesn't show (a collision, say), add it to the snapshot (see `fx` in Bumper Arena).
@@ -92,7 +92,7 @@ Before opening a pull request, check that the lobby shows the game, the host can
 
 `npm run check` runs the unit tests in `test/` (`npm test`), then the smoke test (`scripts/smoke.mjs`): it starts the server for real and checks the pages, join info, WebSockets, a game round, the how-to-play intro and the port fallback. CI runs it on Linux, macOS and Windows with Node 20 and the Node the downloads embed, plus a Linux release build. `node scripts/smoke.mjs --cmd <binary>` tests a release build.
 
-`test/bots-play.test.mjs` runs every game through the real lobby and session in simulated time, at its smallest, middle and largest player count: all bots, then with one human who never taps (turn timers must move them along), one who taps at random on whatever their phone offers, and one who leaves partway. It fails if a game throws, never finishes, or declares more players than the lobby holds (8). It takes about 15 seconds.
+`test/bots-play.test.mjs` runs every game through the real lobby and session in simulated time, at its smallest, middle and largest player count: all bots, then with one human who never taps (turn timers must move them along), one who taps at random on whatever their phone offers, and one who leaves partway. It fails if a game throws, never finishes, or declares more players than the lobby holds (10). It takes about 15 seconds.
 
 Action games need a feel check on real phones too: the browser keyboard hides latency and how a joystick feels under your thumb.
 
@@ -109,7 +109,7 @@ Press **L** on the TV during an action game to see, per phone: the round trip to
 | host phone / TV → server | `select {gameId}`, `start`, `end` |
 | TV → server | `hello {role:'tv', room?, pin?}` (room: the code in its address, so a reload keeps its room) |
 | server → TV | `room {code, pin}` (code is null on a LAN, where everyone shares one room), `needPin {wrong}`, `error` (no room: server full, too many tries) |
-| server → everyone | `phase {phase, gameId, games, controller, hostId, players, results}` |
+| server → everyone | `phase {phase, gameId, games, controller, hostId, players, maxPlayers, results}` |
 | server → TV | `state {gameId, tick, pads, data}` (up to 60/s; a snapshot identical to the last one is skipped, with a repeat every second) |
 | server → phone | `welcome {id, token, name, color, room}`, `noRoom {room}` (wrong or expired code: ask for it), `you {data}` (up to 10/s, only when it changed, and right after any tap), `error`, `full` |
 

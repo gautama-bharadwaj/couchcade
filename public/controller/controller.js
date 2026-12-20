@@ -126,7 +126,7 @@ function connect() {
         setTimeout(() => ($('lobbyMsg').textContent = ''), 3000);
         break;
       case 'full':
-        $('joinMsg').textContent = 'The game is full (8 players). Try again later.';
+        $('joinMsg').textContent = `The game is full (${msg.max ?? 'all'} players). Try again later.`;
         joined = false;
         ws.close();
         break;
@@ -244,7 +244,7 @@ function renderLobby(isHost) {
   $('startBtn').style.display = isHost ? '' : 'none';
   $('botRow').style.display = isHost ? 'flex' : 'none';
   $('removeBotBtn').disabled = !phase.players.some((p) => p.bot);
-  $('addBotBtn').disabled = phase.players.length >= 8;
+  $('addBotBtn').disabled = phase.players.length >= (phase.maxPlayers ?? 10);
 }
 
 // Game picker. Only the host sees the tabs and tiles; everyone sees the selected game in the footer.
