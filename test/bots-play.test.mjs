@@ -157,7 +157,7 @@ function play(def, n, human) {
 
 const counts = (def) => [...new Set([def.minPlayers, Math.round((def.minPlayers + def.maxPlayers) / 2), def.maxPlayers])];
 
-test('every game fits the lobby (at most 8 players)', () => {
+test('every game fits the lobby', () => {
   for (const def of GAMES) {
     assert.ok(def.minPlayers >= 1, `${def.id} minPlayers`);
     assert.ok(def.maxPlayers >= def.minPlayers, `${def.id} maxPlayers`);

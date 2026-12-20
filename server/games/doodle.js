@@ -1,4 +1,4 @@
-// Doodle Post: draw it, guess it, pass it on. A drawing-and-guessing relay for 4–8.
+// Doodle Post: draw it, guess it, pass it on. A drawing-and-guessing relay for 4–10.
 //
 // Everyone has a sketchbook. At the start each player picks a secret word for their own book.
 // Then the books go round the table, one seat at a time, all at once: whoever gets a book either
@@ -14,7 +14,7 @@
 //   a guess that matches the word the drawing was meant to be: +1 to the guesser and +1 to the artist
 //   each vote a page gets: +1 (a gold star) to whoever made it; you can't vote for your own pages.
 //
-// The game would work with 9–10 players too (more pages per book); the platform holds 8 for now.
+// With 10 players a book stops at 8 pages, so it doesn't reach the last two seats.
 // Bots draw from a small sketchbook of doodles (server/games/doodle-bots.js) and guess.
 
 import { ALL as WORDS } from './doodle-words.js';
@@ -26,6 +26,7 @@ const T = { pick: 25, draw: 80, guess: 35, vote: 15, tally: 6 };
 const SHOW_S = { word: 4, draw: 8, guess: 5 };
 const MIN_PAGE_S = 1.5; // the owner can't flip faster than this
 const GUESS_MAX = 40;
+const MAX_PAGES = 8;
 
 export default {
   id: 'doodle',
@@ -34,7 +35,7 @@ export default {
   icon: '✏️',
   description: 'Draw it, guess it, pass it on. Then open the mail and see what your word became.',
   minPlayers: 4,
-  maxPlayers: 8,
+  maxPlayers: 10,
   controller: { type: 'screens' },
   maxActionValue: MAX_CHARS, // drawings travel as a phone action (see public/art/ink.js)
   // How to play, shown on the TV at the start (host can skip). Pictures: public/tv/games/rules/doodle.js.
@@ -51,7 +52,9 @@ export default {
     const n = roster.length;
     const seat = new Map(roster.map((id, i) => [id, i]));
     // Which seat after the owner does each page: even tables start with the owner drawing.
-    const offsets = n % 2 === 0 ? [...Array(n).keys()] : [...Array(n).keys()].slice(1);
+    // At most 8 pages a book (10 players), so the passing and the show don't drag. Every page count
+    // here is even, so every book still ends on a guess.
+    const offsets = (n % 2 === 0 ? [...Array(n).keys()] : [...Array(n).keys()].slice(1)).slice(0, MAX_PAGES);
     const name = (id) => players.get(id)?.name ?? '?';
     const colorOf = (id) => players.get(id)?.color ?? '#888';
     const isBot = (id) => !!players.get(id)?.bot;

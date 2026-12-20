@@ -1,4 +1,4 @@
-// Tall Tales: a bluffing trivia game for 3–8. The TV shows a strange-but-true fact with a word
+// Tall Tales: a bluffing trivia game for 3–10. The TV shows a strange-but-true fact with a word
 // missing. Everyone types a fake answer on their phone that sounds true; then all the fakes go up
 // next to the real answer, and everyone picks the one they believe. Points for finding the truth,
 // and for every player your fake fools.
@@ -114,7 +114,7 @@ export default {
   icon: '🤥',
   description: 'Strange but true facts with a word missing. Write a fake that fools your friends, then find the truth.',
   minPlayers: 3,
-  maxPlayers: 8,
+  maxPlayers: 10,
   controller: { type: 'screens' },
   // How to play, shown on the TV at the start (host can skip). Drawn by drawRules in public/tv/games/tales.js.
   rules: [

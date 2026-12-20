@@ -8,7 +8,7 @@
 // last: a green TRUE stamp, the answer inked into the clipping, and confetti for whoever found it.
 
 import { pawn, phone } from './rules/kit.js';
-import { CREAM, INK, SERIF, clamp01, ease, easeBack, outlined, particles, ribbon, roundRect } from '../../art/cards.js';
+import { CREAM, INK, SANS, SERIF, clamp01, ease, easeBack, outlined, particles, ribbon, roundRect } from '../../art/cards.js';
 import { GREEN_INK, RED_INK, TYPE, drawClipping, drawCork, drawMagnifier, drawPencil, drawPin, drawSlip, drawStamp, paperSheet, wrap } from '../../art/tales.js';
 
 const CLIP = { x: 800, y: 262, w: 1140, h: 300 };
@@ -234,9 +234,10 @@ function clock(ctx, x, y, r, left, limit, now) {
 
 /** Where each answer slip sits on the board. */
 function grid(n) {
-  const cols = n <= 4 ? 2 : 3;
+  // Up to 9 slips in 3 columns; 10 or 11 (9–10 players) in 4, so three rows still fit.
+  const cols = n <= 4 ? 2 : n <= 9 ? 3 : 4;
   const rows = Math.ceil(n / cols);
-  const w = cols === 2 ? 560 : 440;
+  const w = cols === 2 ? 560 : cols === 3 ? 440 : 330;
   const h = rows <= 2 ? 96 : 78;
   const gx = 36;
   const gy = rows <= 2 ? 30 : 14;
@@ -420,7 +421,7 @@ function shelf(ctx, s, now, cur, rt) {
     const wrote = cur && !cur.truth && cur.authors.includes(p.id) && rt > STAMP_AT;
     const found = cur?.truth && cur.pickers.includes(p.id) && rt > STAMP_AT;
     pawn(ctx, x, PAWN_Y + 20 - hop, p.color, { r: 30, out: !p.connected, crown: false, ring: wrote || found ? '#ffd166' : null });
-    outlined(ctx, p.name, x, PAWN_Y + 64, { size: 22, color: CREAM, line: 5 });
+    outlined(ctx, clipName(ctx, p.name, gap - 14), x, PAWN_Y + 64, { size: 22, color: CREAM, line: 5 });
     outlined(ctx, fmt(shownScore(s, p, rt)), x, PAWN_Y + 88, { size: 20, color: '#ffd166', line: 4 });
     if (busy) {
       if (s.phase === 'write') drawPencil(ctx, x + 18, PAWN_Y - 12 + Math.sin(now / 120 + i) * 4, 44, -0.9 + Math.sin(now / 160 + i) * 0.15);
@@ -436,6 +437,15 @@ function shelf(ctx, s, now, cur, rt) {
   });
 }
 const doneAt = new Map();
+
+/** A name cut to fit its spot on the shelf (9 or 10 players sit closer together). */
+function clipName(ctx, name, w) {
+  ctx.font = `900 22px ${SANS}`;
+  if (ctx.measureText(name).width <= w) return name;
+  let t = name;
+  while (t.length > 3 && ctx.measureText(`${t}…`).width > w) t = t.slice(0, -1);
+  return `${t}…`;
+}
 
 function drawBanner(ctx, now) {
   if (!banner) return;

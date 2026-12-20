@@ -209,7 +209,8 @@ export default {
     if (s.reveal) before.set(s.teller, s.reveal.tellerPts);
     const order = (p) => p.score - (s.phase === 'reveal' ? (before.get(p.id) ?? 0) : 0);
     const rowsSorted = [...s.players].sort((a, b) => order(b) - order(a));
-    const rowH = Math.min(48, 300 / Math.max(1, rowsSorted.length));
+    // Row centres run from 520 down to 760, clear of the scoring chips under the board.
+    const rowH = Math.min(48, 240 / Math.max(1, rowsSorted.length - 1));
     const rowYOf = (id) => 520 + rowsSorted.findIndex((p) => p.id === id) * rowH;
     const flying = new Map(); // id -> landed (for the row flash)
     if (revealed) {

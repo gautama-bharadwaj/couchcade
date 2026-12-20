@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
-// Up to 8 players, each with a fixed colour slot.
-export const COLORS = ['#ff5a5f', '#3fa7ff', '#ffc93c', '#4cd97b', '#b36bff', '#ff8c42', '#2ee6d6', '#ff6fd8'];
+// Up to 10 players, each with a fixed colour slot. Each game sets its own maxPlayers; the first 8
+// colours are the ones most games use, the last two only show up in games that allow 9 or 10.
+export const COLORS = ['#ff5a5f', '#3fa7ff', '#ffc93c', '#4cd97b', '#b36bff', '#ff8c42', '#2ee6d6', '#ff6fd8', '#c6e84a', '#e8e4dc'];
 export const MAX_PLAYERS = COLORS.length;
 
-const BOT_NAMES = ['Ada', 'Bix', 'Cog', 'Dot', 'Echo', 'Fizz', 'Gizmo', 'Hex'];
+const BOT_NAMES = ['Ada', 'Bix', 'Cog', 'Dot', 'Echo', 'Fizz', 'Gizmo', 'Hex', 'Ion', 'Jot'];
 
 // How long a disconnected player keeps their slot (phone locked, Wi-Fi blip).
 const RECONNECT_GRACE_MS = 60_000;

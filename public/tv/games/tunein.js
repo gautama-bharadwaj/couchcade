@@ -198,12 +198,15 @@ export default {
 
     // ---- Players, in seat order ----
     const n = s.players.length;
-    const cw = Math.min(260, 1420 / n);
+    // 9 or 10 players get narrow cards: the name takes the top line, the score drops below it
+    // and the notes shrink to their icons.
+    const narrow = n > 8;
+    const cw = narrow ? 1472 / n : Math.min(260, 1420 / n);
     const gained = new Map((s.reveal?.rows ?? []).map((r) => [r.id, r.pts]));
     if (s.reveal) gained.set(s.dj, s.reveal.pts);
     const landAt = 2.0; // seconds after the reveal that points land
     s.players.forEach((p, i) => {
-      const x = 90 + i * cw;
+      const x = (narrow ? 70 : 90) + i * cw;
       const y = PLAYER_Y;
       const g = gained.get(p.id) ?? 0;
       const land = revealed && g ? rt - landAt : -1;
@@ -217,21 +220,24 @@ export default {
       ctx.lineWidth = 2;
       ctx.stroke();
       drawTab(ctx, x + 26, y - 6, 13, p.color, p.name.charAt(0).toUpperCase());
-      ctx.font = '700 23px system-ui, -apple-system, sans-serif';
-      text(ctx, fit(ctx, p.name, cw - 112), x + 48, y + 2, { size: 23, weight: 700, align: 'left' });
+      const nameSize = narrow ? 21 : 23;
+      ctx.font = `700 ${nameSize}px system-ui, -apple-system, sans-serif`;
+      text(ctx, fit(ctx, p.name, narrow ? cw - 64 : cw - 112), x + 48, y + 2, { size: nameSize, weight: 700, align: 'left' });
       const shownScore = revealed && land < 0 && g ? p.score - g : p.score;
       const bump = land >= 0 && land < 0.3 ? 1 + 0.35 * Math.sin((land / 0.3) * Math.PI) : 1;
-      serif(ctx, String(shownScore), x + cw - 26, y + 10 * bump, 32 * bump, GOLD, 'right');
+      if (narrow) serif(ctx, String(shownScore), x + cw - 24, y + 24 * bump, 26 * bump, GOLD, 'right');
+      else serif(ctx, String(shownScore), x + cw - 26, y + 10 * bump, 32 * bump, GOLD, 'right');
       let note = '';
       if (p.id === s.dj) {
         drawMic(ctx, x + 56, y + 22, 18, p.color);
         note = revealed && land >= 0 ? `DJ +${s.reveal.pts}` : 'DJ';
-        text(ctx, note, x + 70, y + 28, { size: 17, weight: 800, align: 'left', color: '#b8a99a' });
+        if (!narrow) text(ctx, note, x + 70, y + 28, { size: 17, weight: 800, align: 'left', color: '#b8a99a' });
       } else {
         if (s.phase === 'tune') note = s.locked.includes(p.id) ? 'locked in' : s.needles.some((q) => q.id === p.id) ? 'tuning…' : '';
         else if (revealed && land >= 0 && g) note = `+${g}`;
         if (note === 'locked in') drawCheck(ctx, x + 56, y + 22, 16);
-        text(ctx, note, x + (note === 'locked in' ? 70 : 48), y + 28, { size: 17, weight: 800, align: 'left', color: note.startsWith('+') ? GOLD : '#b8a99a' });
+        if (narrow && note === 'tuning…') note = '…';
+        if (!(narrow && note === 'locked in')) text(ctx, note, x + (note === 'locked in' ? 70 : 48), y + 28, { size: 17, weight: 800, align: 'left', color: note.startsWith('+') ? GOLD : '#b8a99a' });
       }
       ctx.globalAlpha = 1;
 

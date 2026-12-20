@@ -1,4 +1,4 @@
-// Open Mic: a party game of funny answers for 3–8, set in a little comedy club.
+// Open Mic: a party game of funny answers for 3–10, set in a little comedy club.
 //
 // Rounds 1 and 2: every player gets two prompts on their phone ("A terrible name for a hair
 // salon") and types the funniest answer they can. Each prompt goes to exactly two players. Then, one
@@ -22,8 +22,8 @@ const T = { write: 90, show: 7, vote: 20, reveal: 9, scores: 8, finalWrite: 75, 
 export const MAX_ANSWER = 60;
 const ROUNDS = 3; // two duel rounds, then the final
 // The letter on each answer's cue card, the same on the TV and the phones.
-export const LETTERS = 'ABCDEFGH';
-export const LETTER_COLORS = ['#3a7bd5', '#e0533d', '#2fa866', '#c98a12', '#8b5cf6', '#d9467f', '#1d9aa8', '#7a6a58'];
+export const LETTERS = 'ABCDEFGHIJ';
+export const LETTER_COLORS = ['#3a7bd5', '#e0533d', '#2fa866', '#c98a12', '#8b5cf6', '#d9467f', '#1d9aa8', '#7a6a58', '#5d8a1c', '#b5532a'];
 
 let pile = [];
 function drawPrompt() {
@@ -73,7 +73,7 @@ export default {
   icon: '🎤',
   description: 'Write the funniest answer to a prompt. Two answers go head to head, and the room votes.',
   minPlayers: 3,
-  maxPlayers: 8,
+  maxPlayers: 10,
   controller: { type: 'screens' },
   // How to play, shown on the TV at the start (host can skip). Drawn by drawRules in public/tv/games/openmic.js.
   rules: [

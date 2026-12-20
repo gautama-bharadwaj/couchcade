@@ -10,7 +10,7 @@
 // connected to it for ROOM_IDLE_MIN minutes.
 //
 // Limits, so a server on the internet can't be filled up or guessed at: at most MAX_ROOMS rooms
-// and 8 players a room, per-address rate limits (sockets, new rooms, wrong codes and PINs), and
+// and 10 players a room, per-address rate limits (sockets, new rooms, wrong codes and PINs), and
 // an optional HOST_PIN that a TV must know to open or take over a room.
 
 import { createHash, timingSafeEqual } from 'node:crypto';

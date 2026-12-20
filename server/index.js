@@ -36,7 +36,7 @@ if (process.env.PUBLIC_URL && !PUBLIC_URL) log.warn('server', `PUBLIC_URL "${pro
 const ROOMS_ON = process.env.ROOMS ? process.env.ROOMS === '1' : Boolean(PUBLIC_URL);
 const HOST_PIN = ROOMS_ON ? String(process.env.HOST_PIN ?? '').trim() : '';
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
-// Limits per visitor address, with rooms on. A whole household shares one address (8 phones and a
+// Limits per visitor address, with rooms on. A whole household shares one address (10 phones and a
 // TV behind one router, reconnecting after screen locks), so the socket limits are generous; the
 // ones that matter against strangers are new rooms, wrong codes and wrong PINs.
 const LIMITS = {
@@ -190,7 +190,7 @@ function notFound(res) {
 //                     {t:'ping', at, rtt?}                  rtt = player's last measured round trip
 //                     {t:'clientError', message}            TV or phone script error, for the server log
 //   server -> tv      {t:'room', code, pin} | {t:'needPin', wrong}   code null on a LAN (one room)
-//   server -> player  {t:'welcome', id, token, name, color, room} | {t:'full'} | {t:'noRoom', room}
+//   server -> player  {t:'welcome', id, token, name, color, room} | {t:'full', max} | {t:'noRoom', room}
 //                     {t:'you', data}                       game's playerView, ~10/s, only when it changed
 //   server -> all     {t:'phase', phase, gameId, games, controller, hostId, players, results, rules, intro, waiting}
 //   server -> tv      {t:'state', gameId, data, pads}       game snapshot, up to TICK_HZ (unchanged ones are skipped,
@@ -373,7 +373,7 @@ function helloPlayer(ws, msg, addr) {
   const result = room.lobby.join(msg.name, msg.token);
   if (result.error) {
     log.info('lobby', `${room.tag}Turned away ${addr}: the game is full`);
-    return send(ws, { t: 'full' });
+    return send(ws, { t: 'full', max: MAX_PLAYERS });
   }
   const p = result.player;
   // If this player was connected on another socket (old tab), close it.
