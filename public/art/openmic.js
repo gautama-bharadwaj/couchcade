@@ -382,7 +382,7 @@ export function drawMarquee(g, x, y, w, h, t = 0, { lit = 1 } = {}) {
   g.restore();
 }
 
-/** An inked rubber stamp ("MIC DROP!", "JINX!") at an angle, pressed in by k (0..1). */
+/** An inked rubber stamp ("MIC DROP!", "ECHO!") at an angle, pressed in by k (0..1). */
 export function drawStamp(g, str, x, y, size, color, rot = -0.18, k = 1) {
   if (k <= 0) return;
   const s = 1 + (1 - Math.min(1, k)) * 1.4;

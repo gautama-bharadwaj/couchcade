@@ -8,9 +8,9 @@
 // Scoring (x2 in round 2):
 //   100 a vote, +100 for winning the duel, and +200 more for a Mic Drop (every vote, at least 2 voters).
 //   Stuck? "Spare joke" fills in a ready-made answer, which scores half.
-//   Same answer from both players = Jinx! Nobody scores.
+//   Same answer from both players = Echo! Nobody scores.
 //   No answer = the other player wins by forfeit.
-// Round 3, The Last Laugh: everyone answers the same prompt, then everyone votes for one favorite
+// Round 3, The Encore: everyone answers the same prompt, then everyone votes for one favorite
 // (not their own). 300 a vote, +300 for the most votes, and a Mic Drop (+600) for every single vote.
 //
 // Prompts are dealt from one shuffled pile for as long as the server runs, so a group playing again
@@ -40,16 +40,16 @@ function drawSpare(avoid = new Set()) {
   return SPARES[Math.floor(Math.random() * SPARES.length)];
 }
 
-/** Answers compared for a Jinx: same words, ignoring case, punctuation and "a/an/the". */
+/** Answers compared for an Echo: same words, ignoring case, punctuation and "a/an/the". */
 export function norm(text) {
   return String(text).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\b(a|an|the)\b/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /**
  * Points for one duel. votes = [n0, n1], answers = [{ spare } | null, …], voters = how many could vote.
- * Returns { type: 'duel' | 'jinx' | 'forfeit' | 'crickets', pts: [p0, p1], winner: 0 | 1 | null, micDrop }.
+ * Returns { type: 'duel' | 'echo' | 'forfeit' | 'crickets', pts: [p0, p1], winner: 0 | 1 | null, micDrop }.
  */
-export function scoreDuel(answers, votes, voters, round, jinx = false) {
+export function scoreDuel(answers, votes, voters, round, echo = false) {
   const m = round;
   const half = (i, p) => (answers[i]?.spare ? Math.round(p / 2) : p);
   if (!answers[0] && !answers[1]) return { type: 'crickets', pts: [0, 0], winner: null, micDrop: false };
@@ -59,7 +59,7 @@ export function scoreDuel(answers, votes, voters, round, jinx = false) {
     pts[w] = half(w, 100 * m);
     return { type: 'forfeit', pts, winner: w, micDrop: false };
   }
-  if (jinx) return { type: 'jinx', pts: [0, 0], winner: null, micDrop: false };
+  if (echo) return { type: 'echo', pts: [0, 0], winner: null, micDrop: false };
   const winner = votes[0] > votes[1] ? 0 : votes[1] > votes[0] ? 1 : null;
   const micDrop = winner != null && voters >= 2 && votes[1 - winner] === 0 && votes[winner] >= 2;
   const pts = [0, 1].map((i) => half(i, 100 * m * votes[i] + (winner === i ? 100 * m : 0) + (micDrop && winner === i ? 200 * m : 0)));
@@ -80,8 +80,8 @@ export default {
     { art: 'write', title: 'Write the punchline', text: 'Your phone gives you two prompts. Type the funniest answer you can think of. Short is good. Weird is good.' },
     { art: 'duel', title: 'Head to head', text: 'Every prompt goes to two players. Their answers face off on the TV, with no names on them.' },
     { art: 'vote', title: 'Vote for the laugh', text: 'Everyone else votes for the one they liked best. Every vote scores. Win them all for a Mic Drop bonus!' },
-    { art: 'spare', title: 'Stuck? Spare joke', text: 'Out of ideas? Tap Spare joke for a ready-made answer. It only scores half. Same answer as your rival? Jinx! Nobody scores.' },
-    { art: 'final', title: 'The Last Laugh', text: 'Round two scores double. Then everyone answers one last prompt and votes for a favorite, for triple points.' },
+    { art: 'spare', title: 'Stuck? Spare joke', text: 'Out of ideas? Tap Spare joke for a ready-made answer. It only scores half. Same answer as your rival? Echo! Nobody scores.' },
+    { art: 'final', title: 'The Encore', text: 'Round two scores double. Then everyone answers one last prompt and votes for a favorite, for triple points.' },
   ],
 
   create({ players }) {
@@ -191,10 +191,10 @@ export default {
       }
       const d = st.duels[st.duel];
       // Nothing to vote on: straight to the reveal.
-      if (!d.answers[0] || !d.answers[1] || isJinx(d)) return showThenReveal();
+      if (!d.answers[0] || !d.answers[1] || isEcho(d)) return showThenReveal();
       setPhase('show');
     }
-    const isJinx = (d) => d.answers[0] && d.answers[1] && norm(d.answers[0].text) === norm(d.answers[1].text);
+    const isEcho = (d) => d.answers[0] && d.answers[1] && norm(d.answers[0].text) === norm(d.answers[1].text);
     function showThenReveal() {
       setPhase('show');
       st.skipVote = true;
@@ -210,7 +210,7 @@ export default {
       const d = st.duels[st.duel];
       const vs = [[], []];
       for (const [v, i] of st.votes) vs[i].push(v);
-      const r = scoreDuel(d.answers, [vs[0].length, vs[1].length], voters().length, st.round, isJinx(d));
+      const r = scoreDuel(d.answers, [vs[0].length, vs[1].length], voters().length, st.round, isEcho(d));
       d.by.forEach((id, i) => {
         score.set(id, score.get(id) + r.pts[i]);
         st.last.set(id, r.pts[i]);
@@ -274,7 +274,7 @@ export default {
       const rank = sorted.findIndex((x) => score.get(x) === score.get(id)) + 1;
       return `${ordinal(rank)} place with ${score.get(id)}`;
     };
-    const roundName = () => (st.round === ROUNDS ? 'The Last Laugh' : `Round ${st.round}`);
+    const roundName = () => (st.round === ROUNDS ? 'The Encore' : `Round ${st.round}`);
 
     function writeScreen(id) {
       const final = st.phase === 'finalWrite';
@@ -294,7 +294,7 @@ export default {
       const total = final ? 1 : mine(id).length;
       const k = total - left.length + 1;
       return {
-        title: final ? 'The Last Laugh' : `Prompt ${k} of ${total}`,
+        title: final ? 'The Encore' : `Prompt ${k} of ${total}`,
         cards: [promptCard(left[0])],
         input: { key: 'answer', placeholder: 'Your funniest answer', maxLength: MAX_ANSWER, submitLabel: 'Send' },
         actions: [{ key: 'spare', label: '🎲 Spare joke (half points)', style: 'secondary' }],
@@ -315,11 +315,11 @@ export default {
         let line;
         if (isAuthor) {
           const pts = r.pts[i];
-          title = r.type === 'jinx' ? 'Jinx!' : r.micDrop && r.winner === i ? 'Mic Drop!' : r.winner === i ? 'You won it!' : r.winner == null ? 'A tie!' : 'Tough crowd';
-          line = r.type === 'jinx' ? 'You both wrote the same thing. Nobody scores.' : r.type === 'forfeit' ? (r.winner === i ? `Your rival didn't answer. +${pts}.` : 'No answer, no points.') : `${r.votes[i].length} vote${r.votes[i].length === 1 ? '' : 's'}: +${pts}`;
+          title = r.type === 'echo' ? 'Echo!' : r.micDrop && r.winner === i ? 'Mic Drop!' : r.winner === i ? 'You won it!' : r.winner == null ? 'A tie!' : 'Tough crowd';
+          line = r.type === 'echo' ? 'You both wrote the same thing. Nobody scores.' : r.type === 'forfeit' ? (r.winner === i ? `Your rival didn't answer. +${pts}.` : 'No answer, no points.') : `${r.votes[i].length} vote${r.votes[i].length === 1 ? '' : 's'}: +${pts}`;
         } else {
           const myVote = st.votes.get(id);
-          title = r.micDrop ? 'Mic Drop!' : r.type === 'jinx' ? 'Jinx!' : 'The votes are in';
+          title = r.micDrop ? 'Mic Drop!' : r.type === 'echo' ? 'Echo!' : 'The votes are in';
           line = myVote == null ? `That was ${name(d.by[0])} vs ${name(d.by[1])}.` : `You voted for ${name(d.by[myVote])}${r.winner === myVote ? ', the winner.' : '.'}`;
         }
         return { title, lines: [line, `You're in ${place(id)}.`], footer: head };
@@ -352,13 +352,13 @@ export default {
       if (st.phase === 'finalReveal') {
         const row = f.result.find((r) => r.id === id);
         return {
-          title: row?.micDrop ? 'Mic Drop!' : row?.top ? 'The Last Laugh is yours!' : 'The Last Laugh',
+          title: row?.micDrop ? 'Mic Drop!' : row?.top ? 'The Encore is yours!' : 'The Encore',
           lines: [row ? `${row.votes.length} vote${row.votes.length === 1 ? '' : 's'}: +${row.pts}` : 'You sat this one out.', `You're in ${place(id)}.`],
           footer: 'Final scores next',
         };
       }
       const opts = f.order.map((a, i) => ({ a, i })).filter(({ a }) => a !== id);
-      if (!opts.length) return { title: 'The Last Laugh', cards: [promptCard(f.prompt)], lines: ['Watch the TV!'], footer: '' };
+      if (!opts.length) return { title: 'The Encore', cards: [promptCard(f.prompt)], lines: ['Watch the TV!'], footer: '' };
       const sel = st.votes.get(id);
       return {
         title: sel == null ? 'Pick your favorite' : 'Voted!',
@@ -374,7 +374,7 @@ export default {
       if (!inGame.has(id)) return { title: 'Show in progress', lines: ['You can join the next game. Enjoy the show on the TV!'] };
       if (st.phase === 'write' || st.phase === 'finalWrite') return writeScreen(id);
       if (st.phase === 'scores') {
-        return { title: `End of ${roundName()}`, lines: [`You're in ${place(id)}.`, st.round + 1 === ROUNDS ? 'Next: The Last Laugh. Everyone answers the same prompt, for triple points.' : 'Next round: double points!'], footer: roundName() };
+        return { title: `End of ${roundName()}`, lines: [`You're in ${place(id)}.`, st.round + 1 === ROUNDS ? 'Next: The Encore. Everyone answers the same prompt, for triple points.' : 'Next round: double points!'], footer: roundName() };
       }
       if (st.phase === 'finalVote' || st.phase === 'finalReveal') return finalScreen(id);
       return duelScreen(id);
@@ -470,7 +470,7 @@ export default {
                 by: revealed ? d.by : null,
                 result: revealed ? st.result : null,
                 voters: voters(),
-                noVote: !!st.skipVote, // a Jinx or a missing answer: no vote, straight to the reveal
+                noVote: !!st.skipVote, // an Echo or a missing answer: no vote, straight to the reveal
               }
             : null,
           final:

@@ -106,7 +106,7 @@ Hidden loyalties at a lighthouse. Most of you are Keepers; two or three are secr
 </p>
 
 #### Open Mic · 3–8 players
-A comedy club of funny answers. Everyone gets two prompts on their phone ("A terrible name for a hair salon") and types the funniest answer they can. Each prompt goes to two players, and their answers face off on the TV with no names on them while everyone else votes. Every vote scores; take every vote for a Mic Drop. Round 2 is worth double, and the final round, The Last Laugh, has everyone answer the same prompt for triple points. 580 prompts, never repeated until they've all been played.
+A comedy club of funny answers. Everyone gets two prompts on their phone ("A terrible name for a hair salon") and types the funniest answer they can. Each prompt goes to two players, and their answers face off on the TV with no names on them while everyone else votes. Every vote scores; take every vote for a Mic Drop. Round 2 is worth double, and the final round, The Encore, has everyone answer the same prompt for triple points. 580 prompts, never repeated until they've all been played.
 
 <p>
   <img src="docs/screenshots/openmic-tv.webp" alt="Open Mic on the TV: two answers on cue cards, one stamped Mic Drop" width="560">
