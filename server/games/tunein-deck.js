@@ -7,17 +7,14 @@ export const DECK = [
   // Food and drink
   ['Bland', 'Spicy'],
   ['Breakfast food', 'Dinner food'],
-  ['Snack', 'Full meal'],
   ['Kids love it', 'Only adults like it'],
   ['Healthy', 'Junk food'],
   ['Cheap to cook', 'Fancy to cook'],
   ['Eat with a spoon', 'Eat with your hands'],
   ['Crunchy', 'Squishy'],
   ['Sweet', 'Savory'],
-  ['Worst pizza topping', 'Best pizza topping'],
   ['Overrated food', 'Underrated food'],
   ['Picnic food', 'Restaurant food'],
-  ['Smells bad', 'Smells amazing'],
   ['Messy to eat', 'Tidy to eat'],
   ['Easy to share', 'Impossible to share'],
   ['Drink it hot', 'Drink it cold'],
@@ -27,14 +24,12 @@ export const DECK = [
   ['Weird sandwich filling', 'Classic sandwich filling'],
   ['Better fresh', 'Better as leftovers'],
   ['Comfort food', 'Show-off food'],
-  ['Fruit', 'Vegetable'],
   ['Gross cereal', 'Great cereal'],
   ['Movie theater snack', 'Gym snack'],
   ['Needs ketchup', 'Ketchup would ruin it'],
   ['Campfire food', 'Fine dining'],
   ['Bad lunchbox smell', 'Good lunchbox smell'],
   ['Soup', 'Not soup'],
-  ['Sandwich', 'Not a sandwich'],
   ['Dessert', 'Not a dessert'],
 
   // Animals and nature
@@ -126,7 +121,6 @@ export const DECK = [
   ['Good advice', 'Bad advice'],
   ['Embarrassing', 'Something to brag about'],
   ['Rule meant to be broken', 'Rule never to break'],
-  ['Hero', 'Villain'],
   ['Sidekick', 'Main character'],
   ['Famous for a day', 'Famous forever'],
   ['Normal phobia', 'Strange phobia'],
@@ -176,7 +170,6 @@ export const DECK = [
   ['Kids movie', 'Grown-up movie'],
   ['Feel-good song', 'Sad song'],
   ['Song to dance to', 'Song to fall asleep to'],
-  ['Overrated movie', 'Underrated movie'],
   ['Forgettable villain', 'Iconic villain'],
   ['Boring sport to watch', 'Exciting sport to watch'],
   ['Easy sport', 'Hard sport'],
@@ -193,7 +186,6 @@ export const DECK = [
   ['Mainstream', 'Niche'],
   ['Simple plot', 'Confusing plot'],
   ['Happy ending', 'Sad ending'],
-  ['Comedy', 'Drama'],
   ['Funny', 'Serious'],
   ['Scary movie', 'Not scary at all'],
   ['Hard to watch', 'Easy to watch'],
@@ -203,7 +195,6 @@ export const DECK = [
   ['Wholesome', 'Edgy'],
   ['Fictional', 'Real'],
   ['Catchy', 'Forgettable'],
-  ['Good superpower', 'Useless superpower'],
   ['Weak hero', 'Strong hero'],
   ['Fun toy', 'Boring toy'],
   ['Toy for a baby', 'Toy for a teenager'],
@@ -222,7 +213,6 @@ export const DECK = [
 
   // Tech and science
   ['Low tech', 'High tech'],
-  ['Useful invention', 'Useless invention'],
   ['Old technology', 'New technology'],
   ['Simple machine', 'Complicated machine'],
   ['Great app', 'Pointless app'],
@@ -239,7 +229,6 @@ export const DECK = [
   ['Simple', 'Complicated'],
   ['Easy to explain', 'Hard to explain'],
   ['Easy to draw', 'Hard to draw'],
-  ['Easy to spell', 'Hard to spell'],
   ['Easy to say', 'Hard to say'],
   ['Natural', 'Artificial'],
   ['Robot', 'Not a robot'],
@@ -251,7 +240,6 @@ export const DECK = [
   ['Bright', 'Dark'],
   ['Sharp', 'Blunt'],
   ['Sticky', 'Slippery'],
-  ['Round', 'Pointy'],
   ['Colorful', 'Colorless'],
 
   // Feelings, ideas and judgments
@@ -313,7 +301,6 @@ export const DECK = [
   ['Tall', 'Short'],
 
   // School, work and money
-  ['Easy subject', 'Hard subject'],
   ['Fun subject', 'Boring subject'],
   ['Good homework excuse', 'Bad homework excuse'],
   ['Thing you learn in school', 'Thing you learn in life'],
