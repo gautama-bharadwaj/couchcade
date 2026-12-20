@@ -1378,7 +1378,7 @@ export function makeBoard(big) {
       t.res = res[i];
       t.num = ns[i];
     });
-    // No two red numbers (6, 8) side by side, and no three of a resource in a clump.
+    // No two hot numbers (6, 8) side by side, and no three of a resource in a clump.
     const hot = land.filter((t) => t.num === 6 || t.num === 8);
     const hotOk = hot.every((a) => hot.every((b) => a === b || !near(a, b)));
     const clumpOk = land.every((t) => land.filter((o) => o !== t && o.res === t.res && near(o, t)).length < 2);
