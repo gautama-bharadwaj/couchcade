@@ -292,7 +292,9 @@ Flags work with the downloads, `npx couchcade` and `npm start --`; `couchcade --
 3. Games with something to learn open with a short animated how-to-play on the TV, under a minute, with every phone showing the same step. The host can step through it or tap **Skip rules**. Mid-game, **? Rules** on any phone shows the rules again.
 4. When the game ends, everyone sees the results, then it goes back to the lobby. Anyone who drops off can scan again and gets their seat back. If it's their move in a board or card game, the game pauses and the TV counts down 45 seconds for them to come back before it plays on without them (the host can play on sooner).
 
-Sound plays on the TV: synthesized effects and a narrator using the browser's built-in voice. Browsers only allow sound after you interact, so press any key or click on the TV page once. The narrator sounds best in Chrome, Edge or Safari on macOS and Windows.
+Sound plays on the TV: synthesized effects and a narrator. Browsers only allow sound after you interact, so press any key or click on the TV page once.
+
+The narrator uses a natural voice (the open [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) model) that runs in the TV's browser. The first time, the TV downloads it in the background from jsDelivr and Hugging Face (about 110 MB, then it's kept), and the browser's built-in voice reads the lines until it's ready. It also falls back to the built-in voice if the download is blocked or the computer is too slow. Press **V** to switch between the two voices. The natural voice runs fastest when the TV page is on `https` (like couchcade.app) or `localhost`, where it can use several CPU cores.
 
 ### TV keyboard shortcuts
 
@@ -303,6 +305,7 @@ Sound plays on the TV: synthesized effects and a narrator using the browser's bu
 | **B** / **Shift+B** | Add / remove a bot |
 | **Enter** | Start |
 | **M** / **N** | Mute / narrator on or off (remembered per browser) |
+| **V** | Natural narrator voice or the browser's built-in voice (remembered per browser) |
 | **S**, **Esc** or **Enter**; **←/→** | Skip the how-to-play; step through it |
 | **R** | Replay the how-to-play mid-game |
 | **S** | Play on without a player whose phone dropped (while the TV waits for them) |
