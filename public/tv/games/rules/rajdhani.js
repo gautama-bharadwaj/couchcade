@@ -93,7 +93,7 @@ function build(ctx, t, cx, cy) {
     ctx.restore();
   }
   if (t > 3.2) outlined(ctx, '+4', cx, cy - 140 - seg(t, 3.2, 3.8) * 20, { size: 64, color: '#ffd166', stroke: INK, font: SERIF, line: 8 });
-  label(ctx, '1 coach: 1 · 2: 2 · 3: 4 · 4: 7 · 5: 10 · 6: 15', cx, cy + 180, seg(t, 3.8, 4.3), '#ffe8c2', 28);
+  label(ctx, '1 coach: 1 · 2: 2 · 3: 4 · 4: 7 · 5: 11 · 6: 16', cx, cy + 180, seg(t, 3.8, 4.3), '#ffe8c2', 28);
 }
 
 // A trip ticket, and the routes that join its two cities lighting up.

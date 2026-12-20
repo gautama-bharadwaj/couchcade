@@ -175,3 +175,21 @@ test('phones: your hand, trips and a tappable map on your turn; others see it lo
   g.onAction(other, { key: 'take', value: 'deck' });
   assert.equal(g.snapshot().turn, id);
 });
+
+test('route points by length: 1, 2, 4, 7, 11, 16', () => {
+  const want = [0, 1, 2, 4, 7, 11, 16];
+  const tested = [];
+  for (let len = 1; len <= 6; len++) {
+    const g = game();
+    pickAll(g);
+    const id = g.snapshot().turn;
+    const r = g._debug.routes.find((x) => x.len === len);
+    if (!r) continue; // the map has no route this short
+    tested.push(len);
+    setHand(g, id, { tatkal: 6 });
+    const before = g._debug.P.get(id).points;
+    assert.equal(g._debug.build(id, r.id), null);
+    assert.equal(g._debug.P.get(id).points - before, want[len], `${len} coaches`);
+  }
+  assert.ok(tested.includes(5) && tested.includes(6));
+});

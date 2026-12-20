@@ -1,4 +1,4 @@
-// Fuse art, drawn in code: the card faces and their icons, the crate's card back, the bomb, the
+// Live Wire art, drawn in code: the card faces and their icons, the crate's card back, the bomb, the
 // bomb buddies and the wires. Shared by the TV renderer (public/tv/games/fuse.js) and the phones
 // (screens with art: 'fuse'; see "Drawn art" in server/games/index.js), in the drawn card style of
 // public/art/cards.js. Icons are drawn about 120 units across at scale 1; `now` (ms) animates the
@@ -313,9 +313,10 @@ export function cardBack(g, x, y, scale) {
   g.stroke();
   g.rotate(-0.25);
   g.fillStyle = '#1a0f12';
-  roundRect(g, -54 * scale, -22 * scale, 108 * scale, 44 * scale, 6 * scale);
+  roundRect(g, -54 * scale, -34 * scale, 108 * scale, 68 * scale, 6 * scale);
   g.fill();
-  text(g, 'FUSE', 0, 13 * scale, { size: 34 * scale, weight: 900, color: '#ffb35c' });
+  text(g, 'LIVE', 0, -4 * scale, { size: 28 * scale, weight: 900, color: '#ffb35c' });
+  text(g, 'WIRE', 0, 24 * scale, { size: 28 * scale, weight: 900, color: '#ffb35c' });
   g.restore();
 }
 

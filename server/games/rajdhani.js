@@ -7,8 +7,8 @@
 //   Take two cards: from the stand or the top of the deck. A face-up Tatkal card counts as both,
 //     and can't be your second card.
 //   Build a route: pay as many cards of its line as it has coaches (Tatkal cards fill in; a grey
-//     route takes any one line), and put your coaches on it. You score at once: 1, 2, 4, 7, 10 or
-//     15 points for 1–6 coaches.
+//     route takes any one line), and put your coaches on it. You score at once: 1, 2, 4, 7, 11 or
+//     16 points for 1–6 coaches.
 //   Take new trips: draw three, keep at least one.
 // Some busy lines have two tracks. One player can't build both, and with 2–3 players only one
 // of the two can be built.
@@ -37,7 +37,7 @@ const STAND = 5;
 const START_CARDS = 4;
 const CARS = 30;
 const LAST_ROUND_AT = 2; // coaches left that start the last round
-const POINTS = [0, 1, 2, 4, 7, 10, 15]; // by route length
+const POINTS = [0, 1, 2, 4, 7, 11, 16]; // by route length
 const LONGEST_BONUS = 10;
 const TURN_SECONDS = 75;
 const PICK_SECONDS = 75; // choosing trips

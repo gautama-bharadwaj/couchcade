@@ -1,4 +1,4 @@
-// How-to-play pictures for Deep Dive (steps in server/games/deepdive.js), drawn with the game's
+// How-to-play pictures for Dive Log (steps in server/games/deepdive.js), drawn with the game's
 // own cards (public/art/deepdive.js).
 
 import { drawBack, drawFace, drawSlot } from '../../../art/deepdive.js';
