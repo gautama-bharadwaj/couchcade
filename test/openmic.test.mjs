@@ -16,7 +16,7 @@ test('prompts: plenty, no repeats, no stray placeholders', () => {
   for (const s of SPARES) assert.ok(s.length <= MAX_ANSWER, `spare joke too long: ${s}`);
 });
 
-test('jinx compares words, not case or punctuation', () => {
+test('echo compares words, not case or punctuation', () => {
   assert.equal(norm('The Pizza!'), norm('pizza'));
   assert.equal(norm('A big   hat.'), norm('big hat'));
   assert.notEqual(norm('pizza'), norm('pizzas'));
@@ -36,9 +36,9 @@ test('duel scoring', () => {
   assert.deepEqual(scoreDuel([a, a], [2, 2], 4, 1), { type: 'duel', pts: [200, 200], winner: null, micDrop: false });
   // A spare joke scores half.
   assert.deepEqual(scoreDuel([{ spare: true }, a], [2, 1], 3, 1).pts, [150, 100]);
-  // Forfeit, Jinx and crickets.
+  // Forfeit, Echo and crickets.
   assert.deepEqual(scoreDuel([null, a], [0, 0], 3, 1), { type: 'forfeit', pts: [0, 100], winner: 1, micDrop: false });
-  assert.equal(scoreDuel([a, a], [0, 0], 3, 1, true).type, 'jinx');
+  assert.equal(scoreDuel([a, a], [0, 0], 3, 1, true).type, 'echo');
   assert.equal(scoreDuel([null, null], [0, 0], 3, 1).type, 'crickets');
 });
 
@@ -93,7 +93,7 @@ test('authors cannot vote on their own duel; voters can; the reveal scores it', 
   assert.equal(r.players.find((p) => p.id === r.duel.by[1]).score, 500); // 2 votes + win + Mic Drop
 });
 
-test('the same answer twice is a Jinx, with no vote', () => {
+test('the same answer twice is an Echo, with no vote', () => {
   const players = table(3);
   const g = openmic.create({ players });
   for (const id of players.keys()) {
@@ -105,7 +105,7 @@ test('the same answer twice is a Jinx, with no vote', () => {
   run(g, 8);
   const s = g.snapshot();
   assert.equal(s.phase, 'reveal');
-  assert.equal(s.duel.result.type, 'jinx');
+  assert.equal(s.duel.result.type, 'echo');
   assert.ok(s.players.every((p) => p.score === 0));
 });
 
