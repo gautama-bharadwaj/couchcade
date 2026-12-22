@@ -2,7 +2,7 @@
 // Each game's drawing lives in /tv/games/<id>.js — this file has no game-specific code.
 //
 // Keys (any keyboard on the computer driving the TV):
-//   arrows pick a game · B add bot (Shift+B remove) · Enter start · M mute · N narrator on/off · L latency overlay · Esc twice end game, once skip results · F full screen · J join card during a game · I switch join address
+//   ←/→ pick a game · ↑/↓ or Tab switch shelf · B add bot (Shift+B remove) · Enter start (3-2-1; Esc cancels) · M mute · N narrator on/off · L latency overlay · Esc twice end game, once skip results · F full screen · J join card during a game · I switch join address
 //   During a game's how-to-play: S, Esc or Enter skip · ←/→ step · R replays it mid-game
 //   While the game waits for a dropped phone: S plays on without them
 
@@ -11,6 +11,7 @@ import audio from './audio.js';
 import { drawRulesOverlay } from './rules.js';
 import { drawWaitOverlay } from './wait.js';
 import { rulesArt } from './games/rules/index.js';
+import { initLobby, onLobbyPhase, onWave, drawLobby, lobbyKey } from './lobby.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas');
@@ -136,6 +137,8 @@ function connect() {
       if (snapshots.length > 20) snapshots.shift();
     } else if (msg.t === 'phase') {
       onPhase(msg);
+    } else if (msg.t === 'wave') {
+      onWave(msg.id);
     } else if (msg.t === 'net') {
       net = msg;
     } else if (msg.t === 'pong') {
@@ -151,6 +154,7 @@ let gateRetry = 0;
 function hello() {
   sendCmd({ t: 'hello', role: 'tv', room: roomCode, pin: localStorage.getItem('cc.hostPin') || undefined });
 }
+initLobby({ send: sendCmd, audio });
 connect();
 setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ t: 'ping', at: performance.now() })), 2000);
 
@@ -171,10 +175,11 @@ function sendCmd(obj) {
 
 // --- Phase screens -------------------------------------------------------------
 function onPhase(msg) {
+  const prev = phase;
   const prevPhase = phase?.phase;
-  const prevCount = phase?.players.length ?? 0;
   phase = msg;
-  phaseSounds(prevPhase, msg, prevCount);
+  phaseSounds(prevPhase, msg);
+  onLobbyPhase(msg, prev);
   if (msg.phase === 'playing' && prevPhase !== 'playing') snapshots.length = 0;
   onIntro(msg);
   onWaiting(msg);
@@ -183,8 +188,6 @@ function onPhase(msg) {
   $('results').classList.toggle('show', msg.phase === 'results');
   if (msg.phase !== 'playing') $('joinSmall').classList.remove('show');
 
-  renderGames(msg);
-  renderPlayers(msg);
   if (msg.phase === 'results' && msg.results) renderResults(msg.results);
   prepareLines(msg);
 }
@@ -194,106 +197,6 @@ function onPhase(msg) {
 function prepareLines(msg) {
   for (const p of msg.players) audio.prepare(`${p.name}'s turn.`);
   if (msg.firstRule) audio.prepare(msg.firstRule, { rate: 1 }); // the rate tv.js reads the rules at
-}
-
-// Game picker: tabs (Board & Card, Arcade) over a grid of the open tab's games. The open tab is
-// always the selected game's tab, so the TV and the host's phone agree; picking a tab selects the
-// game last picked there (or its first game). The selected game's description shows under the grid.
-let shownGameId = null;
-const lastPick = {}; // tab id -> game id
-const tabGames = (msg, tab) => msg.games.filter((g) => g.tab === tab);
-const openTab = (msg) => msg.games.find((g) => g.id === msg.gameId)?.tab ?? msg.tabs[0]?.id;
-
-function selectTab(tab) {
-  const games = tabGames(phase, tab);
-  const id = games.some((g) => g.id === lastPick[tab]) ? lastPick[tab] : games[0]?.id;
-  if (id && id !== phase.gameId) sendCmd({ t: 'select', gameId: id });
-}
-
-function renderGames(msg) {
-  const players = msg.players.filter((p) => p.connected).length;
-  const open = openTab(msg);
-  lastPick[open] = msg.gameId;
-
-  const tabs = $('gameTabs');
-  tabs.innerHTML = '';
-  for (const t of msg.tabs) {
-    const n = tabGames(msg, t.id).length;
-    if (!n) continue;
-    const b = document.createElement('button');
-    b.className = t.id === open ? 'on' : '';
-    b.innerHTML = '<span></span> <small></small>';
-    b.firstChild.textContent = t.label;
-    b.lastChild.textContent = n;
-    b.addEventListener('click', () => selectTab(t.id));
-    tabs.append(b);
-  }
-
-  const list = $('games');
-  list.innerHTML = '';
-  for (const g of tabGames(msg, open)) {
-    const li = document.createElement('li');
-    if (g.id === msg.gameId) li.className = 'sel';
-    li.innerHTML = '<span class="icon"></span><div><div class="t"></div><div class="m"></div></div>';
-    li.querySelector('.icon').textContent = g.icon || g.title[0];
-    li.querySelector('.t').textContent = g.title;
-    const short = players > 0 && players < g.minPlayers;
-    const over = players > g.maxPlayers;
-    const m = li.querySelector('.m');
-    m.textContent = short ? `needs ${g.minPlayers}+` : over ? `${playerRange(g)} players only` : `${playerRange(g)} players`;
-    m.classList.toggle('short', short || over);
-    li.addEventListener('click', () => sendCmd({ t: 'select', gameId: g.id }));
-    list.append(li);
-  }
-  if (msg.gameId !== shownGameId) list.querySelector('.sel')?.scrollIntoView({ block: 'nearest' }); // only on a new pick, so it never fights scrolling
-  shownGameId = msg.gameId;
-
-  const host = msg.players.find((p) => p.id === msg.hostId);
-  const sel = msg.games.find((g) => g.id === msg.gameId);
-  const info = $('gameInfo');
-  info.innerHTML = '<b></b><span></span>';
-  info.querySelector('b').textContent = sel ? `${sel.icon ? `${sel.icon} ` : ''}${sel.title}` : '';
-  info.querySelector('span').textContent = sel ? `${sel.description} (${playerRange(sel)} players)` : '';
-  $('hint').textContent = host ? `${host.name} picks the game and presses Start on their phone.` : 'Scan the code to join.';
-  if (sel && host && players < sel.minPlayers) {
-    $('hint').textContent = `${sel.title} needs ${sel.minPlayers}+ players.`;
-  } else if (sel && players > sel.maxPlayers) {
-    $('hint').textContent = `${sel.title} is for ${playerRange(sel)} players. ${players} are in the lobby.`;
-  }
-}
-
-const playerRange = (g) => (g.minPlayers === g.maxPlayers ? `${g.minPlayers}` : `${g.minPlayers}–${g.maxPlayers}`);
-
-/** Tab switches to the next picker tab (Shift+Tab the previous one). */
-function cycleTab(dir) {
-  const tabs = phase.tabs.filter((t) => tabGames(phase, t.id).length);
-  const i = tabs.findIndex((t) => t.id === openTab(phase));
-  selectTab(tabs[(i + dir + tabs.length) % tabs.length].id);
-}
-
-/** Arrow keys move through the open tab's grid: ←/→ one tile, ↑/↓ one row (as many tiles as fit across). */
-function moveSelection(key) {
-  const games = tabGames(phase, openTab(phase));
-  const cols = getComputedStyle($('games')).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
-  const step = { arrowleft: -1, arrowright: 1, arrowup: -cols, arrowdown: cols }[key];
-  const i = games.findIndex((g) => g.id === phase.gameId);
-  let next = i + step;
-  if (Math.abs(step) === 1) next = (next + games.length) % games.length; // ←/→ wrap around
-  else if (next >= games.length) next = Math.floor(i / cols) < Math.floor((games.length - 1) / cols) ? games.length - 1 : i; // ↓ into a short last row
-  else if (next < 0) next = i; // ↑ stops at the top row
-  if (next !== i) sendCmd({ t: 'select', gameId: games[next].id });
-}
-
-function renderPlayers(msg) {
-  const list = $('players');
-  list.innerHTML = '';
-  for (const p of msg.players) {
-    const li = document.createElement('li');
-    if (!p.connected) li.className = 'off';
-    li.innerHTML = `<span class="dot" style="background:${p.color}"></span>${p.id === msg.hostId ? '<span class="host">HOST</span>' : ''}<span></span>`;
-    li.lastChild.textContent = p.connected ? p.name : `${p.name} (reconnecting)`;
-    list.append(li);
-  }
 }
 
 function renderResults(results) {
@@ -381,7 +284,9 @@ function frame() {
   requestAnimationFrame(frame); // first, so one bad frame can't stop the TV for good
   const s = sample();
   const renderer = s && renderers[s.gameId];
-  if (phase?.phase !== 'lobby' && renderer) {
+  if (phase?.phase === 'lobby') {
+    drawLobby(performance.now()); // on its own canvas behind the lobby text (public/tv/lobby.js)
+  } else if (renderer) {
     try {
       renderer.draw(ctx, { prev: s.prev, cur: s.cur, alpha: s.alpha, arena, now: performance.now() });
     } catch (err) {
@@ -498,13 +403,12 @@ function onSnapshot(msg, prevData) {
   }
 }
 
-function phaseSounds(prevPhase, msg, prevCount) {
+function phaseSounds(prevPhase, msg) {
   if (msg.phase !== 'playing') audio.ambience(null);
   if (msg.phase === 'playing' && prevPhase !== 'playing') audio.sfx.whoosh();
   if (msg.phase === 'results' && prevPhase !== 'results' && msg.results) {
     audio.sfx.jingle(); // games announce their own winners
   }
-  if (msg.phase === 'lobby' && msg.players.length > prevCount && prevPhase) audio.sfx.chime();
 }
 
 function unlockSound() {
@@ -555,15 +459,7 @@ window.addEventListener('keydown', (e) => {
   if (key === 'j' && phase?.phase === 'playing') $('joinSmall').classList.toggle('show');
   if (key === 'i' && !e.repeat) switchJoinAddress();
   if (!phase) return;
-  if (phase.phase === 'lobby' && key.startsWith('arrow')) {
-    e.preventDefault(); // the lobby scrolls in a short window; arrows pick games instead
-    moveSelection(key);
-  }
-  if (phase.phase === 'lobby' && key === 'tab') {
-    e.preventDefault();
-    cycleTab(e.shiftKey ? -1 : 1);
-  }
-  if (phase.phase === 'lobby' && key === 'enter') sendCmd({ t: 'start' });
+  if (phase.phase === 'lobby' && lobbyKey(key, e.shiftKey)) return e.preventDefault(); // shelf, tabs, start, cancel
   if (phase.phase === 'lobby' && key === 'b') sendCmd({ t: e.shiftKey ? 'removeBot' : 'addBot' });
   if (intro && phase.phase === 'playing') {
     // While the rules play, Esc skips them rather than ending the game nobody has started yet.

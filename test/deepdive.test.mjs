@@ -78,15 +78,15 @@ test('two bots play three full rounds and the game ends', () => {
   }
 });
 
-test('a game refuses to start with more players than its maxPlayers', async () => {
+test('with more players than its maxPlayers, the first to join play and the rest watch', async () => {
   const { Session } = await import('../server/session.js');
   const players = new Map(['p1', 'p2', 'p3'].map((id) => [id, player(id)]));
   const lobby = { players, connectedCount: () => [...players.values()].filter((p) => p.connected).length, summary: () => [...players.values()], hostId: () => 'p1', afterTick() {} };
   const session = new Session(lobby, () => {});
   session.select('deepdive');
-  assert.match(session.start().error, /Dive Log is for 2 players/);
-  assert.equal(session.phase, 'lobby');
-  players.get('p3').connected = false;
+  assert.deepEqual(session.playingIds(), ['p1', 'p2']);
   assert.deepEqual(session.start(), {});
   assert.equal(session.phase, 'playing');
+  assert.deepEqual(session.watching, ['p3']);
+  assert.equal(session.game.snapshot().players?.length ?? 2, 2);
 });

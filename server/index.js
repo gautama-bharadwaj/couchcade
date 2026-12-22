@@ -199,7 +199,11 @@ function notFound(res) {
 //                     {t:'hello', role:'player', name, token?, room?}
 //                     {t:'input', x, y, a, b}               players, ~30/s
 //                     {t:'act', key, value?}                players, screens games only
-//                     {t:'select', gameId} {t:'start'} {t:'end'}   host phone or TV only
+//                     {t:'select', gameId} {t:'start', countdown?} {t:'end'}   host phone or TV only
+//                     {t:'cancel'}                          host phone or TV: stop the 3-2-1 before a start
+//                     {t:'seat', id, play}                  host phone or TV: who plays when the game seats fewer than are here
+//                     {t:'want', gameId|null}               any player, lobby: pin "I want this" on a game (TV shelf)
+//                     {t:'wave'}                            any player, lobby: their pawn waves on the TV
 //                     {t:'addBot'} {t:'removeBot'}                 host phone or TV, lobby only
 //                     {t:'rules', do}                       host phone or TV: show | next | back | skip
 //                     {t:'skipWait'}                        host phone or TV: stop waiting for a dropped phone
@@ -211,6 +215,7 @@ function notFound(res) {
 //   server -> all     {t:'phase', phase, gameId, games, controller, hostId, players, results, rules, intro, waiting}
 //   server -> tv      {t:'state', gameId, data, pads}       game snapshot, up to TICK_HZ (unchanged ones are skipped,
 //                                                           with a repeat every TV_KEEPALIVE_MS); pads = buttons held
+//   server -> tv      {t:'wave', id}                        a player waved (lobby)
 //   server -> tv      {t:'net', tickHz, tickMaxMs, players}  latency stats, 1/s (the TV's L overlay)
 //   server -> any     {t:'pong', at} | {t:'error', message}
 // ---------------------------------------------------------------------------
@@ -300,8 +305,22 @@ function onMessage(ws, msg, addr) {
       if (ws.role === 'player' && room.session.action(ws.playerId, msg)) room.queueViews();
       break;
 
+    case 'want':
+      if (ws.role === 'player' && room) room.session.want(ws.playerId, typeof msg.gameId === 'string' ? msg.gameId : null);
+      break;
+
+    case 'wave':
+      // A wave is just for fun: at most two a second per phone, and only in the lobby.
+      if (ws.role === 'player' && room?.session.phase === 'lobby' && Date.now() - (ws.lastWave ?? 0) > 500) {
+        ws.lastWave = Date.now();
+        room.broadcastTv({ t: 'wave', id: ws.playerId });
+      }
+      break;
+
     case 'select':
     case 'start':
+    case 'cancel':
+    case 'seat':
     case 'end':
     case 'addBot':
     case 'removeBot':
@@ -316,7 +335,9 @@ function onMessage(ws, msg, addr) {
       }
       const r =
         msg.t === 'select' ? session.select(msg.gameId)
-        : msg.t === 'start' ? session.start()
+        : msg.t === 'start' ? (msg.countdown ? session.countdown() : session.start())
+        : msg.t === 'cancel' ? session.cancelCountdown()
+        : msg.t === 'seat' ? session.setSeat(String(msg.id), !!msg.play)
         : msg.t === 'addBot' ? session.addBot()
         : msg.t === 'removeBot' ? session.removeBot()
         : msg.t === 'rules' ? session.rulesCmd(msg.do)
