@@ -79,6 +79,7 @@ export default {
   minPlayers: 2,
   maxPlayers: 6,
   controller: { type: 'screens' },
+  noTurnTimer: true, // people take as long as they like; only bots and dropped phones are timed
   // How to play, shown on the TV at the start (host can skip).
   rules: [
     { title: 'First to 8 points wins', art: 'goal', text: 'Huts are worth 1 point and Lighthouses 2. Build them on the corners of the island tiles.' },
@@ -657,6 +658,7 @@ export default {
       const p = st.phase;
       return p === 'setup' ? SETUP_SECONDS : p === 'roll' ? ROLL_SECONDS : p === 'main' ? TURN_SECONDS : p === 'end' ? END_SECONDS : p === 'ash' ? ASH_SECONDS : CHOICE_SECONDS;
     }
+    const counting = () => st.phase === 'end' || isBot(current()) || !!players.get(current())?.gone;
     function autoMove() {
       const id = current();
       if (st.phase === 'setup') {
@@ -926,7 +928,7 @@ export default {
     const icons = (h) => RES.flatMap((r) => Array(Math.min(h[r] || 0, 8)).fill(r));
     const costList = (w) => Object.entries(COST[w]).flatMap(([r, k]) => Array(k).fill(r));
     const short = (id, w) => words(Object.fromEntries(RES.map((r) => [r, Math.max(0, (COST[w][r] || 0) - P.get(id).hand[r])])));
-    const timer = () => ({ left: Math.max(0, st.left), limit: limit() });
+    const timer = () => (counting() && st.phase !== 'end' ? { left: Math.max(0, st.left), limit: limit() } : undefined);
 
     function screenFor(id) {
       const p = P.get(id);
@@ -1198,10 +1200,12 @@ export default {
           botReplies();
           botThink();
         }
+        // No turn timers for people (GB, Dec 22): the clock only runs for bots (a safety net), for a
+        // dropped phone (see waitingOn) and on the results screen.
         acc += dt;
         while (acc >= 1) {
           acc -= 1;
-          st.left--;
+          if (counting()) st.left--;
         }
         if (st.phase === 'end') {
           if (st.left <= 0) st.over = true;
@@ -1228,7 +1232,7 @@ export default {
           step: st.step,
           turn: st.phase === 'end' ? null : current(),
           left: st.left,
-          limit: limit(),
+          limit: counting() && st.phase !== 'end' ? limit() : 0,
           goal: GOAL,
           // Full rounds played since setup; the TV turns day into dusk and night with it.
           round: Math.max(0, Math.floor((st.turnNo - 1) / order.length)),
