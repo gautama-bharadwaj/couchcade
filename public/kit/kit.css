@@ -1,0 +1,124 @@
+/* The shared look: self-hosted fonts and design tokens for the TV and phone pages, plus the shared phone
+   parts (turn flood, card fan, action tray, steppers, hold-to-confirm). Colours mirror public/kit/palette.js.
+   Fonts: SIL Open Font License 1.1 (licence texts next to the files in public/kit/fonts/). */
+
+@font-face {
+  font-family: 'Bagel Fat One';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/kit/fonts/bagel-fat-one-400.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/kit/fonts/atkinson-hyperlegible-400.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 700 900; /* the bold face also serves the old 800/900 weights */
+  font-display: swap;
+  src: url(/kit/fonts/atkinson-hyperlegible-700.woff2) format('woff2');
+}
+
+:root {
+  --font-display: 'Bagel Fat One', 'Trebuchet MS', sans-serif; /* names, numbers, big moments. Never body copy. */
+  --font-text: 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif; /* everything people read */
+
+  --ink: #1d1020; /* outlines, text on colour, text on cards */
+  --card: #fff6ea; /* card stock: cards, tokens, dialogs */
+  --card-2: #f1e4d3;
+  --card-edge: #d9c6b0;
+  --plum-950: #150818; --plum-900: #1f0c27; --plum-800: #2b1235; --plum-700: #45184f; --plum-500: #7d4a86; --plum-300: #c7a6cf;
+  --night: #102a3d; /* a phone while it is not your turn */
+  --night-2: #0a1c2b;
+  --night-text: #b9d3e3;
+
+  /* the 10 seat colours, seat order; text on any of them is --ink */
+  --p0: #fe4f59; --p1: #83bcfd; --p2: #27ddc3; --p3: #f9dc31; --p4: #9b76fd;
+  --p5: #e461b0; --p6: #b4fc97; --p7: #f89500; --p8: #edeff6; --p9: #b38f7f;
+
+  /* never a player: deep suits (always with icon + pattern), metal gold, ash danger, shape-first votes */
+  --suit-0: #1f3b73; --suit-1: #17473a; --suit-2: #7a1f3d; --suit-3: #6b5212; --suit-4: #3f4a5c; --suit-5: #55286a;
+  --gold-lo: #7a4c00; --gold-mid: #c98f1c; --gold-hi: #ffe7a0;
+  --gold-leaf: linear-gradient(180deg, #fff3c4 0%, #ffe7a0 18%, #c98f1c 55%, #7a4c00 100%);
+  --danger-base: #241a1c; --danger-ash: #5c5257;
+  --hazard: repeating-linear-gradient(-45deg, var(--ink) 0 18px, #e9dcc8 18px 36px);
+  --neutral-light: #e9dcc8; --neutral-mid: #8c7f86; --neutral-dark: #2a2230;
+
+  /* phone type scale; 15px is the floor */
+  --ph-hero: 48px; --ph-h1: 32px; --ph-h2: 24px; --ph-body: 18px; --ph-small: 15px;
+  --r-card: 18px; --r-pill: 999px;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-pop: cubic-bezier(.3, 1.6, .5, 1);
+}
+
+/* ---- Phone parts (public/controller/parts.js) --------------------------------------------- */
+/* Turn flood: the whole phone takes the player's colour on their turn (screen.mode 'turn'), and goes
+   night blue while waiting (screen.mode 'wait'). --pc / --pf are set from the player's seat. */
+body.k-turn #screen { background: var(--pf, var(--pc)); color: var(--ink); }
+body.k-wait #screen { background: var(--night); color: #f2f4f8; }
+body.k-turn #screen .muted, body.k-turn #screen p { color: var(--ink); }
+
+.k-h { font: 400 var(--ph-h1)/1.05 var(--font-display); margin: 0; }
+
+/* Hold-to-confirm: press and keep holding; the fill sweeps across, then it sends. */
+.k-act { position: relative; overflow: hidden; display: grid; place-items: center; gap: 2px; min-height: 64px; padding: 12px 20px;
+  border: 0; border-radius: 22px; background: var(--card); color: var(--ink); font: 400 26px/1 var(--font-display);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, .28); touch-action: none; transition: transform .08s var(--ease-out), box-shadow .08s; }
+.k-act small { font: 700 var(--ph-small)/1.2 var(--font-text); opacity: .75; }
+.k-act > span { position: relative; }
+.k-act .fill { position: absolute; inset: 0; width: var(--fill, 0%); background: rgba(29, 16, 32, .16); }
+.k-act.pressed { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0, 0, 0, .28); }
+.k-act:disabled { opacity: .45; }
+body.k-wait .k-act { background: var(--card); }
+
+/* Action tray: what you can do this turn, as cards; one you can't do yet says why in words. */
+.k-tray { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.k-tcard { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 92px; padding: 12px; border: 0; border-radius: var(--r-card);
+  text-align: left; background: var(--card); color: var(--ink); box-shadow: 0 5px 0 rgba(0, 0, 0, .25); font-family: var(--font-text); }
+.k-tcard .top { display: flex; width: 100%; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.k-tcard b { font: 400 22px/1.05 var(--font-display); }
+.k-tcard small { display: block; font: 700 var(--ph-small)/1.25 var(--font-text); opacity: .8; }
+.k-tcard .why { font: 700 var(--ph-small)/1.25 var(--font-text); color: #6b1d27; }
+.k-tcard.no { background: #d9d0c6; color: rgba(29, 16, 32, .62); box-shadow: none; }
+.k-tcard.sel { box-shadow: 0 0 0 4px var(--ink), 0 5px 0 rgba(0, 0, 0, .25); }
+
+/* Card fan: your hand, fanned along the bottom of the phone; tap a card to lift and play it. */
+.k-fan { position: relative; height: 150px; margin: 6px -16px -16px; overflow: hidden; }
+.k-fan .k-card { position: absolute; bottom: -18px; width: 84px; height: 124px; margin-left: -42px; padding: 10px 4px 0; border: 0; border-radius: 14px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--card); color: var(--ink);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, .35), inset 0 -5px 0 var(--card-2); transform-origin: 50% 160%;
+  transition: transform .18s var(--ease-out), bottom .18s var(--ease-out); font-family: var(--font-text); }
+.k-fan .k-card b { font: 400 28px/1 var(--font-display); }
+.k-fan .k-card .lbl { font: 700 var(--ph-small)/1.1 var(--font-text); text-align: center; }
+.k-fan .k-card canvas { display: block; }
+.k-fan .k-card.zero { opacity: .5; }
+.k-fan .k-card.sel { bottom: 4px; box-shadow: 0 0 0 4px var(--ink), 0 14px 24px rgba(0, 0, 0, .4); }
+.k-fan .k-card:disabled { filter: grayscale(.6) brightness(.85); }
+
+/* Steppers (tally with look: 'steppers'): tap the card to add one, − to take one back. */
+.k-steprow { border-radius: 20px; padding: 10px 10px 12px; background: rgba(0, 0, 0, .12); }
+body.k-wait .k-steprow, body:not(.k-turn) .k-steprow { background: rgba(255, 255, 255, .08); }
+.k-steprow h5 { margin: 0 0 10px; font: 700 17px var(--font-text); display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.k-steprow h5 span:last-child { font-size: var(--ph-small); opacity: .8; font-weight: 400; }
+.k-stepgrid { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 8px; }
+.k-stepper { display: flex; flex-direction: column; gap: 6px; }
+.k-stepper .st-card { position: relative; display: grid; justify-items: center; gap: 2px; min-height: 76px; padding: 8px 2px; border: 0; border-radius: 14px;
+  background: var(--card); color: var(--ink); box-shadow: 0 3px 0 rgba(0, 0, 0, .22); font: 700 var(--ph-small)/1.1 var(--font-text); }
+.k-stepper .st-card i { font-style: normal; font-size: 22px; }
+.k-stepper .st-card .n { position: absolute; top: -8px; right: -6px; display: none; place-items: center; min-width: 28px; height: 28px; padding: 0 6px;
+  border-radius: var(--r-pill); background: var(--ink); color: var(--card); font: 400 18px/1 var(--font-display); }
+.k-stepper.has .st-card { box-shadow: 0 0 0 3px var(--ink), 0 3px 0 rgba(0, 0, 0, .22); }
+.k-stepper.has .st-card .n { display: grid; }
+.k-stepper.full .st-card, .k-stepper .st-card:disabled { background: #d9d0c6; color: rgba(29, 16, 32, .55); }
+.k-stepper .st-minus { height: 36px; border: 0; border-radius: 12px; background: rgba(0, 0, 0, .22); color: inherit; font: 700 22px/1 var(--font-text); }
+.k-stepper .st-minus:disabled { opacity: .3; }
+.k-stepper .sub { text-align: center; font: 700 var(--ph-small)/1.1 var(--font-text); opacity: .8; }
+
+@media (prefers-reduced-motion: reduce) {
+  .k-act, .k-fan .k-card { transition: none; }
+}

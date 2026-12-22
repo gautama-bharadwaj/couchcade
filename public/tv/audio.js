@@ -5,7 +5,8 @@
 //
 // Browsers only allow sound after a user gesture, so tv.js calls unlock() on the first key or click.
 // Games use this through their renderer's optional onSnapshot(prev, cur, audio) hook.
-//   audio.sfx.<name>(…)   one-shot effects (see SFX below)
+//   audio.cue(name, arg)  the shared sound vocabulary (see CUES below); same meaning in every game
+//   audio.sfx.<name>(…)   older one-shot effects (see sfx below)
 //   audio.say(text, opts)  narrator line; opts { rate, pitch, interrupt, delay }
 //   audio.ambience('night' | null)
 //   audio.prepare(text, opts) make a line ahead of time (a player's name, the next rules step) so it plays at once
@@ -14,6 +15,7 @@ import * as kokoro from './voice/kokoro.js';
 
 let ctx = null;
 let master = null;
+let fxBus = null; // effects and ambience; dips while the narrator speaks so lines stay clear
 let muted = false;
 let narratorOn = true;
 let naturalOn = true; // the Kokoro voice; V switches back to the system voice
@@ -49,6 +51,8 @@ export function unlock() {
   comp.threshold.value = -12;
   comp.ratio.value = 6;
   master.connect(comp).connect(ctx.destination);
+  fxBus = ctx.createGain();
+  fxBus.connect(master);
   ctx.resume?.();
   unlocked = true;
   pickVoice();
@@ -100,7 +104,7 @@ function env(gainNode, t, attack, hold, release, peak) {
   g.exponentialRampToValueAtTime(0.0001, t + attack + hold + release);
 }
 
-function tone(freq, dur, { type = 'sine', gain = 0.3, slideTo = null, at = 0, attack = 0.005, dest = master } = {}) {
+function tone(freq, dur, { type = 'sine', gain = 0.3, slideTo = null, at = 0, attack = 0.005, dest = fxBus } = {}) {
   if (!ready()) return;
   const t = ctx.currentTime + at;
   const o = ctx.createOscillator();
@@ -137,7 +141,7 @@ function noise(dur, { type = 'bandpass', freq = 1000, slideTo = null, q = 1, gai
   if (slideTo) f.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
   const g = ctx.createGain();
   env(g, t, attack, Math.max(0, dur - attack - 0.06), 0.06, gain);
-  src.connect(f).connect(g).connect(master);
+  src.connect(f).connect(g).connect(fxBus);
   src.start(t);
   src.stop(t + dur + 0.1);
 }
@@ -271,6 +275,66 @@ export const sfx = {
   fuseHiss: (level = 0.5) => noise(0.3, { type: 'highpass', freq: 3500 + 2500 * level, gain: 0.04 + 0.06 * level }),
 };
 
+// ---- Cues: the shared sound vocabulary ------------------------------------------------
+// One meaning per cue, in every game, so players learn them (public/kit/STYLE.md):
+//   turn      someone's go (with the turn wave)        tick      a timer second, or a selection moving
+//   success   you did it / deal done / correct         fail      wrong / declined / lost something
+//   card      a card dealt, played or flipped          coin      points or resources gained
+//   whoosh    something flies across the screen        countdown short beep, higher on 1; arg 0 = "go" chord
+//   reveal    a hidden thing is shown                  join      a player arrives (arg = seat, pitched by seat)
+//   pop       a tap landing on the TV                  thunk     a piece placed on the board
+//   dice      a roll                                   rumble    disaster / big bad event
+//   chime     an offer or request arrives              clink     a deal or agreement
+//   hi        a pawn waves                             fanfare   the winner
+//   drumroll  build-up before a reveal (arg = seconds) applause  the room cheers someone (arg = seconds)
+//   slam      a stamp hits                             fall      a pawn is out
+//   boom      an explosion                             heartbeat tension in the last seconds
+const kt = (f, { at = 0, dur = 0.2, type = 'sine', vol = 0.3, attack = 0.005, slide = 0 } = {}) =>
+  tone(f, dur, { type, gain: vol * 0.7, slideTo: slide ? Math.max(20, f * slide) : null, at, attack });
+const kn = ({ at = 0, dur = 0.3, vol = 0.2, from = 800, to = 3000, q = 1, type = 'bandpass' } = {}) =>
+  noise(dur, { type, freq: from, slideTo: to, q, gain: vol * 0.7, at, attack: dur * 0.25 });
+const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5, 1568, 1760];
+const CUES = {
+  turn() { kn({ dur: 0.55, vol: 0.22, from: 300, to: 2600, q: 0.8 }); kt(1046.5, { at: 0.32, dur: 0.9, type: 'triangle', vol: 0.22 }); kt(1568, { at: 0.32, dur: 0.7, vol: 0.08 }); },
+  tick() { kt(1800, { dur: 0.04, type: 'square', vol: 0.05 }); kn({ dur: 0.03, vol: 0.05, from: 3000, to: 3000, q: 4 }); },
+  success() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => kt(f, { at: i * 0.07, dur: 0.35, type: 'triangle', vol: 0.18 })); },
+  fail() { kt(392, { dur: 0.22, type: 'triangle', vol: 0.2 }); kt(311.1, { at: 0.18, dur: 0.4, type: 'triangle', vol: 0.2, slide: 0.94 }); },
+  card() { kn({ dur: 0.09, vol: 0.18, from: 2500, to: 6000, q: 0.7, type: 'highpass' }); kt(220, { dur: 0.05, vol: 0.05 }); },
+  coin() { kt(1318.5, { dur: 0.12, type: 'square', vol: 0.05 }); kt(1975.5, { at: 0.07, dur: 0.3, type: 'square', vol: 0.05 }); },
+  whoosh() { kn({ dur: 0.45, vol: 0.2, from: 400, to: 3500, q: 1.2 }); },
+  countdown(n = 3) {
+    if (n <= 0) return [523.25, 659.25, 783.99].forEach((f) => kt(f, { dur: 0.7, type: 'triangle', vol: 0.16 }));
+    kt(n === 1 ? 880 : 660, { dur: 0.18, type: 'square', vol: 0.07 });
+  },
+  reveal() { for (let i = 0; i < 6; i++) kt(1200 + i * 180, { at: i * 0.035, dur: 0.25, vol: 0.04 }); kt(110, { at: 0.2, dur: 0.5, type: 'triangle', vol: 0.3, slide: 0.7 }); },
+  join(seat = 0) { const f = PENTA[seat % PENTA.length]; kt(f, { dur: 0.35, type: 'triangle', vol: 0.2 }); kt(f * 1.5, { at: 0.08, dur: 0.4, vol: 0.08 }); kt(90, { at: 0.02, dur: 0.18, vol: 0.25, slide: 0.6 }); },
+  pop() { kt(600, { dur: 0.08, vol: 0.18, slide: 1.8 }); },
+  thunk() { kt(140, { dur: 0.22, type: 'triangle', vol: 0.4, slide: 0.55 }); kn({ dur: 0.12, vol: 0.12, from: 500, to: 200, q: 1 }); },
+  dice() { for (let i = 0; i < 7; i++) kn({ at: i * 0.045, dur: 0.04, vol: 0.12, from: 2500, to: 2500, q: 6 }); kt(700, { at: 0.42, dur: 0.05, type: 'square', vol: 0.06 }); kt(560, { at: 0.55, dur: 0.05, type: 'square', vol: 0.06 }); },
+  rumble() { kt(45, { dur: 1.4, type: 'sawtooth', vol: 0.18, attack: 0.15, slide: 0.7 }); for (let i = 0; i < 10; i++) kn({ at: 0.1 + i * 0.09, dur: 0.06, vol: 0.06, from: 1500 + Math.random() * 2000, to: 800, q: 3 }); },
+  chime() { kt(784, { dur: 0.3, type: 'triangle', vol: 0.18 }); kt(1046.5, { at: 0.16, dur: 0.45, type: 'triangle', vol: 0.18 }); },
+  clink() { kt(2093, { dur: 0.5, vol: 0.1 }); kt(2637, { at: 0.015, dur: 0.45, vol: 0.06 }); },
+  hi() { kt(659.25, { dur: 0.14, type: 'triangle', vol: 0.18 }); kt(880, { at: 0.13, dur: 0.24, type: 'triangle', vol: 0.18, slide: 1.06 }); },
+  fanfare() { [[523.25, 0], [659.25, 0.12], [783.99, 0.24], [1046.5, 0.4]].forEach(([f, a]) => { kt(f, { at: a, dur: a > 0.3 ? 0.9 : 0.16, type: 'square', vol: 0.06 }); kt(f / 2, { at: a, dur: a > 0.3 ? 0.9 : 0.16, type: 'triangle', vol: 0.14 }); }); },
+  drumroll(len = 1.4) { for (let i = 0; i < len * 22; i++) kn({ at: i / 22, dur: 0.05, vol: 0.05 + 0.08 * (i / (len * 22)), from: 1200, to: 900, q: 1 }); },
+  applause(len = 1.6) { for (let i = 0; i < len * 30; i++) kn({ at: i / 30 + Math.random() * 0.03, dur: 0.035, vol: 0.12 * (0.5 + Math.random() * 0.5) * Math.sin(Math.PI * (i / (len * 30))), from: 1800 + Math.random() * 2400, to: 1500, q: 2 }); },
+  slam() { kt(90, { dur: 0.25, type: 'triangle', vol: 0.45, slide: 0.5 }); kn({ dur: 0.1, vol: 0.25, from: 900, to: 200, q: 0.8 }); },
+  fall() { kt(700, { dur: 0.9, type: 'triangle', vol: 0.14, slide: 0.25 }); kn({ at: 0.1, dur: 0.6, vol: 0.08, from: 2000, to: 300, q: 1 }); },
+  boom() { kt(60, { dur: 1.1, type: 'sawtooth', vol: 0.25, attack: 0.01, slide: 0.4 }); kn({ dur: 0.9, vol: 0.35, from: 2400, to: 120, q: 0.5, type: 'lowpass' }); },
+  heartbeat() { kt(60, { dur: 0.12, vol: 0.35 }); kt(55, { at: 0.18, dur: 0.14, vol: 0.28 }); },
+};
+export const CUE_NAMES = Object.keys(CUES);
+
+/** Play a shared cue (see CUES above). Silent until sound is unlocked, and while muted. */
+export function cue(name, arg) {
+  if (!ready()) return;
+  const f = CUES[name];
+  if (!f) return console.warn('audio: unknown cue', name);
+  try {
+    f(arg);
+  } catch {} // sound is best-effort
+}
+
 // ---- Ambience ---------------------------------------------------------------------
 export function ambience(name) {
   if (amb?.name === name) return;
@@ -283,7 +347,7 @@ export function ambience(name) {
   if (!name || !unlocked) return;
   const gain = ctx.createGain();
   gain.gain.value = 0.0001;
-  gain.connect(master);
+  gain.connect(fxBus);
   const nodes = [];
   if (name === 'night') {
     // Low drone with slow wobble + soft rain.
@@ -390,8 +454,14 @@ export function prepare(text, { rate = 0.95 } = {}) {
   for (const t of sentences(clean(String(text)))) kokoro.make(t, { speed: speedFor(rate), urgent: false });
 }
 
+// Effects dip to about 40% while a line plays, and come back when the narrator is done.
+function duck(on) {
+  if (fxBus) fxBus.gain.setTargetAtTime(on ? 0.4 : 1, ctx.currentTime, on ? 0.06 : 0.25);
+}
+
 async function next() {
-  if (speaking || !lines.length) return;
+  if (speaking || !lines.length) return duck(!!speaking);
+  duck(true);
   const line = lines.shift();
   const me = (speaking = { gen });
   const done = () => {
@@ -432,9 +502,10 @@ export function hush() {
   } catch {}
   speaking = null;
   window.speechSynthesis?.cancel();
+  duck(false);
 }
 
 /** Pick a random line from a list. */
 export const pick = (lines) => lines[Math.floor(Math.random() * lines.length)];
 
-export default { unlock, isUnlocked, isMuted, narratorEnabled, toggleMute, toggleNarrator, toggleNatural, naturalVoice, onNaturalVoice, sfx, ambience, say, prepare, hush, pick };
+export default { unlock, isUnlocked, isMuted, narratorEnabled, toggleMute, toggleNarrator, toggleNatural, naturalVoice, onNaturalVoice, sfx, cue, ambience, say, prepare, hush, pick };

@@ -104,7 +104,21 @@
 //       strokes?: '…',                     // ink to show (view only when locked; restores the page after a reload)
 //       locked?: true, small?: true,       // locked = just show it; small = a smaller copy
 //     },                                   // (drawn after cards; needs maxActionValue on the game, say MAX_CHARS)
-//     actions: [{ key: 'ready', label: 'Ready', style?: 'primary' | 'secondary', disabled? }], // sends { key }
+//     actions: [{ key: 'ready', label: 'Ready', style?: 'primary' | 'secondary', disabled?,
+//                 hold?: true | seconds, sub? }], // sends { key }; hold = press and keep holding to
+//                                          //   confirm (0.8 s, a fill shows progress), for moves that can't be undone
+//
+//   The new look's shared parts (public/controller/parts.js, styles in public/kit/kit.css):
+//     mode: 'turn' | 'wait',               // turn = the phone floods in your seat colour (text turns ink);
+//                                          //   wait = night blue. Leave it out for the classic dark screen.
+//     tray: {                              // what you can do this turn, as cards; sends { key, value: card.id }
+//       key: 'do', cards: [{ id, label, sub?, art?, artColor?, ok?, why?, selected? }],
+//     },                                   //   ok: false = greyed with `why` in words; drawn after the tally
+//     fan: {                               // your hand fanned along the bottom edge (drawn last)
+//       key?, cards: [{ id, label?, count?, art?, artColor?, playable?, selected? }],
+//     },                                   //   with key, a tap sends { key, value: card.id }
+//     tally.look: 'steppers',              // the tally drawn as cards: tap to add one, − under each to take
+//                                          //   one back (same actions; group.hint replaces the help line)
 //     footer: 'Waiting for 3 more…',       // small muted text
 //     timer: { left: 12, limit: 60 },       // your-turn countdown pinned at the top; turns amber, then
 //                                          // red and pulsing (with a buzz) as it runs out

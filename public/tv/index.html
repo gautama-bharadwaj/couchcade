@@ -4,10 +4,11 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Couchcade</title>
+  <link rel="stylesheet" href="/kit/kit.css" />
   <style>
     :root { color-scheme: dark; --bg: #0d0f14; --panel: rgba(20, 24, 33, .94); --line: #2a3142; --muted: #8a93a8; --ink: #f2f4f8; --accent: #ffc93c; }
     * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font-text); overflow: hidden; }
     /* The pointer hides after a few seconds without mouse movement (tv.js), so it never sits on the TV picture. */
     body.idle, body.idle * { cursor: none !important; }
     #stage { position: fixed; inset: 0; display: grid; place-items: center; }
@@ -20,7 +21,7 @@
     #lobby { padding: 6vh 5vw; gap: 4vw; background: radial-gradient(ellipse at top left, #1b2030 0%, var(--bg) 60%); overflow-y: auto; align-items: flex-start; }
     #lobby .left { flex: 1.4; display: flex; flex-direction: column; min-width: 0; }
     #lobby .right { flex: 1; display: flex; flex-direction: column; align-items: center; max-width: 420px; }
-    .logo { font-size: 4.2rem; font-weight: 900; letter-spacing: -.02em; margin: 0; }
+    .logo { font: 400 4.2rem/1.1 var(--font-display); letter-spacing: 0; margin: 0; }
     .logo span { color: var(--accent); }
     .tagline { color: var(--muted); margin: 4px 0 4vh; font-size: 1.3rem; }
     h2 { font-size: 1rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 0 0 12px; }

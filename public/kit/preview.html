@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Couchcade kit preview</title>
+  <link rel="stylesheet" href="/kit/kit.css" />
+  <style>
+    /* A page for people building games: the shared look on one screen. Open /kit/preview.html.
+       Add ?t=1.2 to freeze the animation at a time (for screenshots). */
+    body { margin: 0; padding: 24px; background: var(--plum-900); color: var(--card); font-family: var(--font-text); }
+    h1 { font: 400 40px/1 var(--font-display); margin: 0 0 16px; }
+    .row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+    canvas.tv { width: 960px; height: 540px; border-radius: 12px; background: var(--plum-800); }
+    .phone { width: 390px; height: 760px; border-radius: 36px; overflow: hidden; position: relative; box-shadow: 0 0 0 10px #000; }
+    .phone #screen { position: absolute; inset: 0; padding: 16px; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+    .phone .wrap { display: flex; flex-direction: column; gap: 12px; flex: 1; }
+    .phone .acts { display: grid; gap: 8px; margin-top: auto; }
+    .phone p { margin: 0; font-size: var(--ph-body); }
+    figcaption { margin-top: 18px; font-size: 15px; color: var(--plum-300); }
+  </style>
+</head>
+<body>
+  <h1>Kit preview</h1>
+  <div class="row">
+    <figure style="margin:0"><canvas class="tv" id="tv" width="1600" height="900"></canvas><figcaption>TV: seats, pawns and poses, the turn wave and effects</figcaption></figure>
+    <div class="phone" id="phoneTurn"></div>
+    <div class="phone" id="phoneWait"></div>
+  </div>
+  <script type="module">
+    import { SEATS, INK, CREAM, canvasFont, fontsReady } from '/kit/palette.js';
+    import { drawPawn, drawBadge, drawMark } from '/kit/pawn.js';
+    import { turnWave, burst, floatText, label, shock, ringArc } from '/kit/fx.js';
+    import { holdButton, buildTray, buildFan, buildSteppers } from '/controller/parts.js';
+
+    const NAMES = ['Mira', 'Ada', 'Cog', 'Bix', 'Juno', 'Pip', 'Rafa', 'Theo', 'Noor', 'Oli'];
+    const players = SEATS.map((s, i) => ({ name: NAMES[i], color: s.color, seat: i, host: i === 0, bot: i === 1 || i === 2 }));
+    const POSES = ['idle', 'hop', 'cheer', 'wave', 'sad', 'thinking', 'away', 'idle', 'hop', 'cheer'];
+    const frozen = new URLSearchParams(location.search).get('t');
+
+    const tv = document.getElementById('tv');
+    const c = tv.getContext('2d');
+    function draw(t) {
+      c.fillStyle = '#2b1235';
+      c.fillRect(0, 0, 1600, 900);
+      label(c, 'The cast: 10 seats, each a colour and a mark', 80, 80, { size: 34, align: 'left' });
+      players.forEach((p, i) => {
+        const x = 130 + i * 148;
+        drawPawn(c, x, 330, 150, p, { pose: POSES[i], t: t + i * 0.7, plate: i === 3 });
+        label(c, p.name, x, 375, { size: 30, font: 'display' });
+        drawMark(c, SEATS[i].mark, x, 412, 13, p.color, INK, 3);
+        label(c, SEATS[i].key, x, 446, { size: 22, color: '#c7a6cf' });
+        drawBadge(c, x, 515, 64, p);
+      });
+      // effects, looping every 3 s
+      const lt = t % 3;
+      label(c, 'Effects', 80, 600, { size: 34, align: 'left' });
+      shock(c, lt, 0.2, 260, 740, { r1: 140 });
+      burst(c, lt, 0.2, 260, 740, { n: 40, colors: [CREAM, '#ffe7a0'] });
+      floatText(c, lt, 0.4, 560, 760, '+2');
+      floatText(c, lt, 0.9, 700, 760, '−1', { loss: true });
+      ringArc(c, 900, 740, 54, 1 - lt / 3, CREAM, { lw: 10 });
+      label(c, String(Math.ceil(3 - lt)), 900, 742, { size: 48, font: 'display' });
+      // turn wave on the right, small
+      c.save();
+      c.beginPath(); c.rect(1040, 600, 480, 270); c.clip();
+      c.translate(1040, 600); c.scale(0.3, 0.3);
+      c.fillStyle = '#17473a'; c.fillRect(0, 0, 1600, 900);
+      turnWave(c, 1600, 900, lt, 0.1, players[0], { sub: 'Roll the dice', drawPawn, dur: 2.6 });
+      c.restore();
+    }
+    function loop(now) {
+      draw(frozen != null ? Number(frozen) : now / 1000);
+      if (frozen == null) requestAnimationFrame(loop);
+    }
+    fontsReady.then(() => requestAnimationFrame(loop));
+
+    // phones, built with the same parts the controller uses
+    const act = (key, value) => console.log('act', key, value);
+    const artCanvas = (w, h) => document.createElement('canvas');
+    function phone(id, p, mode, build) {
+      const host = document.getElementById(id);
+      host.style.setProperty('--pc', p.color);
+      host.style.setProperty('--pf', p.color);
+      const screen = document.createElement('div');
+      screen.id = 'screen';
+      screen.style.background = mode === 'turn' ? p.color : 'var(--night)';
+      screen.style.color = mode === 'turn' ? INK : '#f2f4f8';
+      const wrap = document.createElement('div');
+      wrap.className = 'wrap';
+      screen.append(wrap);
+      host.append(screen);
+      build(wrap, { act, art: null, artCanvas, width: 390 });
+    }
+    const h = (text) => Object.assign(document.createElement('h2'), { className: 'k-h', textContent: text });
+    const pTxt = (text) => Object.assign(document.createElement('p'), { textContent: text });
+    phone('phoneTurn', players[0], 'turn', (w, parts) => {
+      w.append(h('Your turn!'), pTxt('Pick something to do.'));
+      w.append(buildTray({ key: 'do', cards: [
+        { id: 'trail', label: 'Trail', sub: '1 wood, 1 clay' },
+        { id: 'hut', label: 'Hut', sub: '4 cards' },
+        { id: 'light', label: 'Lighthouse', ok: false, why: 'Need 2 more stone' },
+        { id: 'trade', label: 'Trade', sub: 'with anyone' },
+      ] }, parts));
+      const acts = document.createElement('div');
+      acts.className = 'acts';
+      acts.append(holdButton('Hold to end turn', { onConfirm: () => act('end') }));
+      w.append(acts);
+      w.append(buildFan({ key: 'play', cards: [
+        { id: 'a', label: 'Wood', count: 2 }, { id: 'b', label: 'Clay', count: 1 }, { id: 'c', label: 'Wool', count: 0 },
+        { id: 'd', label: 'Grain', count: 3 }, { id: 'e', label: 'Stone', count: 1, selected: true },
+      ] }, parts));
+    });
+    phone('phoneWait', players[3], 'wait', (w, parts) => {
+      w.append(h('Mira is trading'), pTxt('Make a counter-offer:'));
+      w.append(buildSteppers({ key: 'offer', groups: [
+        { id: 'give', title: 'You give', rows: [{ id: 'wood', label: '🪵', value: 1, max: 2 }, { id: 'clay', label: '🧱', value: 0, max: 1 }, { id: 'wool', label: '🐑', value: 0, max: 0 }, { id: 'grain', label: '🌾', value: 2, max: 2 }] },
+        { id: 'get', title: 'You get', rows: [{ id: 'wood', label: '🪵', value: 0 }, { id: 'clay', label: '🧱', value: 1 }, { id: 'wool', label: '🐑', value: 0 }, { id: 'grain', label: '🌾', value: 0 }] },
+      ] }, parts));
+    });
+  </script>
+</body>
+</html>
