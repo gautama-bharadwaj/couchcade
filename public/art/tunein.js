@@ -4,6 +4,9 @@
 // controller loads it for `art: 'tunein'` screens; see "Drawn art" in server/games/index.js).
 // Everything takes a canvas context and a position + size, and leaves the context as it found it.
 
+import { CREAM, INK, DISPLAY, TEXT, SEATS } from '../kit/palette.js';
+import { drawMark } from '../kit/pawn.js';
+
 const SERIF = 'Georgia, "Times New Roman", serif';
 
 /** Small deterministic random numbers, so the wood grain looks the same every frame. */
@@ -129,13 +132,13 @@ export function drawGlass(g, x, y, w, h, xOf, { glow = 0.6, numbers = true, smal
   g.lineTo(x + w - 4, y + h - 2.5);
   g.stroke();
   if (numbers) {
-    g.fillStyle = 'rgba(70,40,18,.72)';
-    // Fewer numbers on a narrow (phone) band, and none hard against the ends.
+    // The same frequencies on the TV and the phone (88 to 108), smaller on a narrow band.
+    g.fillStyle = 'rgba(70,40,18,.78)';
     const narrow = w < 600;
-    g.font = `700 ${small ? 10 : narrow ? 13 : Math.round(Math.min(20, h * 0.15))}px ${SERIF}`;
+    g.font = `700 ${small ? 10 : narrow ? 11 : Math.round(Math.min(20, h * 0.15))}px ${TEXT}`;
     g.textAlign = 'center';
     g.textBaseline = 'top';
-    for (let v = narrow ? 10 : 0; v <= (narrow ? 90 : 100); v += small ? 40 : narrow ? 20 : 10) g.fillText(String(88 + v / 5), xOf(v), y + (small ? 3 : h * 0.12));
+    for (let v = 0; v <= 100; v += small ? 20 : 10) g.fillText(String(88 + v / 5), xOf(v), y + (small ? 3 : h * 0.12));
   }
   // glare
   g.fillStyle = 'rgba(255,255,255,.22)';
@@ -163,28 +166,144 @@ export function drawGlass(g, x, y, w, h, xOf, { glow = 0.6, numbers = true, smal
   g.restore();
 }
 
-/** The red tuning needle (the crowd's average), full height of the glass, with a pointer below. */
+/** The crowd needle (everyone's average): wide cream with ink edges, full height, a pointer below. */
 export function drawNeedle(g, x, top, h, { tip = true, width = 4 } = {}) {
   g.save();
-  g.fillStyle = 'rgba(60,20,10,.3)';
+  g.fillStyle = 'rgba(29,16,32,.3)';
   g.fillRect(x - width / 2 + 2, top - 4, width, h + 8);
-  const ng = g.createLinearGradient(x - width, 0, x + width, 0);
-  ng.addColorStop(0, '#b3121a');
-  ng.addColorStop(0.5, '#ff4a3a');
-  ng.addColorStop(1, '#b3121a');
-  g.fillStyle = ng;
-  g.fillRect(x - width / 2, top - 6, width, h + 12);
+  g.fillStyle = CREAM;
+  g.strokeStyle = INK;
+  g.lineWidth = Math.max(1.5, width * 0.35);
+  g.beginPath();
+  g.rect(x - width / 2, top - 6, width, h + 12);
+  g.fill();
+  g.stroke();
   if (tip) {
-    g.fillStyle = '#e02a22';
-    g.strokeStyle = '#5a0a08';
-    g.lineWidth = Math.max(1, width * 0.3);
     g.beginPath();
-    g.moveTo(x - width * 2.6, top + h + width * 5);
-    g.lineTo(x + width * 2.6, top + h + width * 5);
+    g.moveTo(x - width * 2.4, top + h + width * 4.6);
+    g.lineTo(x + width * 2.4, top + h + width * 4.6);
     g.lineTo(x, top + h + width * 1.2);
     g.closePath();
     g.fill();
     g.stroke();
+  }
+  g.restore();
+}
+
+// ---- Zones ----------------------------------------------------------------------------------------
+
+const GOLD = { lo: '#7a4c00', mid: '#c98f1c', hi: '#ffe7a0', rim: '#4a2e00' };
+/** Zone looks, best first: crystal clear (solid bright gold), clear (stripes), crackly (dots). Never a player colour. */
+export const ZONE_LOOK = [
+  { top: GOLD.hi, bottom: '#f0c25a', pattern: 'solid' },
+  { top: '#f2c766', bottom: GOLD.mid, pattern: 'stripes' },
+  { top: '#d9a640', bottom: '#9c6a10', pattern: 'dots' },
+];
+
+/**
+ * The scoring zones around the station, on the glass (top..top+h). zones = [{ within, pts }] best first.
+ * open 0..1 sweeps them out from the station. away = -1 / 1 puts the 3 and 2 chips on that side
+ * (away from the crowd needle) or both sides when null. The station is a bold cream line with a flag.
+ */
+export function drawZones(g, xOf, station, top, h, zones, { open = 1, away = null, chips = true, chipAlpha = 1, flag = true, scale = 1, layer = 'all' } = {}) {
+  g.save();
+  const lw = Math.max(1, 2 * scale);
+  const fill = layer !== 'labels';
+  const labels = layer !== 'fill';
+  for (let i = fill ? zones.length - 1 : -1; i >= 0; i--) {
+    const look = ZONE_LOOK[i] ?? ZONE_LOOK[ZONE_LOOK.length - 1];
+    const half = zones[i].within * open;
+    const x0 = xOf(Math.max(0, station - half));
+    const x1 = xOf(Math.min(100, station + half));
+    const grad = g.createLinearGradient(0, top, 0, top + h);
+    grad.addColorStop(0, look.top);
+    grad.addColorStop(1, look.bottom);
+    g.fillStyle = grad;
+    g.fillRect(x0, top, x1 - x0, h);
+    g.save();
+    g.beginPath();
+    g.rect(x0, top, x1 - x0, h);
+    g.clip();
+    g.fillStyle = 'rgba(74,46,0,.34)';
+    g.strokeStyle = 'rgba(74,46,0,.34)';
+    if (look.pattern === 'stripes') {
+      g.lineWidth = 3 * scale;
+      for (let sx = x0 - h; sx < x1 + h; sx += 10 * scale) {
+        g.beginPath();
+        g.moveTo(sx, top + h);
+        g.lineTo(sx + h, top);
+        g.stroke();
+      }
+    } else if (look.pattern === 'dots') {
+      const step = 9 * scale;
+      for (let yy = top + step / 2, row = 0; yy < top + h; yy += step, row++) {
+        for (let xx = x0 + (row % 2 ? step / 2 : 0); xx < x1; xx += step) {
+          g.beginPath();
+          g.arc(xx, yy, 1.8 * scale, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+    g.restore();
+    g.strokeStyle = GOLD.rim;
+    g.lineWidth = lw;
+    g.beginPath();
+    g.moveTo(x0, top);
+    g.lineTo(x0, top + h);
+    g.moveTo(x1, top);
+    g.lineTo(x1, top + h);
+    g.stroke();
+  }
+  if (fill) {
+    // the station: a bold cream line with ink edges
+    const sw = 6 * scale;
+    g.fillStyle = CREAM;
+    g.strokeStyle = INK;
+    g.lineWidth = lw;
+    g.beginPath();
+    g.rect(xOf(station) - sw / 2, top - 4 * scale, sw, h + 8 * scale);
+    g.fill();
+    g.stroke();
+  }
+  if (flag && labels) {
+    g.font = `700 ${Math.round(17 * scale)}px ${TEXT}`;
+    const tw = g.measureText('STATION').width + 14 * scale;
+    const fx = Math.min(xOf(100) - tw, Math.max(xOf(0), xOf(station) + 4 * scale));
+    g.fillStyle = INK;
+    g.beginPath();
+    g.roundRect(fx, top + 6 * scale, tw, 24 * scale, 4 * scale);
+    g.fill();
+    g.fillStyle = CREAM;
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.fillText('STATION', fx + 7 * scale, top + 18.5 * scale);
+  }
+  if (chips && labels && open > 0.6) {
+    g.globalAlpha = chipAlpha;
+    const cw = 26 * scale;
+    const ch = 36 * scale;
+    const cy = top + h - ch - 8 * scale;
+    const chip = (x, pts) => {
+      g.fillStyle = INK;
+      g.beginPath();
+      g.roundRect(x - cw / 2, cy, cw, ch, 6 * scale);
+      g.fill();
+      g.fillStyle = CREAM;
+      g.font = `400 ${Math.round(26 * scale)}px ${DISPLAY}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(String(pts), x, cy + ch / 2 + 2 * scale);
+    };
+    // Each number sits in its own band, on the side away from the crowd (both sides with no crowd).
+    zones.forEach((z, i) => {
+      const mid = i === 0 ? z.within / 2 : (zones[i - 1].within + z.within) / 2;
+      const sides = i === 0 ? [away || 1] : away ? [away] : [-1, 1];
+      for (const side of sides) {
+        const v = Math.max(0, Math.min(100, station + side * mid));
+        if (i === 0 || (v >= 1 && v <= 99)) chip(xOf(v), z.pts);
+      }
+    });
+    g.globalAlpha = 1;
   }
   g.restore();
 }
@@ -231,11 +350,16 @@ export function dialFace(g, x, y, w, h, xOf) {
   drawWood(g, x - 6, y - 6, w + 12, h + 12, 14, 5);
   drawGlass(g, x, y, w, h, xOf, { small: h < 60, glow: 0.7 });
 }
-export function dialNeedle(g, x, top, h) {
-  drawNeedle(g, x, top, h, { width: 4, tip: h > 50 });
+/** The DJ's zones on the phone: the same gold steps as the TV. */
+export function dialZones(g, xOf, target, top, h, zones) {
+  drawZones(g, xOf, target, top, h, zones ?? [{ within: 3, pts: 4 }, { within: 8, pts: 3 }, { within: 13, pts: 2 }], { scale: h < 60 ? 0.45 : 0.6, flag: h >= 60, chips: false });
 }
-export function dialPin(g, x, top, color) {
-  drawTab(g, x, top - 11, 6, color, null, top + 2);
+export function dialNeedle(g, x, top, h) {
+  drawNeedle(g, x, top, h, { width: 5, tip: h > 50 });
+}
+export function dialPin(g, x, top, color, p) {
+  drawTab(g, x, top - 11, 7, color, null, top + 2);
+  if (p?.seat != null) drawMark(g, SEATS[p.seat % SEATS.length]?.mark, x, top - 11, 3.4, INK, null, 0);
 }
 /** Your own needle on the phone: a brass pointer with a knob in your color. */
 export function dialMine(g, x, top, h, color) {

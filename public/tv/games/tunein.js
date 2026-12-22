@@ -1,26 +1,35 @@
-// Tune In TV: an old walnut valve radio on a shelf. The backlit glass band runs between the card's
-// two ideas; brass-stemmed tabs above it are each Listener's needle, the red needle is their
-// average, and the tuning knob turns with it. All the drawn pieces are in public/art/tunein.js.
+// Tune In TV: a late-night radio show. An indigo studio wall, one big walnut radio with an amber
+// glass band (the frequency numbers 88 to 108), speakers at both ends and a knob that turns with
+// the crowd. Above the glass each Listener's pawn rides their needle; the cream Crowd needle is
+// their average. The HUD is the DJ's booth card, the clue card (with the clock) and the crew meter,
+// and the players sit in a strip along the bottom. Drawn pieces are in public/art/tunein.js and the
+// shared kit (public/kit/).
 //
-// Things that happen get a little show: each new DJ gets a card that slides in, the radio warms up
-// at the start of a turn, the ON AIR lamp lights and the clue types itself out. At the reveal the
-// glass fills with static, then the station and its zones sweep open, the magic eye closes as far as
-// the signal is good, notes (or sparks) pour out of the speaker, and the points fly to the players.
+// Moments: the turn wave for each new DJ, the clue typing itself out, then the signal lock: static
+// floods the glass, the gold zones sweep open from the station, the result lands on the clue card,
+// notes (or sparks) pour out of the speakers and the points fly from each needle to its player.
 
-import { text } from './util.js';
-import { drawBars, drawCheck, drawGlass, drawGrille, drawKnob, drawMagicEye, drawMic, drawNeedle, drawNote, drawOnAir, drawRadio, drawTab, drawWood, rng } from '../../art/tunein.js';
+import { drawGlass, drawGrille, drawKnob, drawMagicEye, drawMic, drawNeedle, drawNote, drawWood, drawZones } from '../../art/tunein.js';
+import { drawPawn } from '../../kit/pawn.js';
+import { withSeat, INK, CREAM, PLATFORM, canvasFont } from '../../kit/palette.js';
+import { turnWave, slab, label, ringArc } from '../../kit/fx.js';
 
-const BX0 = 170; // band 0..100 maps to BX0..BX1
-const BX1 = 1430;
-const GY0 = 372; // glass top / bottom
-const GY1 = 508;
-const CAB = { x: 90, y: 296, w: 1420, h: 364 };
+const BX0 = 250; // band 0..100 maps to BX0..BX1
+const BX1 = 1350;
+const GY0 = 318; // glass top / bottom
+const GY1 = 456;
+const CAB = { x: 80, y: 250, w: 1440, h: 372 };
 const REVEAL_DELAY = 1500; // ms of static before the station shows
+const LAND_AT = 2.0; // seconds after the reveal that points land
 const xOf = (v) => BX0 + ((BX1 - BX0) * v) / 100;
-const ZONE_COLORS = ['#ff5a5f', '#ff9a4a', '#ffd166']; // crystal clear, clear, crackly
-const SERIF = 'Georgia, "Times New Roman", serif';
-const GOLD = '#ffd27a';
-const PLAYER_Y = 776;
+const GOLD = '#c98f1c';
+const MUTED = '#5c4a5e'; // secondary text on cream
+const STRIP = { y: 664, h: 186 };
+const T = { pick: 25, clue: 75, tune: 60 }; // the phase clocks in server/games/tunein.js
+
+const plain = (name) => String(name ?? '').replace(/ \(bot\)$/, '');
+const ease = (q) => 1 - (1 - q) ** 3;
+const clamp01 = (q) => Math.max(0, Math.min(1, q));
 
 let shown = 50; // crowd needle as drawn, eased toward the real one
 let lastNow = 0;
@@ -31,27 +40,25 @@ let announced = 0; // the turn whose DJ the narrator last announced
 let turnAt = 0; // when this turn started (the radio warms up)
 let clueAt = 0; // when the clue arrived (it types itself out)
 let lastClue = null;
-let banner = null; // { name, color, at }
-let bannerTurn = { turn: 0, left: null }; // the turn whose card has shown (or is waiting for the clock)
-let notes = []; // things floating out of the speaker: { x, y, vx, vy, at, life, color, kind, size }
+let wave = null; // { id, at, turn }
+let waveTurn = { turn: 0, left: null }; // the turn whose wave has shown (or is waiting for the clock)
+let notes = []; // things floating out of the speakers: { x, y, vx, vy, at, life, color, kind, size }
 let emitted = -1; // the reveal seq that has sent its notes
 let bgCache = null;
-
-const ease = (q) => 1 - (1 - q) ** 3;
-const clamp01 = (q) => Math.max(0, Math.min(1, q));
 
 export default {
   drawRules, // the how-to-play pictures; the steps themselves are in server/games/tunein.js
 
   onSnapshot(prev, s, audio) {
     const { sfx, say, pick } = audio;
-    const nameOf = (id) => s.players.find((p) => p.id === id)?.name ?? 'Someone';
+    const cue = audio.cue ?? (() => {});
+    const nameOf = (id) => plain(s.players.find((p) => p.id === id)?.name ?? 'Someone');
     // The how-to-play intro pauses snapshots, so announce each DJ the first time we see their turn.
     if (s.turn < announced) announced = 0; // a new game
     if (s.phase === 'pick' && s.turn !== announced) {
       announced = s.turn;
       if (s.turn === 1) sfx.static(0.8);
-      sfx.chime();
+      cue('turn');
       say(s.turn === 1 ? `${nameOf(s.dj)} is the first DJ.` : pick([`${nameOf(s.dj)} is the DJ.`, `Over to ${nameOf(s.dj)}.`, `${nameOf(s.dj)}, you're on the air.`]), { delay: 0.3 });
     }
     if (!prev) return;
@@ -59,21 +66,24 @@ export default {
       sfx.jingle();
       say(`From ${s.card[0]} to ${s.card[1]}. The clue is: ${s.clue}.`, { delay: 0.4, interrupt: true });
     }
-    if (s.locked.length > prev.locked.length) sfx.click();
-    if (s.phase === 'tune' && s.left !== prev.left && s.left <= 5 && s.left > 0) sfx.tick();
+    if (s.locked.length > prev.locked.length) cue('pop');
+    if (s.phase === 'tune' && s.left !== prev.left && s.left <= 5 && s.left > 0) cue('tick');
     if (s.phase === 'reveal' && prev.phase !== 'reveal' && s.reveal) {
       sfx.static(REVEAL_DELAY / 1000);
       const r = s.reveal;
       setTimeout(() => {
         sfx.tuneIn();
         if (r.pts === 4) {
-          setTimeout(() => sfx.fanfare(), 500);
+          setTimeout(() => cue('fanfare'), 500);
           say(pick(['Crystal clear!', 'Dead on. Crystal clear!', 'Perfect reception!']), { delay: 0.6 });
-        } else if (r.pts > 0) say(`${r.zone}. ${r.pts} points.`, { delay: 0.6 });
-        else {
-          setTimeout(() => sfx.sadTrombone(), 500);
+        } else if (r.pts > 0) {
+          setTimeout(() => cue('success'), 400);
+          say(`${r.zone}. ${r.pts} points.`, { delay: 0.6 });
+        } else {
+          setTimeout(() => cue('fail'), 500);
           say(pick(['Nothing but static.', 'Lost the signal!', 'Way off the dial.']), { delay: 0.6 });
         }
+        if (r.pts || r.rows?.some((x) => x.pts)) setTimeout(() => cue('coin'), LAND_AT * 1000);
       }, REVEAL_DELAY);
     }
   },
@@ -81,18 +91,20 @@ export default {
   draw(ctx, { cur: s, arena, now }) {
     const W = arena.w;
     const H = arena.h;
+    const t = now / 1000;
     const dt = Math.min(0.1, (now - (lastNow || now)) / 1000);
     lastNow = now;
-    const byId = new Map(s.players.map((p) => [p.id, p]));
+    const players = s.players.map((p) => withSeat({ ...p, name: plain(p.name) }));
+    const byId = new Map(players.map((p) => [p.id, p]));
     const dj = byId.get(s.dj);
-    // A card for each new DJ, once the turn's clock starts (it stands still under the rules).
+    // The turn wave for each new DJ, once the turn's clock starts (it stands still under the rules).
     // Done here, not in onSnapshot, which only runs once sound is on.
-    if (s.turn < bannerTurn.turn) bannerTurn = { turn: 0, left: null };
-    if (s.phase === 'pick' && s.turn !== bannerTurn.turn) {
-      if (bannerTurn.left == null || bannerTurn.pending !== s.turn) bannerTurn = { turn: bannerTurn.turn, left: s.left, pending: s.turn };
-      else if (s.left !== bannerTurn.left) {
-        bannerTurn = { turn: s.turn, left: null };
-        banner = { name: dj?.name ?? 'Someone', color: dj?.color ?? '#fff', at: now };
+    if (s.turn < waveTurn.turn) waveTurn = { turn: 0, left: null };
+    if (s.phase === 'pick' && s.turn !== waveTurn.turn) {
+      if (waveTurn.left == null || waveTurn.pending !== s.turn) waveTurn = { turn: waveTurn.turn, left: s.left, pending: s.turn };
+      else if (s.left !== waveTurn.left) {
+        waveTurn = { turn: s.turn, left: null };
+        wave = dj ? { id: dj.id, at: now, turn: s.turn } : null;
         turnAt = now;
       }
     }
@@ -111,37 +123,10 @@ export default {
 
     ctx.drawImage(background(W, H), 0, 0, W, H);
 
-    // ---- Header ----
-    drawRadio(ctx, 128, 92, 70);
-    serif(ctx, 'TUNE IN', 182, 108, 44, GOLD);
-    if (dj) {
-      drawMic(ctx, 116, 158, 40, dj.color);
-      text(ctx, `${dj.name} is the DJ`, 146, 168, { size: 28, weight: 800, align: 'left', color: dj.color });
-    }
-    if (s.turn > 0) text(ctx, `Turn ${s.turn} of ${s.turns}`, 1510, 76, { size: 24, weight: 700, align: 'right', color: '#b8a99a' });
-    crewMeter(ctx, s, 1510, 128, revealed ? rt : -1);
-
-    // The clue, typed out under a lit ON AIR lamp.
-    drawOnAir(ctx, 800, 74, 150, 44, s.clue ? 0.75 + 0.25 * Math.sin(now / 260) : 0);
-    if (s.clue) {
-      const shownChars = Math.max(1, Math.floor((now - clueAt) / 45));
-      const full = `“${s.clue}”`;
-      ctx.font = `italic 900 76px ${SERIF}`;
-      const size = Math.min(76, (76 * 1080) / Math.max(1, ctx.measureText(full).width));
-      const part = full.slice(0, shownChars);
-      ctx.font = `italic 900 ${size}px ${SERIF}`;
-      const fullW = ctx.measureText(full).width;
-      ctx.fillStyle = '#fbf1dc';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'alphabetic';
-      ctx.shadowColor = 'rgba(255,190,120,.35)';
-      ctx.shadowBlur = 18;
-      ctx.fillText(part, 800 - fullW / 2, 250);
-      ctx.shadowBlur = 0;
-    } else if (s.phase === 'pick' || s.phase === 'clue') {
-      const wait = s.phase === 'pick' ? 'Picking a card' : 'Thinking of a clue';
-      text(ctx, wait + '.'.repeat(Math.floor(now / 400) % 4), W / 2, 238, { size: 38, weight: 700, color: '#b8a99a' });
-    }
+    // ---- HUD: the DJ's booth, the clue card, the crew meter ----
+    djBooth(ctx, s, dj, t);
+    clueCard(ctx, s, dj, now, { revealed, rt, pts });
+    crewMeter(ctx, s, revealed ? rt : -1);
 
     // ---- The radio ----
     if (s.crowd != null) shown += (s.crowd - shown) * Math.min(1, dt * 7);
@@ -149,250 +134,414 @@ export default {
     const warm = clamp01((now - turnAt) / 1500);
     radio(ctx, s, now, { warm, sinceReveal, revealed, rt, pts });
 
-    // Listener tabs above the glass, stacked when they're close.
+    // Listener pawns ride their needles above the glass, in up to three lanes when they crowd together.
     const listeners = s.needles.filter((n) => n.id !== s.dj).sort((a, b) => a.value - b.value);
     const placed = [];
     const tabPos = new Map();
     for (const n of listeners) {
       const x = xOf(n.value);
       let level = 0;
-      while (placed.some((p) => p.level === level && Math.abs(p.x - x) < 36)) level++;
+      while (level < 2 && placed.some((p) => p.level === level && Math.abs(p.x - x) < 50)) level++;
       placed.push({ x, level });
-      const y = GY0 - 40 - level * 34;
+      const y = GY0 - 12 - level * 46;
       const p = byId.get(n.id);
-      drawTab(ctx, x, y + Math.sin(now / 400 + x) * 1.5, 16, p?.color ?? '#888', (p?.name ?? '?').charAt(0).toUpperCase(), GY0 - 6);
-      if (s.locked.includes(n.id)) drawCheck(ctx, x + 17, y - 12, 18);
-      tabPos.set(n.id, [x, y]);
+      if (!p) continue;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, GY1);
+      ctx.stroke();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x - 2, y, 4, GY1 - y);
+      drawPawn(ctx, x, y, 46, p, { t: t + x / 97, pose: revealed && rt > LAND_AT && pts ? 'cheer' : 'idle', shadow: false });
+      if (s.locked.includes(n.id)) lockChip(ctx, x + 20, y - 38);
+      tabPos.set(n.id, [x, y - 24]);
     }
 
-    // Crowd needle, eased.
-    if (s.crowd != null) drawNeedle(ctx, xOf(shown), GY0, GY1 - GY0, { width: 6 });
+    // The crowd needle, eased, with its tag under the glass.
+    if (s.crowd != null) {
+      const cx = xOf(shown);
+      drawNeedle(ctx, cx, GY0, GY1 - GY0, { width: 7 });
+      tag(ctx, 'Crowd', cx, GY1 + 46);
+    }
+    // The zone numbers and the STATION flag sit above every needle, so they always read.
+    if (revealed) {
+      const away = s.crowd != null ? (s.crowd >= s.station ? -1 : 1) : null;
+      drawZones(ctx, xOf, s.station, GY0 + 3, GY1 - GY0 - 6, s.zones, { open: ease(clamp01(rt / 0.6)), away, layer: 'labels', chipAlpha: clamp01((rt - 0.4) * 3) });
+    }
 
-    // Notes or sparks out of the speaker.
     drawNotes(ctx, now);
 
-    // ---- Status line + timer ----
-    const status = {
-      pick: '',
-      clue: '',
-      tune: 'Drag your needle on your phone. Talk it out!',
-      reveal: revealed ? `${s.reveal.zone}! The crew scores ${pts}` : 'Searching for the station…',
-    }[s.phase];
-    text(ctx, status, 90, 722, { size: 28, weight: 800, align: 'left', color: s.phase === 'reveal' && revealed ? (ZONE_COLORS[4 - pts] ?? '#b8a99a') : '#ffc93c' });
-    if (s.phase !== 'reveal') {
-      const f = clamp01(s.left / ({ pick: 25, clue: 75, tune: 60 }[s.phase] ?? 60));
-      ctx.save();
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = 'rgba(255,255,255,.1)';
-      ctx.beginPath();
-      ctx.arc(1488, 712, 20, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = s.left <= 5 ? '#ff8c8c' : GOLD;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(1488, 712, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f);
-      ctx.stroke();
-      ctx.restore();
-      text(ctx, `${s.left}`, 1488, 720, { size: 20, weight: 900, color: s.left <= 5 ? '#ff8c8c' : '#f2f4f8' });
-    }
-
-    // ---- Players, in seat order ----
-    const n = s.players.length;
-    // 9 or 10 players get narrow cards: the name takes the top line, the score drops below it
-    // and the notes shrink to their icons.
-    const narrow = n > 8;
-    const cw = narrow ? 1472 / n : Math.min(260, 1420 / n);
+    // ---- Players, in seat order along the bottom ----
     const gained = new Map((s.reveal?.rows ?? []).map((r) => [r.id, r.pts]));
     if (s.reveal) gained.set(s.dj, s.reveal.pts);
-    const landAt = 2.0; // seconds after the reveal that points land
-    s.players.forEach((p, i) => {
-      const x = (narrow ? 70 : 90) + i * cw;
-      const y = PLAYER_Y;
-      const g = gained.get(p.id) ?? 0;
-      const land = revealed && g ? rt - landAt : -1;
-      const flash = land >= 0 && land < 0.6 ? 1 - land / 0.6 : 0;
-      ctx.globalAlpha = p.connected ? 1 : 0.45;
-      ctx.fillStyle = flash ? `rgba(255,210,122,${0.1 + flash * 0.3})` : p.id === s.dj ? 'rgba(255,230,190,.1)' : 'rgba(0,0,0,.3)';
-      ctx.beginPath();
-      ctx.roundRect(x, y - 38, cw - 12, 76, 14);
-      ctx.fill();
-      ctx.strokeStyle = p.id === s.dj ? 'rgba(232,200,120,.7)' : 'rgba(232,200,120,.18)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      drawTab(ctx, x + 26, y - 6, 13, p.color, p.name.charAt(0).toUpperCase());
-      const nameSize = narrow ? 21 : 23;
-      ctx.font = `700 ${nameSize}px system-ui, -apple-system, sans-serif`;
-      text(ctx, fit(ctx, p.name, narrow ? cw - 64 : cw - 112), x + 48, y + 2, { size: nameSize, weight: 700, align: 'left' });
-      const shownScore = revealed && land < 0 && g ? p.score - g : p.score;
-      const bump = land >= 0 && land < 0.3 ? 1 + 0.35 * Math.sin((land / 0.3) * Math.PI) : 1;
-      if (narrow) serif(ctx, String(shownScore), x + cw - 24, y + 24 * bump, 26 * bump, GOLD, 'right');
-      else serif(ctx, String(shownScore), x + cw - 26, y + 10 * bump, 32 * bump, GOLD, 'right');
-      let note = '';
-      if (p.id === s.dj) {
-        drawMic(ctx, x + 56, y + 22, 18, p.color);
-        note = revealed && land >= 0 ? `DJ +${s.reveal.pts}` : 'DJ';
-        if (!narrow) text(ctx, note, x + 70, y + 28, { size: 17, weight: 800, align: 'left', color: '#b8a99a' });
-      } else {
-        if (s.phase === 'tune') note = s.locked.includes(p.id) ? 'locked in' : s.needles.some((q) => q.id === p.id) ? 'tuning…' : '';
-        else if (revealed && land >= 0 && g) note = `+${g}`;
-        if (note === 'locked in') drawCheck(ctx, x + 56, y + 22, 16);
-        if (narrow && note === 'tuning…') note = '…';
-        if (!(narrow && note === 'locked in')) text(ctx, note, x + (note === 'locked in' ? 70 : 48), y + 28, { size: 17, weight: 800, align: 'left', color: note.startsWith('+') ? GOLD : '#b8a99a' });
-      }
-      ctx.globalAlpha = 1;
+    playerStrip(ctx, s, players, t, { revealed, rt, gained, tabPos });
 
-      // Points fly from the needle (or the speaker, for the DJ) down to the player.
-      if (revealed && g && land < 0) {
-        const from = p.id === s.dj ? [800, 600] : tabPos.get(p.id);
-        if (from) {
-          const pop = clamp01((rt - 0.7) * 5);
-          const q = clamp01((rt - 1.3) / 0.7);
-          const e = ease(q);
-          const ex = x + cw - 40;
-          const ey = y - 34;
-          const bx = from[0] + (ex - from[0]) * e;
-          const by = from[1] - 30 + (ey - from[1] + 30) * e - Math.sin(q * Math.PI) * 90;
-          if (pop > 0) badge(ctx, bx, by, `+${g}`, p.color, 0.6 + 0.4 * pop);
-        }
-      }
-    });
-
-    text(ctx, 'Crystal clear 4 · Clear 3 · Crackly 2 · the crew shares the points, your own needle scores for you', W / 2, 850, { size: 19, weight: 600, color: '#8a7a6e' });
-
-    // ---- New DJ card ----
-    if (banner) {
-      const t = (now - banner.at) / 1000;
-      if (t > 2.6) banner = null;
-      else djCard(ctx, banner, t);
+    // ---- The turn wave ----
+    if (wave) {
+      const p = byId.get(wave.id);
+      if (!p || !turnWave(ctx, W, H, t, wave.at / 1000, p, { title: `${p.name} is the DJ`, sub: `Turn ${wave.turn} of ${s.turns}`, drawPawn })) wave = null;
     }
   },
 };
+
+// ---- HUD ------------------------------------------------------------------------------------------
+
+/** Top left: the DJ's booth card, flooded in their seat colour. */
+function djBooth(ctx, s, dj, t) {
+  const [x, y, w, h] = [80, 44, 380, 120];
+  if (!dj) {
+    slab(ctx, x, y, w, h, 18, 'rgba(18,10,24,.82)', { lip: 4 });
+    label(ctx, 'Tune In', x + w / 2, y + h / 2, { size: 44, font: 'display', color: CREAM });
+    return;
+  }
+  slab(ctx, x, y, w, h, 18, dj.color, { lip: 6, stroke: INK, lw: 3 });
+  drawPawn(ctx, x + 62, y + h - 16, 84, dj, { t, pose: s.phase === 'clue' ? 'thinking' : 'idle', plate: true });
+  label(ctx, `${dj.name} is the DJ`, x + 122, y + 46, { size: 32, font: 'display', color: INK, align: 'left', maxW: w - 140 });
+  label(ctx, `Turn ${s.turn} of ${s.turns}`, x + 122, y + 88, { size: 22, color: INK, align: 'left' });
+  // ON AIR chip: lit (ink) once the clue is out, an outline before.
+  const lit = !!s.clue;
+  ctx.save();
+  ctx.font = canvasFont('text', 18, 700);
+  const cw = ctx.measureText('ON AIR').width + 20;
+  const cx = x + w - cw - 16;
+  const cy = y + 74;
+  ctx.beginPath();
+  ctx.roundRect(cx, cy, cw, 28, 8);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = INK;
+  if (lit) {
+    ctx.fillStyle = INK;
+    ctx.fill();
+  }
+  ctx.stroke();
+  ctx.restore();
+  label(ctx, 'ON AIR', cx + cw / 2, cy + 15, { size: 18, color: lit ? CREAM : INK });
+}
+
+/** Top middle: the clue (typed out), what's happening before it, the result after it, and the clock. */
+function clueCard(ctx, s, dj, now, { revealed, rt, pts }) {
+  const [x, y, w, h] = [480, 44, 660, 120];
+  const t = now / 1000;
+  const stamp = revealed ? ease(clamp01(rt / 0.35)) : 0;
+  slab(ctx, x, y, w, h, 18, CREAM, { lip: 6, stroke: INK, lw: 3 });
+  const name = dj?.name ?? 'The DJ';
+  const textW = w - (s.phase === 'reveal' ? 48 : 140);
+  if (revealed) {
+    const word = s.reveal.zone;
+    const big = pts ? `${word}! +${pts}` : 'Static… +0';
+    label(ctx, s.clue ? `“${s.clue}”` : '', x + 24, y + 30, { size: 20, color: MUTED, align: 'left', maxW: textW });
+    ctx.save();
+    const k = 1.25 - 0.25 * stamp;
+    ctx.translate(x + 24, y + 78);
+    ctx.scale(k, k);
+    ctx.globalAlpha = stamp;
+    label(ctx, big, 0, 0, { size: 48, font: 'display', color: INK, align: 'left', maxW: textW / k });
+    ctx.restore();
+    label(ctx, 'for the crew', x + w - 24, y + 96, { size: 20, color: MUTED, align: 'right', alpha: stamp });
+  } else if (s.clue) {
+    label(ctx, `${name}’s clue`, x + 24, y + 30, { size: 20, color: MUTED, align: 'left' });
+    const full = `“${s.clue}”`;
+    const part = full.slice(0, Math.max(1, Math.floor((now - clueAt) / 45)));
+    label(ctx, s.phase === 'reveal' ? 'Everyone’s in…' : part, x + 24, y + 80, { size: 52, font: 'display', color: INK, align: 'left', maxW: textW });
+  } else {
+    const doing = s.phase === 'pick' ? `${name} is picking a band` : `${name} is thinking of a clue`;
+    label(ctx, 'Coming up', x + 24, y + 30, { size: 20, color: MUTED, align: 'left' });
+    label(ctx, doing + '.'.repeat(Math.floor(now / 400) % 4), x + 24, y + 80, { size: 34, font: 'display', color: MUTED, align: 'left', maxW: textW });
+  }
+  // The clock: one ring, shared with the phones' timers.
+  if (s.phase !== 'reveal' && T[s.phase]) {
+    const f = clamp01(s.left / T[s.phase]);
+    const low = s.phase === 'tune' && s.left <= 10;
+    const cx = x + w - 62;
+    const cy = y + h / 2;
+    const pulse = low ? 1 + 0.06 * Math.sin(t * 12) : 1;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pulse, pulse);
+    ctx.fillStyle = low ? INK : 'rgba(29,16,32,.08)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ringArc(ctx, 0, 0, 36, f, low ? CREAM : INK, { lw: 7, track: 'rgba(29,16,32,.15)' });
+    label(ctx, String(s.left), 0, 3, { size: 34, font: 'display', color: low ? CREAM : INK });
+    ctx.restore();
+  }
+}
+
+/** Top right: the crew score out of the most it could be, and one slot per turn. */
+function crewMeter(ctx, s, rt) {
+  const [x, y, w, h] = [1160, 44, 360, 120];
+  const pts = s.reveal?.pts ?? 0;
+  const landed = rt >= LAND_AT || rt < 0;
+  const crew = landed ? s.crew : s.crew - pts;
+  const bump = rt >= LAND_AT && rt < LAND_AT + 0.3 ? 1 + 0.3 * Math.sin(((rt - LAND_AT) / 0.3) * Math.PI) : 1;
+  slab(ctx, x, y, w, h, 18, 'rgba(18,10,24,.85)', { lip: 4 });
+  ctx.save();
+  ctx.translate(x + 22, y + 44);
+  ctx.scale(bump, bump);
+  label(ctx, String(crew), 0, 0, { size: 46, font: 'display', color: CREAM, align: 'left' });
+  ctx.restore();
+  ctx.font = canvasFont('display', 46);
+  const nw = ctx.measureText(String(crew)).width;
+  label(ctx, `crew score · of ${s.maxCrew}`, x + 34 + nw, y + 46, { size: 20, color: PLATFORM.plum300, align: 'left' });
+  const n = Math.max(1, s.turns);
+  const gap = 4;
+  const sw = Math.min(32, (w - 44 - gap * (n - 1)) / n);
+  const hist = s.history;
+  for (let i = 0; i < n; i++) {
+    const sx = x + 22 + i * (sw + gap);
+    const sy = y + 76;
+    const p = i < hist.length && !(i === hist.length - 1 && s.phase === 'reveal' && !landed) ? hist[i] : null;
+    ctx.beginPath();
+    ctx.roundRect(sx, sy, sw, 30, 5);
+    if (p == null) {
+      ctx.strokeStyle = i === s.turn - 1 ? CREAM : 'rgba(255,246,234,.25)';
+      ctx.lineWidth = i === s.turn - 1 ? 2.5 : 1.5;
+      ctx.stroke();
+      continue;
+    }
+    const g = ctx.createLinearGradient(0, sy, 0, sy + 30);
+    g.addColorStop(0, p ? '#ffe7a0' : '#5c5257');
+    g.addColorStop(1, p ? GOLD : '#3a3238');
+    ctx.fillStyle = g;
+    ctx.fill();
+    if (sw >= 18) label(ctx, String(p), sx + sw / 2, sy + 17, { size: Math.min(20, sw * 0.7), font: 'display', color: p ? INK : CREAM });
+  }
+}
+
+// ---- Players ------------------------------------------------------------------------------------
+
+function playerStrip(ctx, s, players, t, { revealed, rt, gained, tabPos }) {
+  const n = players.length;
+  const gap = 12;
+  const cw = Math.min(200, (1440 - gap * (n - 1)) / n);
+  const x0 = 800 - (n * cw + (n - 1) * gap) / 2;
+  const { y, h } = STRIP;
+  players.forEach((p, i) => {
+    const x = x0 + i * (cw + gap);
+    const isDj = p.id === s.dj;
+    const g = gained.get(p.id) ?? 0;
+    const land = revealed && g ? rt - LAND_AT : -1;
+    const dim = p.connected ? 0 : 0.6;
+    slab(ctx, x, y, cw, h, 16, isDj ? p.color : 'rgba(18,10,24,.82)', { lip: 4, stroke: isDj ? INK : null, lw: 3 });
+    const pose = !p.connected ? 'away' : land >= 0 ? 'cheer' : isDj && s.phase === 'clue' ? 'thinking' : 'idle';
+    drawPawn(ctx, x + cw / 2, y + 104, Math.min(78, cw * 0.55), p, { t: t + i * 0.37, pose, plate: true, dim });
+    const ink = isDj ? INK : CREAM;
+    label(ctx, p.name, x + cw / 2, y + 132, { size: n > 8 ? 20 : 22, font: 'display', color: ink, maxW: cw - 14 });
+    let note = '';
+    if (isDj) note = land >= 0 ? `DJ +${g}` : s.phase === 'pick' ? 'DJ · picking' : s.phase === 'clue' ? 'DJ · thinking' : 'DJ';
+    else if (land >= 0) note = `+${g}`;
+    else if (s.phase === 'tune') note = s.locked.includes(p.id) ? 'locked in' : s.needles.some((q) => q.id === p.id) ? 'tuning' : 'listening';
+    else if (s.phase === 'pick' || s.phase === 'clue') note = 'listening';
+    if (n > 8 && note.startsWith('DJ · ')) note = 'DJ';
+    label(ctx, note, x + cw / 2, y + 162, { size: 18, color: isDj ? INK : land >= 0 ? '#ffe7a0' : PLATFORM.plum300, maxW: cw - 10 });
+    if (!isDj && s.phase === 'tune' && !s.locked.includes(p.id) && s.left <= 10 && s.needles.some((q) => q.id === p.id)) {
+      // hazard ring: still tuning in the last ten seconds
+      ctx.save();
+      ctx.setLineDash([10, 8]);
+      ctx.lineDashOffset = -t * 30;
+      ctx.strokeStyle = '#ffe7a0';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(x - 3, y - 3, cw + 6, h + 6, 18);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // score badge (ticks up when the points land)
+    const shownScore = revealed && land < 0 && g ? p.score - g : p.score;
+    const bump = land >= 0 && land < 0.3 ? 1 + 0.35 * Math.sin((land / 0.3) * Math.PI) : 1;
+    const bx = x + cw - 24;
+    const by = y + 24;
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.scale(bump, bump);
+    ctx.fillStyle = CREAM;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    label(ctx, String(shownScore), 0, 2, { size: 22, font: 'display', color: INK });
+    ctx.restore();
+
+    // Points fly from the needle (or the speaker, for the DJ) down to the player.
+    if (revealed && g && land < 0) {
+      const from = isDj ? [800, 540] : tabPos.get(p.id);
+      if (from) {
+        const pop = clamp01((rt - 0.7) * 5);
+        const q = clamp01((rt - 1.3) / 0.7);
+        const e = ease(q);
+        const fx = from[0] + (bx - from[0]) * e;
+        const fy = from[1] - 30 + (by - from[1] + 30) * e - Math.sin(q * Math.PI) * 90;
+        if (pop > 0) pointsBadge(ctx, fx, fy, `+${g}`, p.color, 0.6 + 0.4 * pop);
+      }
+    }
+  });
+}
+
+function pointsBadge(ctx, x, y, str, color, scale) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = CREAM;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(-36, -24, 72, 48, 24);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(-31, -19, 62, 38, 19);
+  ctx.stroke();
+  label(ctx, str, 0, 2, { size: 30, font: 'display', color: INK });
+  ctx.restore();
+}
+
+/** A small ink padlock chip by a locked pawn. */
+function lockChip(ctx, x, y) {
+  ctx.save();
+  ctx.fillStyle = INK;
+  ctx.strokeStyle = CREAM;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = CREAM;
+  ctx.fillRect(x - 5, y - 2, 10, 7);
+  ctx.strokeStyle = CREAM;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y - 2, 3.5, Math.PI, 0);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** A cream pill tag with ink text, pointing up at (x, y - h / 2). */
+function tag(ctx, str, x, y) {
+  ctx.save();
+  ctx.font = canvasFont('text', 20, 700);
+  const w = ctx.measureText(str).width + 24;
+  const bx = Math.max(CAB.x + 30, Math.min(CAB.x + CAB.w - 30 - w, x - w / 2));
+  ctx.fillStyle = CREAM;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(bx, y - 15, w, 30, 10);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  label(ctx, str, bx + w / 2, y + 1, { size: 20, color: INK });
+}
 
 // ---- The radio --------------------------------------------------------------------------------
 
 function radio(ctx, s, now, { warm, sinceReveal, revealed, rt, pts }) {
   const { x, y, w, h } = CAB;
-  // Shadow on the wall, the cabinet, a brass inlay.
   ctx.fillStyle = 'rgba(0,0,0,.45)';
   ctx.beginPath();
   ctx.roundRect(x + 10, y + 16, w, h, 34);
   ctx.fill();
   drawWood(ctx, x, y, w, h, 34, 17);
-  ctx.strokeStyle = '#c9a25a';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.roundRect(x + 18, y + 16, w - 36, h - 32, 22);
+  ctx.roundRect(x, y, w, h, 34);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(40,20,8,.6)';
+  ctx.strokeStyle = 'rgba(255,231,160,.45)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(x + 24, y + 22, w - 48, h - 44, 18);
+  ctx.roundRect(x + 16, y + 14, w - 32, h - 28, 22);
   ctx.stroke();
-  // Feet
-  for (const fx of [x + 90, x + w - 130]) {
-    ctx.fillStyle = '#2a160a';
-    ctx.beginPath();
-    ctx.roundRect(fx, y + h - 4, 40, 18, 6);
-    ctx.fill();
-  }
+
+  // Speakers at both ends; they breathe when the clue lands and when a good signal plays.
+  const pulse = revealed && pts > 0 ? 0.5 + 0.5 * Math.sin(now / 90) : now - clueAt < 1200 && s.clue ? 0.5 + 0.5 * Math.sin(now / 70) : 0;
+  drawGrille(ctx, x + 34, GY0 - 6, 100, GY1 - GY0 + 12, pulse * 0.8);
+  drawGrille(ctx, x + w - 134, GY0 - 6, 100, GY1 - GY0 + 12, pulse * 0.8);
 
   // The glass: dim while the radio warms up, flickering in the static, bright at the reveal.
   const inStatic = s.phase === 'reveal' && !revealed;
   const glow = s.phase === 'pick' ? 0.15 + 0.45 * warm : inStatic ? 0.3 + Math.random() * 0.4 : revealed ? 0.85 + 0.15 * Math.sin(now / 120) : 0.6 + 0.05 * Math.sin(now / 700);
   drawGlass(ctx, BX0 - 26, GY0, BX1 - BX0 + 52, GY1 - GY0, xOf, { glow });
 
-  // Reveal: static, then the zones sweep open from the station.
+  // Reveal: static, then the gold zones sweep open from the station.
   if (s.phase === 'reveal' && s.station != null) {
     if (!revealed) staticOver(ctx, now);
     else {
-      const open = ease(clamp01(rt / 0.6));
       ctx.save();
       ctx.beginPath();
       ctx.roundRect(BX0 - 26, GY0, BX1 - BX0 + 52, GY1 - GY0, 12);
       ctx.clip();
-      [...s.zones].reverse().forEach((z, i) => {
-        const half = z.within * open;
-        const x0 = xOf(Math.max(0, s.station - half));
-        const x1 = xOf(Math.min(100, s.station + half));
-        ctx.globalAlpha = 0.88;
-        ctx.fillStyle = ZONE_COLORS[s.zones.length - 1 - i];
-        ctx.fillRect(x0, GY0 + 4, x1 - x0, GY1 - GY0 - 8);
-      });
-      ctx.globalAlpha = clamp01((rt - 0.4) * 3);
-      s.zones.forEach((z, i) => {
-        const mid = i === 0 ? 0 : (s.zones[i - 1].within + z.within) / 2;
-        for (const side of i === 0 ? [0] : [-1, 1]) {
-          const v = s.station + side * mid;
-          if (v >= 0 && v <= 100) serif(ctx, String(z.pts), xOf(v) + (i === 0 ? 22 : 0), GY1 - 26, 28, '#3a1a10', 'center');
-        }
-      });
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#fff';
-      ctx.shadowColor = '#fff';
-      ctx.shadowBlur = 14;
-      ctx.fillRect(xOf(s.station) - 2, GY0 - 6, 4, GY1 - GY0 + 12);
-      ctx.shadowBlur = 0;
+      const away = s.crowd != null ? (s.crowd >= s.station ? -1 : 1) : null;
+      drawZones(ctx, xOf, s.station, GY0 + 3, GY1 - GY0 - 6, s.zones, { open: ease(clamp01(rt / 0.6)), away, layer: 'fill' });
       ctx.restore();
     }
   } else if (s.phase === 'pick') staticOver(ctx, now, 0.3 * (1 - warm) + 0.08);
 
-  // Under the glass: the two ideas on brass-framed plaques, the speaker, the knobs and the eye.
-  const [left, right] = s.card ?? ['?', '?'];
-  plaque(ctx, BX0 - 26, 528, 400, 104, left, '#8fd3f0', 'left');
-  plaque(ctx, BX1 + 26 - 400, 528, 400, 104, right, '#ffb27a', 'right');
-  const pulse = revealed && pts > 0 ? 0.5 + 0.5 * Math.sin(now / 90) : now - clueAt < 1200 && s.clue ? 0.5 + 0.5 * Math.sin(now / 70) : 0;
-  drawGrille(ctx, 590, 528, 420, 104, pulse * 0.8);
-  const jiggle = inStatic ? (Math.random() - 0.5) * 0.3 : 0;
-  drawKnob(ctx, 642, 580, 40, -0.8 + jiggle);
-  drawKnob(ctx, 958, 580, 40, ((s.crowd != null ? shown : 50) / 100) * Math.PI * 3 - Math.PI * 1.5);
+  // Under the glass: the two ideas at the ends, the magic eye and the tuning knob in the middle.
+  const [left, right] = s.card ?? ['', ''];
+  if (s.card) {
+    endLabel(ctx, `◀ ${left}`, x + 40, 566, 430, 'left');
+    endLabel(ctx, `${right} ▶`, x + w - 40, 566, 430, 'right');
+  }
   let eyeOpen = 0.7 + 0.08 * Math.sin(now / 300);
   if (s.phase === 'pick') eyeOpen = 1 - warm * 0.3;
   if (inStatic) eyeOpen = 0.4 + Math.random() * 0.6;
   if (revealed) eyeOpen = 0.7 + (1 - pts / 4 - 0.7) * ease(clamp01(rt / 0.8));
-  drawMagicEye(ctx, 800, 580, 32, eyeOpen, 0.35 + 0.65 * (s.phase === 'pick' ? warm : 1));
+  drawMagicEye(ctx, 730, 568, 30, eyeOpen, 0.35 + 0.65 * (s.phase === 'pick' ? warm : 1));
+  const jiggle = inStatic ? (Math.random() - 0.5) * 0.3 : 0;
+  drawKnob(ctx, 870, 568, 40, ((s.crowd != null ? shown : 50) / 100) * Math.PI * 3 - Math.PI * 1.5 + jiggle);
 
-  // Notes (good reception) or sparks (none) pour out of the speaker once.
+  // Notes (good reception) or sparks (none) pour out of both speakers once, kept inside the radio.
   if (revealed && emitted !== revealSeq) {
     emitted = revealSeq;
     const count = pts ? pts * 5 : 14;
     for (let i = 0; i < count; i++) {
+      const sx = i % 2 ? x + 84 : x + w - 84;
       notes.push({
-        x: 640 + Math.random() * 320,
-        y: 560 + Math.random() * 40,
-        vx: (Math.random() - 0.5) * 2.4,
-        vy: -(1.6 + Math.random() * 2.2),
+        x: sx + (Math.random() - 0.5) * 80,
+        y: GY1 - 10 - Math.random() * 40,
+        vx: (Math.random() - 0.5) * 1.6,
+        vy: -(0.8 + Math.random() * 1.2),
         at: now + i * (pts ? 90 : 40),
         life: 1500 + Math.random() * 900,
-        color: pts ? ZONE_COLORS[4 - pts] : '#c9ced8',
+        color: pts ? (i % 3 ? '#ffe7a0' : CREAM) : '#c9ced8',
         kind: pts ? 'note' : 'spark',
-        size: 22 + Math.random() * 16,
+        size: 22 + Math.random() * 14,
       });
     }
   }
 }
 
-function plaque(ctx, x, y, w, h, str, color, align) {
-  ctx.save();
-  ctx.fillStyle = 'rgba(20,10,4,.75)';
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 14);
-  ctx.fill();
-  ctx.strokeStyle = '#c9a25a';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  // a little drawn arrow pointing off its end of the band
-  const ax = align === 'left' ? x + 24 : x + w - 24;
-  const dir = align === 'left' ? -1 : 1;
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(ax + dir * 10, y + h / 2);
-  ctx.lineTo(ax - dir * 8, y + h / 2 - 13);
-  ctx.lineTo(ax - dir * 8, y + h / 2 + 13);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-  const tx = align === 'left' ? x + 48 : x + w - 48;
-  wrapText(ctx, str, tx, y + h / 2, w - 70, { size: 34, weight: 900, align, color });
+/** One end of the band: "◀ Bland" or "Spicy ▶", in up to two lines. */
+function endLabel(ctx, str, x, y, maxW, align) {
+  let size = 44;
+  let lines;
+  for (;;) {
+    ctx.font = canvasFont('display', size);
+    const words = String(str).split(' ');
+    lines = [];
+    let line = '';
+    for (const wd of words) {
+      const tt = line ? `${line} ${wd}` : wd;
+      if (ctx.measureText(tt).width > maxW && line) {
+        lines.push(line);
+        line = wd;
+      } else line = tt;
+    }
+    lines.push(line);
+    if ((lines.length <= 2 && lines.every((l) => ctx.measureText(l).width <= maxW)) || size <= 22) break;
+    size -= 2;
+  }
+  lines = lines.slice(0, 2);
+  const lh = size + 4;
+  lines.forEach((l, i) => label(ctx, l, x, y + (i - (lines.length - 1) / 2) * lh, { size, font: 'display', color: CREAM, align, maxW, stroke: INK, lw: 5 }));
 }
 
 function staticOver(ctx, now, alpha = 0.9) {
@@ -423,12 +572,16 @@ function staticOver(ctx, now, alpha = 0.9) {
 
 function drawNotes(ctx, now) {
   notes = notes.filter((n) => now - n.at < n.life);
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(CAB.x, CAB.y, CAB.w, CAB.h, 34);
+  ctx.clip();
   for (const n of notes) {
     const age = now - n.at;
     if (age < 0) continue;
-    const t = age / 16.7;
-    const x = n.x + n.vx * t + Math.sin(t / 8) * 10;
-    const y = n.y + n.vy * t;
+    const q = age / 16.7;
+    const x = n.x + n.vx * q + Math.sin(q / 8) * 10;
+    const y = n.y + n.vy * q;
     ctx.globalAlpha = clamp01(1 - age / n.life) * clamp01(age / 150);
     if (n.kind === 'note') drawNote(ctx, x, y, n.size, n.color, n.size > 30);
     else {
@@ -442,140 +595,51 @@ function drawNotes(ctx, now) {
       ctx.stroke();
     }
   }
-  ctx.globalAlpha = 1;
-}
-
-/** Signal bars for every turn played, height = points, and the crew score (ticking up at the reveal). */
-function crewMeter(ctx, s, xr, y, rt) {
-  const pts = s.reveal?.pts ?? 0;
-  const landed = rt >= 2.0 || rt < 0;
-  const crew = landed ? s.crew : s.crew - pts;
-  const bump = rt >= 2.0 && rt < 2.3 ? 1 + 0.35 * Math.sin(((rt - 2.0) / 0.3) * Math.PI) : 1;
-  serif(ctx, `Crew ${crew}`, xr, y + 10, 34 * bump, GOLD, 'right');
-  const bars = s.history.slice(-12);
-  ctx.font = `900 34px ${SERIF}`;
-  const textW = ctx.measureText(`Crew ${crew}`).width;
-  bars.forEach((p, i) => {
-    const bx = xr - textW - 30 - (bars.length - i) * 18;
-    if (!landed && i === bars.length - 1 && s.phase === 'reveal') return;
-    ctx.fillStyle = 'rgba(255,255,255,.1)';
-    ctx.beginPath();
-    ctx.roundRect(bx, y - 22, 12, 32, 3);
-    ctx.fill();
-    if (p) {
-      ctx.fillStyle = ZONE_COLORS[4 - p];
-      ctx.beginPath();
-      ctx.roundRect(bx, y + 10 - (32 * p) / 4, 12, (32 * p) / 4, 3);
-      ctx.fill();
-    }
-  });
-  if (!bars.length) drawBars(ctx, xr - textW - 40, y - 6, 34, 0);
-}
-
-function badge(ctx, x, y, label, color, scale) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-  ctx.fillStyle = 'rgba(20,10,4,.85)';
-  ctx.beginPath();
-  ctx.roundRect(-34, -22, 68, 44, 22);
-  ctx.fill();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.font = `900 30px ${SERIF}`;
-  ctx.fillStyle = GOLD;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, 0, 2);
   ctx.restore();
 }
 
-/** "Over to <name>": a card with a microphone that slides over the radio. */
-function djCard(ctx, b, t) {
-  const inQ = ease(clamp01(t / 0.45));
-  const outQ = clamp01((t - 2.1) / 0.5);
-  const w = 620;
-  const h = 130;
-  const x = 800 - w / 2;
-  const y = 380 + (1 - inQ) * 60 - outQ * 40;
-  ctx.save();
-  ctx.globalAlpha = inQ * (1 - outQ);
-  ctx.fillStyle = 'rgba(0,0,0,.5)';
-  ctx.beginPath();
-  ctx.roundRect(x + 8, y + 12, w, h, 20);
-  ctx.fill();
-  const cg = ctx.createLinearGradient(0, y, 0, y + h);
-  cg.addColorStop(0, '#fbf1dc');
-  cg.addColorStop(1, '#e9d6b0');
-  ctx.fillStyle = cg;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 20);
-  ctx.fill();
-  ctx.strokeStyle = b.color;
-  ctx.lineWidth = 6;
-  ctx.stroke();
-  drawMic(ctx, x + 80, y + h / 2 + 6, 90, b.color);
-  text(ctx, 'NOW ON THE AIR', x + 150, y + 46, { size: 20, weight: 900, align: 'left', color: '#8a6a4a' });
-  ctx.font = `900 50px ${SERIF}`;
-  const size = Math.min(50, (50 * (w - 180)) / Math.max(1, ctx.measureText(b.name).width));
-  serif(ctx, b.name, x + 150, y + 100, size, '#2a1a10');
-  ctx.restore();
-}
-
-/** The wall behind the radio: striped wallpaper, a lamp's glow and a wooden shelf. */
+/** The studio wall: deep indigo with rows of acoustic foam wedges. */
 function background(W, H) {
   if (bgCache) return bgCache;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const g = c.getContext('2d');
-  g.fillStyle = '#1e1619';
+  g.fillStyle = '#1c1748';
   g.fillRect(0, 0, W, H);
-  for (let x = 0; x < W; x += 56) {
-    g.fillStyle = 'rgba(255,220,180,.03)';
-    g.fillRect(x, 0, 28, H);
-    g.fillStyle = 'rgba(255,220,180,.05)';
-    g.fillRect(x + 27, 0, 2, H);
-  }
-  // little diamonds on the wallpaper
-  const rand = rng(8);
-  g.fillStyle = 'rgba(255,210,122,.05)';
-  for (let x = 14; x < W; x += 56) {
-    for (let y = 30 + (x % 112 ? 28 : 0); y < H; y += 56) {
+  const s = 50;
+  for (let y = 0; y < H; y += s) {
+    for (let x = 0; x < W; x += s) {
+      const flip = ((x + y) / s) % 2;
+      g.fillStyle = flip ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.16)';
       g.beginPath();
-      g.moveTo(x, y - 6);
-      g.lineTo(x + 5, y);
-      g.lineTo(x, y + 6);
-      g.lineTo(x - 5, y);
+      if (flip) {
+        g.moveTo(x, y);
+        g.lineTo(x + s, y);
+        g.lineTo(x + s / 2, y + s / 2);
+      } else {
+        g.moveTo(x, y);
+        g.lineTo(x, y + s);
+        g.lineTo(x + s / 2, y + s / 2);
+      }
       g.closePath();
       g.fill();
     }
   }
-  void rand;
-  const lamp = g.createRadialGradient(800, 380, 80, 800, 380, 900);
-  lamp.addColorStop(0, 'rgba(255,190,120,.16)');
-  lamp.addColorStop(1, 'rgba(0,0,0,.55)');
+  const lamp = g.createRadialGradient(800, 420, 80, 800, 420, 950);
+  lamp.addColorStop(0, 'rgba(255,231,160,.10)');
+  lamp.addColorStop(1, 'rgba(8,4,20,.6)');
   g.fillStyle = lamp;
   g.fillRect(0, 0, W, H);
-  // the shelf the radio sits on
-  g.fillStyle = 'rgba(0,0,0,.4)';
-  g.fillRect(40, 684, W - 80, 16);
-  drawWood(g, 40, 668, W - 80, 20, 4, 31, -0.15);
   bgCache = c;
   return c;
 }
 
-function serif(ctx, str, x, y, size, color, align = 'left') {
-  ctx.font = `900 ${size}px ${SERIF}`;
-  ctx.fillStyle = color;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(str, x, y);
-}
-
 // ---- How-to-play pictures (the steps are in server/games/tunein.js) ---------------------
 // box = { x, y, w, h } on the TV; t = seconds into the step.
+const RULE_ZONES = [{ within: 3, pts: 4 }, { within: 8, pts: 3 }, { within: 13, pts: 2 }];
+const RULE_CAST = [withSeat({ seat: 0, name: 'Mira' }), withSeat({ seat: 1, name: 'Theo' }), withSeat({ seat: 6, name: 'Bix' })];
+
 function drawRules(ctx, art, t, box, now) {
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;
@@ -588,51 +652,49 @@ function drawRules(ctx, art, t, box, now) {
   ctx.save();
   drawWood(ctx, x0 - 40, y0 - 30, w + 80, y1 - y0 + 150, 24, 4);
   drawGlass(ctx, x0 - 10, y0, w + 20, y1 - y0, at, { glow: 0.7 });
-  plaque(ctx, x0 - 10, y1 + 16, 300, 70, 'Bland', '#8fd3f0', 'left');
-  plaque(ctx, x0 + w + 10 - 300, y1 + 16, 300, 70, 'Spicy', '#ffb27a', 'right');
-
-  const zones = (alpha, open = 1) => {
-    ctx.globalAlpha = alpha;
-    [[13, ZONE_COLORS[2]], [8, ZONE_COLORS[1]], [3, ZONE_COLORS[0]]].forEach(([d, c]) => {
-      ctx.fillStyle = c;
-      ctx.fillRect(at(STATION - d * open), y0 + 3, at(STATION + d * open) - at(STATION - d * open), y1 - y0 - 6);
-    });
-    for (const [v, pts] of [[STATION, 4], [STATION - 5.5, 3], [STATION + 5.5, 3], [STATION - 10.5, 2], [STATION + 10.5, 2]]) serif(ctx, String(pts), at(v), y1 - 14, 24, '#3a1a10', 'center');
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(at(STATION) - 2, y0 - 4, 4, y1 - y0 + 8);
-    ctx.globalAlpha = 1;
-  };
+  endLabel(ctx, '◀ Bland', x0, y1 + 56, 300, 'left');
+  endLabel(ctx, 'Spicy ▶', x0 + w, y1 + 56, 300, 'right');
+  const zones = (open = 1) => drawZones(ctx, at, STATION, y0 + 3, y1 - y0 - 6, RULE_ZONES, { open, scale: 0.8 });
 
   if (art === 'band') {
     // The station and its zones, which only the DJ gets to see.
-    zones(0.35 + 0.25 * Math.sin(now / 300));
-    text(ctx, 'Only the DJ sees this', at(STATION), y0 - 50, { size: 26, weight: 800, color: '#ffc93c' });
+    ctx.globalAlpha = 0.75 + 0.25 * Math.sin(now / 300);
+    zones();
+    ctx.globalAlpha = 1;
+    label(ctx, 'Only the DJ sees this', at(STATION), y0 - 50, { size: 28, font: 'display', color: CREAM, stroke: INK, lw: 6 });
   } else if (art === 'clue') {
-    drawOnAir(ctx, cx - 230, y0 - 100, 130, 40, t > 0.4 ? 1 : 0);
+    const p = RULE_CAST[2];
+    slab(ctx, cx - 300, y0 - 150, 600, 100, 16, CREAM, { lip: 5, stroke: INK, lw: 3 });
+    drawPawn(ctx, cx - 240, y0 - 62, 70, p, { t: now / 1000, pose: 'thinking', plate: true });
     const shownChars = Math.max(0, Math.floor((t - 0.4) / 0.08));
-    serif(ctx, '“Salsa”'.slice(0, shownChars), cx - 140, y0 - 82, 54, '#fbf1dc');
-    drawMic(ctx, cx + 220, y0 - 90, 70, '#ff5a5f');
+    label(ctx, '“Salsa”'.slice(0, shownChars), cx - 180, y0 - 98, { size: 50, font: 'display', color: INK, align: 'left' });
+    drawMic(ctx, cx + 230, y0 - 92, 60, p.color);
   } else if (art === 'needles') {
-    const ms = [
-      [40 + 22 * Math.sin(t * 1.3), '#ff5a5f', 'M'],
-      [75 + 10 * Math.sin(t * 1.7 + 1), '#3fa7ff', 'T'],
-      [58 + 18 * Math.sin(t * 1.1 + 2), '#4cd97b', 'B'],
-    ];
-    ms.forEach(([v, c, l], i) => drawTab(ctx, at(v), y0 - 36 - i * 34, 16, c, l, y0 - 4));
-    const avg = ms.reduce((a, m) => a + m[0], 0) / ms.length;
-    drawNeedle(ctx, at(avg), y0, y1 - y0, { width: 6 });
-    text(ctx, 'average', at(avg), y1 + 104, { size: 22, weight: 800, color: '#ff8c8c' });
+    const ms = [40 + 22 * Math.sin(t * 1.3), 75 + 10 * Math.sin(t * 1.7 + 1), 58 + 18 * Math.sin(t * 1.1 + 2)];
+    ms.forEach((v, i) => {
+      const yy = y0 - 12 - i * 48;
+      ctx.strokeStyle = RULE_CAST[i].color;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(at(v), yy);
+      ctx.lineTo(at(v), y1);
+      ctx.stroke();
+      drawPawn(ctx, at(v), yy, 40, RULE_CAST[i], { t: now / 1000 + i, shadow: false });
+    });
+    const avg = ms.reduce((a, m) => a + m, 0) / ms.length;
+    drawNeedle(ctx, at(avg), y0, y1 - y0, { width: 7 });
+    tag(ctx, 'Crowd = the average', at(avg), y1 + 46);
   } else if (art === 'score') {
     const slide = Math.min(1, t / 1.4);
     const v = 30 + (58.5 - 30) * (1 - (1 - slide) ** 3);
-    if (t > 1.6) zones(1, ease(clamp01((t - 1.6) / 0.6)));
-    drawNeedle(ctx, at(v), y0, y1 - y0, { width: 6 });
+    if (t > 1.6) zones(ease(clamp01((t - 1.6) / 0.6)));
+    drawNeedle(ctx, at(v), y0, y1 - y0, { width: 7 });
     if (t > 2.1) {
-      serif(ctx, '+3 Clear!', at(v), y0 - 46, 36, ZONE_COLORS[1], 'center');
+      label(ctx, 'Clear! +3', at(v), y0 - 46, { size: 40, font: 'display', color: CREAM, stroke: INK, lw: 6 });
       for (let i = 0; i < 4; i++) {
         const q = ((t - 2.1) * 0.6 + i * 0.25) % 1;
         ctx.globalAlpha = 1 - q;
-        drawNote(ctx, cx - 120 + i * 80, y1 + 90 - q * 120, 30, ZONE_COLORS[1], i % 2 === 0);
+        drawNote(ctx, cx - 120 + i * 80, y1 + 90 - q * 120, 30, '#ffe7a0', i % 2 === 0);
       }
       ctx.globalAlpha = 1;
     }
@@ -640,33 +702,3 @@ function drawRules(ctx, art, t, box, now) {
   ctx.restore();
 }
 
-/** Up to two lines, vertically centred on y. */
-function wrapText(ctx, str, x, y, maxW, opts) {
-  let size = opts.size;
-  let lines;
-  for (;;) {
-    ctx.font = `${opts.weight} ${size}px system-ui, -apple-system, sans-serif`;
-    const words = String(str).split(' ');
-    lines = [];
-    let line = '';
-    for (const w of words) {
-      const t = line ? `${line} ${w}` : w;
-      if (ctx.measureText(t).width > maxW && line) {
-        lines.push(line);
-        line = w;
-      } else line = t;
-    }
-    lines.push(line);
-    if ((lines.length <= 2 && lines.every((l) => ctx.measureText(l).width <= maxW)) || size <= 18) break;
-    size -= 2;
-  }
-  lines = lines.slice(0, 2);
-  const lh = size + 6;
-  lines.forEach((l, i) => text(ctx, l, x, y + size * 0.36 + (i - (lines.length - 1) / 2) * lh, { ...opts, size }));
-}
-
-function fit(ctx, str, maxW) {
-  if (ctx.measureText(str).width <= maxW) return str;
-  while (str.length > 1 && ctx.measureText(`${str}…`).width > maxW) str = str.slice(0, -1);
-  return `${str}…`;
-}
