@@ -89,7 +89,7 @@ A trading duel between two merchants at one market. On your turn take a good, ta
   <img src="docs/screenshots/bazaar-phone.webp" alt="Picking cards to sell on a phone in Bazaar" height="315">
 </p>
 
-#### Fox in the Henhouse · 5–8 players
+#### Fox in the Henhouse · 5–10 players
 A hidden-team voting game. Most of you are hens; a few are foxes in chicken suits, and one is the Boss Fox. Each round the Rooster picks a Keeper and everyone votes on the pair. The Rooster draws three cards, secretly tosses one and passes two; the Keeper plays one, an Egg for the nest or a Tunnel under the fence, and then both say what they saw (foxes fib). Five eggs or chasing off the Boss Fox wins for the hens; six tunnels, or the Boss Fox voted in as Keeper after three, wins for the foxes. Tunnels give the Rooster powers: peek, sniff out a team, pick the next Rooster, or chase someone out.
 
 <p>
@@ -97,7 +97,7 @@ A hidden-team voting game. Most of you are hens; a few are foxes in chicken suit
   <img src="docs/screenshots/henhouse-phone.webp" alt="Tossing one of three cards on a phone in Fox in the Henhouse" height="315">
 </p>
 
-#### Wreckers · 5–8 players
+#### Wreckers · 5–10 players
 Hidden loyalties at a lighthouse. Most of you are Keepers; two or three are secret Wreckers who know each other. Each night the Captain picks a crew, everyone votes Aye or Nay on their phone, and the crew secretly lights the lamp or douses it: one douse (two on the fourth ship with 7 or more) and the ship hits the rocks. Three ships home safe and the Keepers win; three wrecks, or five crews turned down in a row, and the Wreckers win. One Keeper is the Lookout, who knows the Wreckers, but if the Keepers win the Wreckers' Ringleader gets one guess at the Lookout to steal it.
 
 <p>

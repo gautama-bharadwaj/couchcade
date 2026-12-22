@@ -1,24 +1,26 @@
-// Wreckers TV: a lighthouse on a cliff at night, a quay where the sailors (the players) stand, and the
-// sea with its rocks and a little pier. The five ships are a track of medallions across the top.
-// Votes are hand lanterns held up over everyone's heads (lit = Aye, dark = Nay); the crew's cards
-// land face down in the middle and turn over one by one, then the night's ship sails in: safe to
-// the pier, or onto the rocks. Rules are in server/games/wreckers.js; the drawing is in
+// Wreckers TV: a lighthouse on a rock in a night sea, jagged rocks to the west, a harbour with a pier
+// to the east, and the cliff path along the bottom where every player stands as a pawn. The five
+// nights are tiles across the top, the storm meter is a card top right. Votes are pennants over the
+// heads (cream round = Aye, ink square = Nay); the crew's cards turn over one by one, then the
+// night's ship sails in: safe to the pier, or onto the rocks. Rules are in server/games/wreckers.js; the drawing is in
 // public/art/wreckers.js.
 
 import { CREAM, INK, SERIF, clamp01, darken, ease, easeBack, lighten, outlined, particles, ribbon, rng, roundRect } from '../../art/cards.js';
 import { LAMP, RED, ROLE_COLOR, ROLE_LABEL, drawLantern, drawLighthouse, drawPlayCard, drawRock, drawSailor, drawSea, drawShip } from '../../art/wreckers.js';
 import drawRules from './rules/wreckers.js';
+import { SEMANTIC } from '../../kit/palette.js';
+import { label as klabel, slab } from '../../kit/fx.js';
+import { hudCard, statusCard, lineup, lineupPos, lineupSize, stamp, chipTag, plain } from './hidden.js';
 
-const SEA_Y = 612;
-const FEET = 566; // where the sailors stand on the quay
-const SAILOR = 108;
-const TRACK_Y = 208;
-const TRAY_Y = 410;
+const SEA_Y = 440; // the horizon
+const FEET = 836; // where the pawns stand on the cliff path
+const TOWER = { x: 800, base: 640, size: 380 };
+const TRAY_Y = 560;
 const CARD_W = 76;
 const CARD_H = 106;
-const PIER_X = 660;
-const ROCKS_X = 440;
-const SHIP_Y = 706;
+const PIER_X = 1220;
+const ROCKS_X = 250;
+const SHIP_Y = 620;
 const GOLD = '#f2c14e';
 
 const fx = particles();
@@ -29,8 +31,8 @@ let reveal = null; // { cards, safe, douses, at } for the animation
 let inTray = 0; // face-down cards shown in the tray during the voyage
 let lastTick = null;
 
-const seatX = (i, n) => (n <= 1 ? 960 : 410 + (i * 1110) / (n - 1));
-const nightX = (i) => 650 + i * 160;
+const seatX = (i, n) => lineupPos(n, i, { y: FEET }).x;
+const nightX = (i) => 532 + i * 134;
 const nameOf = (s, id) => s.players.find((p) => p.id === id)?.name ?? 'Someone';
 const list = (names) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
@@ -169,22 +171,21 @@ export default {
     }
 
     scenery(ctx, W, H, T, { waiting: !rv && s.phase !== 'end' && s.phase !== 'hunt', lit, red, wrecks: rv && !rv.safe ? wrecks - 1 : wrecks, docked: rv && rv.safe ? ships - 1 : ships, ship: rv ? () => revealShip(ctx, rv, rt, times, T, ships - 1) : null });
-    header(ctx, s, W, T);
-    track(ctx, s, T);
-    stormMeter(ctx, s, W);
-    sailors(ctx, s, T, pt);
+    sailors(ctx, s, T, pt, lit);
     if (s.phase === 'voyage') tray(ctx, s, T);
     if (rv) revealCards(ctx, rv, rt, times, T);
-    status(ctx, s, rv, rt, times);
+    track(ctx, s, T);
+    stormMeter(ctx, s, W);
+    status(ctx, s, rv, rt, times, pt);
     fx.draw(ctx, dt);
     if (s.phase === 'end') {
-      if (s.winner === 'keepers' && Math.random() < 0.3) fx.burst(Math.random() * W, -20, 4, { colors: [GOLD, CREAM, '#4cc3ff', '#ff8c42'], kind: 'confetti', speed: [40, 160], angle: Math.PI / 2, spread: 1, life: [2.5, 4], size: [5, 9], gravity: 120, drag: 0.97 });
+      if (s.winner === 'keepers' && Math.random() < 0.3) fx.burst(Math.random() * W, -20, 4, { colors: [SEMANTIC.gold.hi, CREAM], kind: 'confetti', speed: [40, 160], angle: Math.PI / 2, spread: 1, life: [2.5, 4], size: [5, 9], gravity: 120, drag: 0.97 });
     }
   },
 };
 
 function celebrate(winner) {
-  const colors = winner === 'keepers' ? [GOLD, CREAM, '#4cc3ff'] : [RED, '#ff2f6d', '#3a0d12'];
+  const colors = winner === 'keepers' ? [SEMANTIC.gold.hi, CREAM] : ['#5c5257', '#241a1c', CREAM];
   for (let i = 0; i < 4; i++) fx.burst(300 + i * 330, 300, 30, { colors, kind: 'confetti', speed: [200, 520], life: [1.2, 2.2], size: [5, 9], gravity: 260, angle: -Math.PI / 2, spread: 1.6, delay: i * 0.12 });
 }
 
@@ -193,386 +194,280 @@ function celebrate(winner) {
 function scenery(ctx, W, H, T, { waiting, lit, red, wrecks, docked, ship }) {
   // sky
   const sky = ctx.createLinearGradient(0, 0, 0, SEA_Y);
-  sky.addColorStop(0, '#08101e');
-  sky.addColorStop(0.7, '#13243d');
-  sky.addColorStop(1, '#22395a');
+  sky.addColorStop(0, '#081020');
+  sky.addColorStop(1, '#1b2f50');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, SEA_Y + 2);
   const r = rng(11);
   for (let i = 0; i < 90; i++) {
     const x = r() * W;
-    const y = r() * (SEA_Y - 80);
+    const y = r() * (SEA_Y - 40);
     const a = 0.35 + 0.45 * Math.abs(Math.sin(T * (0.4 + r()) + i));
     ctx.fillStyle = `rgba(255,255,240,${a})`;
     ctx.beginPath();
     ctx.arc(x, y, 0.8 + r() * 1.6, 0, Math.PI * 2);
     ctx.fill();
   }
-  // far headland
-  ctx.fillStyle = '#0f1c2f';
+  // moon
+  ctx.fillStyle = 'rgba(255,246,234,.9)';
   ctx.beginPath();
-  ctx.moveTo(900, SEA_Y);
-  ctx.quadraticCurveTo(1200, SEA_Y - 70, 1460, SEA_Y - 40);
-  ctx.quadraticCurveTo(1560, SEA_Y - 60, 1600, SEA_Y - 30);
-  ctx.lineTo(1600, SEA_Y);
-  ctx.closePath();
+  ctx.arc(1120, 300, 26, 0, Math.PI * 2);
   ctx.fill();
   drawSea(ctx, 0, SEA_Y, W, H - SEA_Y, T);
 
-  // the waiting ship on the horizon
+  // rocks to the west, with the wrecks so far piled on them
+  ctx.fillStyle = '#141b28';
+  ctx.beginPath();
+  ctx.moveTo(40, SHIP_Y + 40);
+  for (const [x, y] of [[90, 470], [140, 540], [200, 430], [260, 520], [320, 460], [380, 560], [430, 520], [470, SHIP_Y + 40]]) ctx.lineTo(x, y + 40);
+  ctx.closePath();
+  ctx.fill();
+  for (let i = 0; i < Math.min(3, wrecks); i++) drawShip(ctx, ROCKS_X - 40 + i * 60, SHIP_Y + 10 - i * 6, 90, { dir: -1, tilt: -0.5 + i * 0.25, broken: 1, t: 0 });
+  drawRock(ctx, ROCKS_X - 60, SHIP_Y + 40, 150, 2);
+  drawRock(ctx, ROCKS_X + 60, SHIP_Y + 50, 110, 5);
+  drawRock(ctx, ROCKS_X + 150, SHIP_Y + 46, 80, 8);
 
-  // rocks, with the wrecks so far piled on them
-  for (let i = 0; i < Math.min(3, wrecks); i++) drawShip(ctx, ROCKS_X - 30 + i * 46, SHIP_Y + 10 - i * 8, 90, { dir: -1, tilt: -0.5 + i * 0.25, broken: 1, t: 0 });
-  drawRock(ctx, ROCKS_X - 40, SHIP_Y + 30, 150, 2);
-  drawRock(ctx, ROCKS_X + 60, SHIP_Y + 40, 100, 5);
-  drawRock(ctx, ROCKS_X + 10, SHIP_Y + 80, 80, 8);
-
-  // the next ship, waiting offshore
-  if (waiting) drawShip(ctx, 1420 + Math.sin(T * 0.3) * 16, SHIP_Y + 10 + Math.sin(T * 1.3) * 3, 100, { dir: -1, t: T });
-
-  // pier, with the ships that came home
-  for (let i = 0; i < Math.min(3, docked); i++) drawShip(ctx, PIER_X - 30 + i * 68, SHIP_Y - 12 + Math.sin(T * 1.4 + i) * 2, 80, { dir: -1, t: T + i });
+  // the harbour to the east: cottages with lit windows, and the pier
+  for (const [x, h] of [[1300, 70], [1370, 90], [1440, 64], [1510, 84]]) {
+    ctx.fillStyle = '#121a26';
+    ctx.beginPath();
+    ctx.moveTo(x - 32, SEA_Y + 50);
+    ctx.lineTo(x - 32, SEA_Y + 50 - h);
+    ctx.lineTo(x, SEA_Y + 50 - h - 30);
+    ctx.lineTo(x + 32, SEA_Y + 50 - h);
+    ctx.lineTo(x + 32, SEA_Y + 50);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,214,140,.85)';
+    ctx.fillRect(x - 8, SEA_Y + 10 - h / 2, 14, 16);
+  }
+  ctx.fillStyle = '#121a26';
+  ctx.fillRect(1250, SEA_Y + 46, 350, 16);
+  if (waiting) drawShip(ctx, 1080 + Math.sin(T * 0.3) * 16, SEA_Y + 40 + Math.sin(T * 1.3) * 3, 70, { dir: -1, t: T });
+  for (let i = 0; i < Math.min(3, docked); i++) drawShip(ctx, PIER_X + 30 + i * 80, SHIP_Y - 6 + Math.sin(T * 1.4 + i) * 2, 80, { dir: -1, t: T + i });
   pier(ctx, T);
 
   ship?.();
 
-  // cliff and lighthouse
-  ctx.fillStyle = '#1a2230';
+  // the rock and the lighthouse in the middle
+  ctx.fillStyle = '#1e2634';
   ctx.beginPath();
-  ctx.moveTo(0, SEA_Y - 30);
-  ctx.lineTo(250, SEA_Y - 28);
-  ctx.quadraticCurveTo(330, SEA_Y + 10, 320, SEA_Y + 100);
-  ctx.quadraticCurveTo(300, H - 80, 360, H);
-  ctx.lineTo(0, H);
+  ctx.moveTo(TOWER.x - 220, TOWER.base + 30);
+  ctx.quadraticCurveTo(TOWER.x - 150, TOWER.base - 40, TOWER.x - 60, TOWER.base - 10);
+  ctx.lineTo(TOWER.x + 70, TOWER.base - 14);
+  ctx.quadraticCurveTo(TOWER.x + 160, TOWER.base - 40, TOWER.x + 230, TOWER.base + 30);
   ctx.closePath();
-  const cg = ctx.createLinearGradient(0, SEA_Y - 30, 0, H);
-  cg.addColorStop(0, '#3a4352');
+  ctx.fill();
+  drawLighthouse(ctx, TOWER.x, TOWER.base, TOWER.size, { lit, red, beam: lit > 0.5 ? T * 0.6 : null, t: T });
+
+  // the cliff path along the bottom
+  const cg = ctx.createLinearGradient(0, 690, 0, H);
+  cg.addColorStop(0, '#2a3140');
   cg.addColorStop(1, '#151a24');
   ctx.fillStyle = cg;
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.fillStyle = '#2f5a3a';
   ctx.beginPath();
-  ctx.moveTo(0, SEA_Y - 34);
-  ctx.lineTo(258, SEA_Y - 32);
-  ctx.quadraticCurveTo(270, SEA_Y - 22, 248, SEA_Y - 18);
-  ctx.lineTo(0, SEA_Y - 16);
+  ctx.moveTo(0, 700);
+  ctx.quadraticCurveTo(400, 680, 800, 692);
+  ctx.quadraticCurveTo(1200, 704, 1600, 688);
+  ctx.lineTo(1600, H);
+  ctx.lineTo(0, H);
   ctx.closePath();
   ctx.fill();
-  drawLighthouse(ctx, 160, SEA_Y - 26, 380, { lit, red, beam: lit > 0.5 ? T * 0.6 : null, t: T });
-
-  // the quay the sailors stand on
-  const qx = 330;
-  ctx.fillStyle = '#5a3d26';
-  ctx.fillRect(qx, FEET - 6, 1600 - qx, 44);
-  ctx.fillStyle = '#7a5434';
-  ctx.fillRect(qx, FEET - 6, 1600 - qx, 10);
-  ctx.strokeStyle = 'rgba(0,0,0,.35)';
-  ctx.lineWidth = 2;
-  for (let x = qx + 40; x < 1600; x += 64) {
+  ctx.strokeStyle = 'rgba(120,160,110,.5)';
+  ctx.lineWidth = 3;
+  for (let x = 20; x < W; x += 46) {
     ctx.beginPath();
-    ctx.moveTo(x, FEET + 4);
-    ctx.lineTo(x, FEET + 38);
+    ctx.moveTo(x, 700 + Math.sin(x) * 4);
+    ctx.lineTo(x + 6, 686 + Math.sin(x) * 4);
     ctx.stroke();
   }
-  ctx.fillStyle = '#3b2716';
-  for (let x = qx + 20; x < 1600; x += 150) ctx.fillRect(x, FEET + 38, 16, 22);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(qx, FEET - 6, 1600 - qx + 4, 44);
 }
 
 function pier(ctx, T) {
-  const y = SHIP_Y + 4;
-  ctx.fillStyle = '#3b2716';
-  for (let i = 0; i < 4; i++) ctx.fillRect(PIER_X - 60 + i * 70, y - 10, 12, 54);
-  ctx.fillStyle = '#7a5434';
-  roundRect(ctx, PIER_X - 74, y - 18, 260, 16, 4);
+  const y = SHIP_Y + 20;
+  ctx.fillStyle = '#2a1d12';
+  for (let i = 0; i < 4; i++) ctx.fillRect(PIER_X - 10 + i * 80, y - 10, 12, 54);
+  ctx.fillStyle = '#4a3420';
+  roundRect(ctx, PIER_X - 24, y - 18, 300, 16, 4);
   ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  drawLantern(ctx, PIER_X + 176, y - 44, 34, 'lit', T);
+  drawLantern(ctx, PIER_X + 286, y - 44, 34, 'lit', T);
 }
 
 // ---- Header: title, timer, the five ships, the storm ---------------------------------------------
 
-function header(ctx, s, W, T) {
-  outlined(ctx, 'WRECKERS', 340, 80, { size: 56, color: GOLD, font: SERIF, align: 'left', line: 9 });
-  const ships = s.nights.filter((x) => x.result === 'safe').length;
-  const wrecks = s.nights.filter((x) => x.result === 'wreck').length;
-  const sub = s.phase === 'roles' ? `${s.players.length} sailors · ${s.wreckerCount} secret Wreckers` : `${ships} safe · ${wrecks} wrecked · three decides it`;
-  outlined(ctx, sub, 344, 120, { size: 22, color: '#c9d4e8', align: 'left', line: 5 });
-  if (['roles', 'propose', 'vote', 'voyage', 'hunt'].includes(s.phase)) timer(ctx, W - 130, 92, s.left, s.limit, T);
-}
 
-function timer(ctx, x, y, left, limit, T) {
-  const urgent = left <= 10;
-  const r = 46;
-  ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,.35)';
-  ctx.beginPath();
-  ctx.arc(x + 3, y + 5, r + 6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#c9a25a';
-  ctx.beginPath();
-  ctx.arc(x, y, r + 6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.fillStyle = urgent ? `rgb(255,${200 + 30 * Math.sin(T * 8)},${190 + 30 * Math.sin(T * 8)})` : '#f6ecd2';
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
-  const frac = clamp01(left / Math.max(1, limit));
-  ctx.fillStyle = urgent ? 'rgba(200,40,58,.25)' : 'rgba(36,65,106,.22)';
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.arc(x, y, r - 4, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-  outlined(ctx, String(left), x, y + 2, { size: 34, color: urgent ? '#c8283a' : '#24416a', stroke: CREAM, font: SERIF, line: 4 });
-}
 
 /** The five ships: a medallion each with the crew size; finished nights show how they went. */
 function track(ctx, s, T) {
-  const r = 46;
-  ctx.save();
-  ctx.strokeStyle = 'rgba(242,193,78,.35)';
-  ctx.lineWidth = 4;
-  ctx.setLineDash([10, 10]);
-  ctx.beginPath();
-  ctx.moveTo(nightX(0), TRACK_Y);
-  ctx.lineTo(nightX(4), TRACK_Y);
-  ctx.stroke();
-  ctx.restore();
+  // Five night tiles across the top: crew size (×2 badge where two douses are needed), then
+  // ✓ Safe (cream) or ✗ Wreck (ink with a hazard stripe) once played, with the crew's marks under it.
+  const w = 120;
+  const h = 104;
+  const y = 40;
   s.nights.forEach((x, i) => {
     const cx = nightX(i);
+    const left = cx - w / 2;
     const current = i === s.night && !x.result && s.phase !== 'end';
-    ctx.save();
-    if (current) {
-      ctx.shadowColor = LAMP;
-      ctx.shadowBlur = 24 + 8 * Math.sin(T * 3);
-    }
-    ctx.fillStyle = x.result === 'safe' ? '#1d4a6b' : x.result === 'wreck' ? '#5a1620' : '#efe2c0';
-    ctx.beginPath();
-    ctx.arc(cx, TRACK_Y, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    if (x.result) {
+    const fill = x.result === 'safe' ? CREAM : x.result === 'wreck' ? INK : 'rgba(16,10,22,.86)';
+    slab(ctx, left, y, w, h, 16, fill, { lip: 4, stroke: current ? CREAM : x.result === 'wreck' ? CREAM : 'rgba(255,246,234,.18)', lw: current ? 4 : 2 });
+    if (x.result === 'wreck') {
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, TRACK_Y, r - 3, 0, Math.PI * 2);
+      ctx.roundRect(left + 4, y + h - 22, w - 8, 14, 6);
       ctx.clip();
-      if (x.result === 'safe') {
-        drawSea(ctx, cx - r, TRACK_Y + 12, r * 2, r, T);
-        drawShip(ctx, cx, TRACK_Y + 22, 68, { dir: -1, t: T });
-      } else {
-        drawRock(ctx, cx - 14, TRACK_Y + 34, 56, 2);
-        drawShip(ctx, cx + 4, TRACK_Y + 26, 62, { dir: -1, tilt: -0.45, broken: 1 });
+      for (let k = -2; k < 12; k++) {
+        ctx.fillStyle = k % 2 ? SEMANTIC.danger.stripeB : INK;
+        ctx.beginPath();
+        ctx.moveTo(left + k * 14, y + h - 8);
+        ctx.lineTo(left + k * 14 + 14, y + h - 22);
+        ctx.lineTo(left + k * 14 + 28, y + h - 22);
+        ctx.lineTo(left + k * 14 + 14, y + h - 8);
+        ctx.fill();
       }
       ctx.restore();
+    }
+    const ink = x.result === 'safe' ? INK : CREAM;
+    klabel(ctx, `Night ${i + 1}`, cx, y + 20, { size: 18, color: ink });
+    if (x.result) {
+      klabel(ctx, x.result === 'safe' ? '✓ Safe' : '✗ Wreck', cx, y + 56, { size: 28, font: 'display', color: ink });
+      if (x.result === 'wreck') klabel(ctx, x.douses === 1 ? '1 douse' : `${x.douses} douses`, cx, y + 80, { size: 14, color: CREAM });
     } else {
-      outlined(ctx, String(x.size), cx, TRACK_Y - 4, { size: 44, color: current ? '#24416a' : '#6b6050', stroke: '#efe2c0', font: SERIF, line: 2 });
-      outlined(ctx, 'crew', cx, TRACK_Y + 28, { size: 16, color: '#6b6050', stroke: '#efe2c0', line: 2 });
+      drawLantern(ctx, cx, y + 48, 24, current ? 'lit' : 'dark', T);
+      klabel(ctx, `Crew ${x.size}`, cx, y + 84, { size: 24, font: 'display', color: ink });
+      if (x.needs > 1) {
+        slab(ctx, cx + 18, y + 30, 46, 32, 8, INK, { lip: 0, cast: false, stroke: CREAM, lw: 2 });
+        klabel(ctx, '×2', cx + 41, y + 47, { size: 20, font: 'display', color: CREAM });
+      }
     }
-    ctx.beginPath();
-    ctx.arc(cx, TRACK_Y, r, 0, Math.PI * 2);
-    ctx.strokeStyle = current ? LAMP : x.result === 'wreck' ? RED : x.result ? '#7fc8ff' : '#c9a25a';
-    ctx.lineWidth = current ? 6 : 4;
-    ctx.stroke();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, TRACK_Y, r + 3, 0, Math.PI * 2);
-    ctx.stroke();
-    outlined(ctx, `Ship ${i + 1}`, cx, TRACK_Y - r - 14, { size: 18, color: current ? LAMP : '#c9d4e8', line: 4 });
-    if (x.needs > 1 && !x.result) {
-      roundRect(ctx, cx - 52, TRACK_Y + r - 6, 104, 24, 12);
-      ctx.fillStyle = '#7a1520';
-      ctx.fill();
-      outlined(ctx, '2 douses wreck', cx, TRACK_Y + r + 6, { size: 14, color: CREAM, line: 3 });
-    }
-    // who was on the crew
     if (x.result) {
       const n = x.crew.length;
       x.crew.forEach((id, k) => {
         const p = s.players.find((q) => q.id === id);
-        const dx = cx + (k - (n - 1) / 2) * 17;
         ctx.fillStyle = p?.color ?? '#888';
         ctx.beginPath();
-        ctx.arc(dx, TRACK_Y + r + 20, 7, 0, Math.PI * 2);
+        ctx.arc(cx + (k - (n - 1) / 2) * 17, y + h + 18, 7, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = INK;
         ctx.lineWidth = 2;
         ctx.stroke();
       });
-      if (x.result === 'wreck') {
-        // how many douses, on a tag across the medallion's rim
-        roundRect(ctx, cx - 38, TRACK_Y + r - 14, 76, 22, 11);
-        ctx.fillStyle = '#7a1520';
-        ctx.fill();
-        ctx.strokeStyle = CREAM;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        outlined(ctx, x.douses === 1 ? '1 douse' : `${x.douses} douses`, cx, TRACK_Y + r - 3, { size: 14, color: CREAM, line: 3 });
-      }
     }
   });
 }
 
 /** Crews turned down in a row: five clouds; the storm comes when they're all dark. */
 function stormMeter(ctx, s, W) {
-  const x0 = W - 300;
-  const y = 186;
-  outlined(ctx, `Crews turned down: ${s.turnedDown}`, W - 130, y - 22, { size: 16, color: '#c9d4e8', line: 4 });
-  for (let i = 0; i < s.storm; i++) {
-    const x = x0 + 70 + i * 40;
-    const on = i < s.turnedDown;
-    const last = i === s.storm - 1;
-    ctx.fillStyle = on ? '#c9d4e8' : 'rgba(201,212,232,.14)';
-    for (const [dx, dy, r] of [[-8, 2, 9], [0, -4, 11], [9, 2, 9]]) {
-      ctx.beginPath();
-      ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2);
-      ctx.fill();
+  statusCard(ctx, 'Storm', (x, y, w, h) => {
+    for (let i = 0; i < s.storm; i++) {
+      const cx = x + 36 + i * 44;
+      const cy = y + 66;
+      const on = i < s.turnedDown;
+      ctx.fillStyle = on ? CREAM : 'rgba(255,246,234,.16)';
+      for (const [dx, dy, r] of [[-9, 2, 10], [0, -5, 12], [10, 2, 10]]) {
+        ctx.beginPath();
+        ctx.arc(cx + dx, cy + dy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (on && i === s.storm - 1) {
+        ctx.fillStyle = SEMANTIC.gold.hi;
+        ctx.beginPath();
+        ctx.moveTo(cx + 2, cy + 8);
+        ctx.lineTo(cx - 5, cy + 22);
+        ctx.lineTo(cx + 1, cy + 20);
+        ctx.lineTo(cx - 3, cy + 32);
+        ctx.lineTo(cx + 7, cy + 16);
+        ctx.lineTo(cx + 1, cy + 18);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
-    if (last) {
-      ctx.fillStyle = on ? LAMP : 'rgba(242,193,78,.45)';
-      ctx.beginPath();
-      ctx.moveTo(x + 2, y + 6);
-      ctx.lineTo(x - 5, y + 20);
-      ctx.lineTo(x + 1, y + 18);
-      ctx.lineTo(x - 3, y + 30);
-      ctx.lineTo(x + 7, y + 14);
-      ctx.lineTo(x + 1, y + 16);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
+    klabel(ctx, `${s.turnedDown}/${s.storm}`, x + w - 22, y + 66, { size: 34, font: 'display', color: CREAM, align: 'right' });
+    klabel(ctx, 'Crews turned down in a row', x + 20, y + h - 22, { size: 19, color: 'rgba(255,246,234,.86)', align: 'left' });
+  }, { x: 1230, y: 40, w: 310, h: 130 });
 }
 
 // ---- The sailors on the quay --------------------------------------------------------------------
 
-function sailors(ctx, s, T, pt) {
-  const n = s.players.length;
+function sailors(ctx, s, T, pt, lit = 1) {
   const end = s.phase === 'end';
   const showCrew = ['propose', 'vote', 'tally', 'voyage', 'reveal'].includes(s.phase);
   const votes = s.phase === 'tally' ? new Map(s.lastVote.votes.map((v) => [v.id, v])) : null;
-  s.players.forEach((p, i) => {
-    const x = seatX(i, n);
+  // The lamp "beams up" the crew: a soft beam from the lamp room to each crew pawn.
+  if (showCrew && lit > 0.5) {
+    const n = s.players.length;
+    const lamp = { x: TOWER.x, y: TOWER.base - TOWER.size * 0.84 };
+    s.players.forEach((p, i) => {
+      if (!s.crew.includes(p.id)) return;
+      const x = seatX(i, n);
+      const g = ctx.createLinearGradient(lamp.x, lamp.y, x, FEET - 60);
+      g.addColorStop(0, 'rgba(255,230,160,.32)');
+      g.addColorStop(1, 'rgba(255,230,160,.04)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(lamp.x - 6, lamp.y);
+      ctx.lineTo(x - 40, FEET - 10);
+      ctx.lineTo(x + 40, FEET - 10);
+      ctx.lineTo(lamp.x + 6, lamp.y);
+      ctx.closePath();
+      ctx.fill();
+    });
+  }
+  lineup(ctx, s.players, T, (p, i) => {
     const onCrew = showCrew && s.crew.includes(p.id);
     const captain = p.id === s.captain && !end && s.phase !== 'hunt' && s.phase !== 'roles';
     const evil = p.role === 'wrecker' || p.role === 'ringleader';
-    const bob = Math.sin(T * 2 + i) * 1.5;
-    if (onCrew) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(255,211,107,.35)';
-      ctx.beginPath();
-      ctx.ellipse(x, FEET + 2, 56, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-    const hunted = s.phase === 'end' && p.id === s.huntPick;
-    const mood = end ? ((s.winner === 'wreckers') === evil ? 'happy' : 'sad') : evil ? 'sly' : 'happy';
-    const size = onCrew ? SAILOR * 1.08 : SAILOR;
-    drawSailor(ctx, x, FEET + bob * 0.3, size, p.color, { seed: p.id, hat: evil ? 'hood' : captain ? 'captain' : 'cap', mood, dim: !p.connected });
-    // name plate on the quay
-    const label = p.name.length > 14 ? `${p.name.slice(0, 13)}…` : p.name;
-    outlined(ctx, label, x, FEET + 22, { size: 20, color: p.connected ? CREAM : '#8a93a8', line: 5 });
-    if (!p.connected) outlined(ctx, 'away', x, FEET + 44, { size: 15, color: '#8a93a8', line: 4 });
-
-    const above = FEET - size - 36 + bob;
-    if (s.phase === 'roles' && s.ready.includes(p.id)) badge(ctx, x, above + 10, '✓', '#4cd97b');
-    if (captain) outlined(ctx, 'Captain', x, FEET + 50, { size: 17, color: LAMP, line: 4 });
-    if (s.phase === 'vote') {
-      if (s.voted.includes(p.id)) drawLantern(ctx, x, above, 44, 'unknown', T);
-      else dots(ctx, x, above + 6, T);
-    }
-    if (votes) {
+    const hunted = end && p.id === s.huntPick;
+    let badge = null;
+    if (s.phase === 'roles' && s.ready.includes(p.id)) badge = 'done';
+    if (s.phase === 'vote' && s.voted.includes(p.id)) badge = 'sealed';
+    if (votes && pt > 0.2 + i * 0.08) {
       const v = votes.get(p.id);
-      const k = easeBack(clamp01((pt - 0.2 - i * 0.08) / 0.4));
-      if (v && k > 0) {
-        ctx.save();
-        ctx.translate(x, above + 12);
-        ctx.scale(k, k);
-        drawLantern(ctx, 0, -12, 50, v.aye ? 'lit' : 'dark', T);
-        ctx.restore();
-        outlined(ctx, v.aye ? 'AYE' : 'NAY', x, above + 30, { size: 16, color: v.aye ? LAMP : '#9aa4b8', line: 4 });
-      }
+      if (v) badge = v.aye ? 'yes' : 'no';
     }
-    if (onCrew && s.phase === 'propose') rope(ctx, x, above + 8);
-    if (end || (s.phase === 'hunt' && p.role)) {
-      const role = p.role;
-      if (role && role !== 'keeper') {
-        roundRect(ctx, x - 56, FEET + 34, 112, 26, 13);
-        ctx.fillStyle = darken(ROLE_COLOR[role], 0.35);
-        ctx.fill();
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        outlined(ctx, ROLE_LABEL[role], x, FEET + 47, { size: 16, color: CREAM, line: 3 });
-      }
-      if (s.phase === 'hunt' && p.id === s.hunter) outlined(ctx, 'guessing…', x, above + 6, { size: 18, color: '#ff8c80', line: 4 });
-    }
-    if (hunted) {
-      ctx.save();
-      ctx.strokeStyle = s.reason === 'lookout' ? RED : '#9aa4b8';
-      ctx.lineWidth = 5;
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath();
-      ctx.ellipse(x, FEET - size * 0.5, 62, size * 0.62, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-      outlined(ctx, s.reason === 'lookout' ? 'Found!' : 'Not the Lookout', x, above - 4, { size: 18, color: s.reason === 'lookout' ? '#ff8c80' : '#c9d4e8', line: 4 });
-    }
-  });
+    let tag = null;
+    if ((end || s.phase === 'hunt') && p.role && p.role !== 'keeper') tag = ROLE_LABEL[p.role];
+    else if (hunted) tag = s.reason === 'lookout' ? 'Found!' : 'Not the Lookout';
+    else if (s.phase === 'hunt' && p.id === s.hunter) tag = 'guessing…';
+    else if (captain) tag = 'Captain';
+    else if (!p.connected) tag = 'away';
+    if (hunted && tag !== 'Found!' && tag !== 'Not the Lookout' && !(p.role && p.role !== 'keeper')) tag = s.reason === 'lookout' ? 'Found!' : 'Not the Lookout';
+    return {
+      badge,
+      tag,
+      tagInk: !!(p.role && p.role !== 'keeper') || hunted,
+      dim: !p.connected,
+      lift: onCrew ? 16 : 0,
+      ring: onCrew || hunted,
+      pose: end ? ((s.winner === 'wreckers') === evil ? 'cheer' : 'sad') : s.phase === 'hunt' && evil ? 'thinking' : 'idle',
+      hat: captain ? (c, x, y, k) => captainHat(c, x, y + 6, k) : null,
+    };
+  }, { y: FEET });
 }
 
-function badge(ctx, x, y, str, color) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x, y, 16, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  outlined(ctx, str, x, y + 1, { size: 20, color: CREAM, line: 3 });
+function captainHat(c, x, y, k) {
+  c.save();
+  c.translate(x, y);
+  c.scale(k, k);
+  c.fillStyle = INK;
+  c.beginPath();
+  c.ellipse(0, 0, 30, 7, 0, 0, Math.PI * 2);
+  c.fill();
+  c.beginPath();
+  c.moveTo(-18, 0);
+  c.quadraticCurveTo(0, -30, 18, 0);
+  c.fill();
+  c.fillStyle = SEMANTIC.gold.mid;
+  c.fillRect(-14, -6, 28, 4);
+  c.restore();
 }
 
-function dots(ctx, x, y, T) {
-  for (let k = 0; k < 3; k++) {
-    ctx.fillStyle = `rgba(201,212,232,${0.3 + 0.5 * Math.max(0, Math.sin(T * 4 - k * 0.8))})`;
-    ctx.beginPath();
-    ctx.arc(x + (k - 1) * 12, y, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
+
 
 /** A coil of rope over the head: on the crew. */
-function rope(ctx, x, y) {
-  ctx.save();
-  ctx.strokeStyle = '#c9a25a';
-  ctx.lineWidth = 5;
-  for (const r of [14, 9]) {
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(x, y, 17, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-}
 
 // ---- Cards and the ship -------------------------------------------------------------------------
 
-const cardX = (k, n) => 920 + (k - (n - 1) / 2) * (CARD_W + 16);
+const cardX = (k, n) => 800 + (k - (n - 1) / 2) * (CARD_W + 16);
 
 function tray(ctx, s, T) {
   const n = s.crew.length;
@@ -601,7 +496,7 @@ function revealCards(ctx, rv, rt, times, T) {
     ctx.save();
     ctx.translate(x, TRAY_Y);
     ctx.scale(pop, pop);
-    drawPlayCard(ctx, face ? c : 'back', 0, 0, CARD_W, CARD_H, { t: T, flip: Math.cos(q * Math.PI), glow: face && c === 'douse' ? '#4fa3ff' : null });
+    drawPlayCard(ctx, face ? c : 'back', 0, 0, CARD_W, CARD_H, { t: T, flip: Math.cos(q * Math.PI), glow: face && c === 'douse' ? SEMANTIC.danger.ember : null });
     ctx.restore();
   });
 }
@@ -610,7 +505,7 @@ function revealCards(ctx, rv, rt, times, T) {
 function revealShip(ctx, rv, rt, times, T, slot) {
   const k = clamp01((rt - times.shipFrom) / (times.shipTo - times.shipFrom));
   if (rt < times.shipFrom - 0.2) return;
-  const to = rv.safe ? PIER_X - 30 + Math.min(2, slot) * 68 : ROCKS_X + 20;
+  const to = rv.safe ? PIER_X + 30 + Math.min(2, slot) * 80 : ROCKS_X + 40;
   const x = 1700 + (to - 1700) * ease(k);
   let tilt = Math.sin(T * 1.5) * 0.03;
   let broken = 0;
@@ -620,69 +515,71 @@ function revealShip(ctx, rv, rt, times, T, slot) {
     tilt = -0.5 * ease(hit);
     broken = hit;
     y += 14 * hit;
-    if (hit > 0 && hit < 0.12) fx.burst(x - 20, SHIP_Y, 40, { colors: ['#e8f6ff', '#9fd8ff', '#4f7fa6'], kind: 'drop', speed: [150, 480], angle: -Math.PI / 2, spread: 2, life: [0.6, 1.2], size: [4, 8], gravity: 700 });
+    if (hit > 0 && hit < 0.12) fx.burst(x - 20, SHIP_Y, 40, { colors: ['#e8f6ff', '#cfe0ea', '#4f7fa6'], kind: 'drop', speed: [150, 480], angle: -Math.PI / 2, spread: 2, life: [0.6, 1.2], size: [4, 8], gravity: 700 });
   }
-  if (rv.safe && k >= 1 && rt - times.shipTo < 0.05) fx.burst(x, SHIP_Y - 80, 40, { colors: [GOLD, CREAM, '#7fc8ff'], kind: 'confetti', speed: [150, 420], angle: -Math.PI / 2, spread: 2, life: [1, 2], size: [5, 9], gravity: 300 });
-  drawShip(ctx, x, y, rv.safe ? 80 + 50 * (1 - ease(k)) : 130, { dir: -1, tilt, broken, t: T, flag: rv.safe ? '#4cc3ff' : RED });
+  if (rv.safe && k >= 1 && rt - times.shipTo < 0.05) fx.burst(x, SHIP_Y - 80, 40, { colors: [SEMANTIC.gold.hi, CREAM], kind: 'confetti', speed: [150, 420], angle: -Math.PI / 2, spread: 2, life: [1, 2], size: [5, 9], gravity: 300 });
+  drawShip(ctx, x, y, rv.safe ? 80 + 50 * (1 - ease(k)) : 130, { dir: -1, tilt, broken, t: T, flag: CREAM });
 }
 
 // ---- The status ribbon ---------------------------------------------------------------------------
 
-function status(ctx, s, rv, rt, times) {
-  const name = (id) => nameOf(s, id);
+function status(ctx, s, rv, rt, times, pt) {
+  const name = (id) => plain(nameOf(s, id));
   const x = s.nights[s.night];
-  let str = '';
-  let color = '#24416a';
+  let title = '';
+  let sub = '';
   switch (s.phase) {
     case 'roles':
-      str = 'Check your phone for your secret role';
+      title = 'Read your letter';
+      sub = `${s.players.filter((p) => s.ready.includes(p.id)).length} of ${s.players.length} ready · ${s.wreckerCount} secret Wreckers`;
       break;
     case 'propose':
-      str = `Captain ${name(s.captain)}: pick a crew of ${x.size}`;
-      if (s.turnedDown === s.storm - 1) color = '#7a1520';
+      title = `${name(s.captain)} is Captain`;
+      sub = s.crew.length ? `Picked: ${list(s.crew.map(name))}` : `Picking a crew of ${x.size}`;
+      if (s.turnedDown === s.storm - 1) sub = 'Turn this crew down and the storm wins it';
       break;
     case 'vote':
-      str = `Vote on your phone: Aye or Nay? (${s.voted.length} of ${s.players.length})`;
+      title = 'Aye or Nay?';
+      sub = `Send ${list(s.crew.map(name))} up the tower? ${s.voted.length} of ${s.players.length} voted`;
       break;
     case 'tally':
-      str = s.lastVote.approved ? `Aye, ${s.lastVote.ayes} to ${s.lastVote.nays}: the crew goes up!` : `Nay, ${s.lastVote.ayes} to ${s.lastVote.nays}: turned down`;
-      color = s.lastVote.approved ? '#2f6b3f' : '#7a1520';
+      title = s.lastVote.approved ? 'Up the tower' : 'Turned down';
+      sub = `${s.lastVote.ayes} Aye · ${s.lastVote.nays} Nay`;
+      if (pt > 0.5 + s.players.length * 0.08) stamp(ctx, s.lastVote.approved ? 'Up the tower!' : 'Turned down', 1180, 330, pt, 0.5 + s.players.length * 0.08, { size: 44, dark: !s.lastVote.approved });
       break;
     case 'voyage':
-      str = `In the tower: light the lamp or douse it (${s.played} of ${s.crew.length})`;
+      title = 'Light or douse';
+      sub = `In the tower: ${s.played} of ${s.crew.length} cards in`;
       break;
     case 'reveal': {
       const done = rt > times.shipTo;
-      str = !done ? 'The ship comes in…' : rv.safe ? 'Safe in harbor!' : `On the rocks! ${rv.douses === 1 ? '1 douse' : `${rv.douses} douses`}`;
-      color = !done ? '#24416a' : rv.safe ? '#2f6b3f' : '#7a1520';
+      title = !done ? 'The ship comes in' : rv.safe ? 'Safe in harbour!' : 'On the rocks!';
+      sub = !done ? 'The cards turn over…' : rv.safe ? 'Every lamp was lit' : rv.douses === 1 ? '1 douse in the tower' : `${rv.douses} douses in the tower`;
+      if (done) stamp(ctx, rv.safe ? 'Safe!' : 'On the rocks!', rv.safe ? 1340 : 330, 330, rt, times.shipTo, { size: 48, dark: !rv.safe });
       break;
     }
     case 'hunt':
-      str = `Three ships safe, but ${name(s.hunter)} gets one guess: who is the Lookout?`;
-      color = '#7a1520';
+      title = 'Find the Lookout';
+      sub = `Three ships safe, but ${name(s.hunter)} gets one guess`;
       break;
     case 'end':
-      str = {
-        ships: 'Three ships home safe: the Keepers win!',
-        missed: 'Wrong guess: the Keepers win!',
-        lookout: 'They found the Lookout: the Wreckers win!',
-        wrecks: 'Three ships wrecked: the Wreckers win!',
-        storm: 'Five crews turned down. The storm wins it for the Wreckers!',
+      title = s.winner === 'keepers' ? 'Keepers win!' : 'Wreckers win!';
+      sub = {
+        ships: 'Three ships home safe',
+        missed: 'Wrong guess: the Lookout stays hidden',
+        lookout: 'They found the Lookout',
+        wrecks: 'Three ships wrecked',
+        storm: 'Five crews turned down: the storm',
       }[s.reason];
-      color = s.winner === 'keepers' ? '#2f6b3f' : '#7a1520';
+      stamp(ctx, title, 800, 230, pt, 0.3, { size: 64, dark: s.winner !== 'keepers' });
       break;
   }
-  ctx.font = `900 30px ${SERIF}`;
-  const w = Math.min(980, ctx.measureText(str).width + 80);
-  ribbon(ctx, 920, 318, w, 54, color);
-  let size = 30;
-  ctx.font = `900 ${size}px ${SERIF}`;
-  const tw = ctx.measureText(str).width;
-  if (tw > w - 40) size = Math.floor((size * (w - 40)) / tw);
-  outlined(ctx, str, 920, 320, { size, color: CREAM, font: SERIF, line: 6 });
-  if (s.phase === 'propose' && s.crew.length) {
-    outlined(ctx, `Picked so far: ${list(s.crew.map(name))}`, 920, 386, { size: 22, color: lighten('#c9d4e8', 0.2), line: 5 });
-  }
-  if (s.phase === 'vote') outlined(ctx, `Send ${list(s.crew.map(name))} up the tower?`, 920, 386, { size: 26, color: CREAM, font: SERIF, line: 6 });
-  if (s.phase === 'propose' && s.turnedDown === s.storm - 1) outlined(ctx, 'Turn this crew down and the storm wins it for the Wreckers', 920, 418, { size: 20, color: '#ff8c80', line: 5 });
+  hudCard(ctx, {
+    kicker: s.phase === 'roles' ? `${s.players.length} sailors · Wreckers` : `Night ${Math.min(5, s.night + 1)} of 5 · ${s.nights.filter((n) => n.result === 'safe').length} safe · ${s.nights.filter((n) => n.result === 'wreck').length} wrecked`,
+    title,
+    sub,
+    left: ['roles', 'propose', 'vote', 'voyage', 'hunt'].includes(s.phase) ? s.left : null,
+    limit: s.limit,
+    w: 400,
+  });
 }

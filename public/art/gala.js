@@ -9,9 +9,10 @@ export const GOLD_DARK = '#9a7426';
 export const INK = '#0c0a12';
 export const SERIF = 'Georgia, "Times New Roman", serif';
 
-export const ROLE_COLOR = { thief: '#ff5a5f', detective: '#3fa7ff', bodyguard: '#2ee6d6', gossip: '#ff6fd8', guest: '#8a93a8' };
+// Deep tones that can't be mistaken for a player's seat colour (the kit's SEMANTIC rule).
+export const ROLE_COLOR = { thief: '#7a1f3d', detective: '#1f3b73', bodyguard: '#17473a', gossip: '#55286a', guest: '#5c5257' };
 export const ROLE_LABEL = { thief: 'Thief', detective: 'Detective', bodyguard: 'Bodyguard', gossip: 'Gossip', guest: 'Guest' };
-export const ROOM_COLOR = { library: '#b36bff', ballroom: '#ffc93c', conservatory: '#4cd97b', cellar: '#ff8c42' };
+export const ROOM_COLOR = { library: '#4a3d8f', ballroom: '#8a6a1e', conservatory: '#2f6b4f', cellar: '#7a3a2a' };
 
 const SKINS = ['#f1c8a5', '#e0a878', '#c68652', '#8d5a36', '#5e3a22', '#f6d9c0'];
 

@@ -12,6 +12,8 @@
 import * as keepAwake from './keepawake.js';
 import { buildSketch, sketchBusy } from './sketch.js';
 import { holdButton, buildTray, buildFan, buildSteppers } from './parts.js';
+import { drawBadge } from '../kit/pawn.js';
+import { withSeat } from '../kit/palette.js';
 import { renderPhoneLobby, renderCountdown, renderWatching } from './lobby.js';
 
 const $ = (id) => document.getElementById(id);
@@ -525,12 +527,14 @@ function renderScreen(screen) {
   else dialUpdate = dialNudge = null;
 
   if (screen.choose) {
-    const { key, options = [], selected, locked } = screen.choose;
-    const opts = el('div', 'opts');
+    const { key, options = [], selected, locked, cols, big } = screen.choose;
+    const opts = el('div', `opts${cols === 2 ? ' cols2' : ''}${big ? ' big' : ''}`);
     for (const o of options) {
       const b = el('button', `opt${o.id === selected ? ' sel' : ''}${locked ? ' locked' : ''}`);
       b.disabled = !!o.disabled;
-      if (art?.drawNamed && o.art) b.append(artCanvas(44, 44, (g) => art.drawNamed(g, o.art, 22, 22, 40, o.artColor)));
+      if (big && o.color) b.style.setProperty('--tile', o.color);
+      if (o.seat != null) b.append(artCanvas(36, 36, (g) => drawBadge(g, 18, 18, 34, withSeat({ seat: o.seat, color: o.seatColor }))));
+      else if (art?.drawNamed && o.art) b.append(artCanvas(big ? 56 : 44, big ? 56 : 44, (g) => art.drawNamed(g, o.art, big ? 28 : 22, big ? 28 : 22, big ? 52 : 40, o.artColor)));
       else if (o.color) b.append(Object.assign(el('span', 'dot'), { style: `background:${o.color}` }));
       const txt = el('div');
       txt.append(el('div', 't', o.label));

@@ -46,6 +46,8 @@
 //     cards: [{ label, sub?, color? }],    // read-only info tiles (clues, who you saw…)
 //     choose: {                            // pick one option; sends { key, value: option.id }
 //       key: 'room', options: [{ id, label, sub?, color?, disabled? }],
+//       cols?: 2, big?: true,              // cols 2 = a two-column grid; big = tall tiles in each option's colour
+//                                          //   (option.seat = a player's seat index: draws their pawn badge)
 //       selected: 'library',               // highlight the current pick
 //       locked: false,                     // true = shown but not tappable
 //     },

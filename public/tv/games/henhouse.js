@@ -10,26 +10,34 @@
 // sound is unlocked; onSnapshot only plays sounds and narration.
 
 import {
-  BARN, STRAW, drawBack, drawCard, drawCrown, drawEgg, drawFeather, drawFox, drawHen, drawKey, drawNest, drawPaw, drawPower, drawTunnel, drawVoteSign,
+  STRAW, drawBack, drawCard, drawCrown, drawEgg, drawFeather, drawFox, drawHen, drawKey, drawNest, drawPaw, drawPower, drawTunnel, drawVoteSign,
 } from '../../art/henhouse.js';
 import { CREAM, INK, SERIF, clamp01, darken, ease, easeBack, lighten, outlined, particles, ribbon, rng, roundRect } from '../../art/cards.js';
+import { SEMANTIC } from '../../kit/palette.js';
+import { label as klabel, slab } from '../../kit/fx.js';
+import { hudCard, lineup, lineupPos, lineupSize, stamp, landTitle, chipTag, badge, voteCount, plain } from './hidden.js';
 
 const CW = 150;
 const CH = 213;
-const NEST = { x: 80, y: 160, w: 540, h: 220 };
-const SQ = { x: 640, y: 160, w: 140, h: 220 };
-const FENCE = { x: 800, y: 160, w: 720, h: 220 };
-const SACK = { x: 140, y: 466 };
-const TOSS = { x: 236, y: 470 };
-const REC = { x: 300, y: 404, w: 1220, h: 116 };
-const PERCH_Y = 790;
+// The new look: the barn wall is the board (Nest shelf on top, Fence below), the feed sack and the
+// Tossed bucket stand in the yard, the Squabble meter is a perch post with three feathers, the coop
+// record runs down the right, and the whole coop stands on the roost along the bottom as pawns.
+const BARN = { x: 440, y: 150, w: 720, h: 470 };
+const NEST = { x: 470, y: 176, w: 660, h: 150 };
+const FENCE = { x: 470, y: 352, w: 660, h: 230 };
+const SQ = { x: 1440, y: 470 };
+const SACK = { x: 330, y: 590 };
+const TOSS = { x: 1250, y: 600 };
+const REC = { x: 1190, y: 40, w: 350, h: 92 };
+const PERCH_Y = 836;
 const HEN = 128;
-const CENTER = { x: 800, y: 430 };
+const CENTER = { x: 800, y: 420 };
+const TALLY_Y = 640;
 const POWER_TEXT = { peek: 'Peek in the feed sack', sniff: 'Sniff test', pick: 'Pick the next Rooster', chase: 'Chase someone off' };
 const POWER_SHORT = { peek: 'Peek', sniff: 'Sniff', pick: 'Pick', chase: 'Chase' };
 
-const nestSlot = (i) => ({ x: NEST.x + 70 + i * 100, y: NEST.y + 132 });
-const fenceSlot = (i) => ({ x: FENCE.x + 70 + i * 116, y: FENCE.y + 128 });
+const nestSlot = (i) => ({ x: NEST.x + 90 + i * 120, y: NEST.y + 82 });
+const fenceSlot = (i) => ({ x: FENCE.x + 70 + i * 104, y: FENCE.y + 140 });
 
 // ---- Effects state (TV-local) -------------------------------------------------------------
 const fx = particles();
@@ -52,17 +60,15 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const nameIn = (s, id) => s.players.find((p) => p.id === id)?.name ?? '?';
 
 function seatX(s, i) {
-  const n = s.players.length;
-  const gap = Math.min(176, 1340 / Math.max(1, n - 1));
-  return 800 + (i - (n - 1) / 2) * gap;
+  return lineupPos(s.players.length, i, { y: PERCH_Y }).x;
 }
 const seatOf = (s, id) => {
   const i = Math.max(0, s.players.findIndex((p) => p.id === id));
-  return { x: seatX(s, i), y: PERCH_Y - HEN * 0.5 };
+  return { x: seatX(s, i), y: PERCH_Y - lineupSize(s.players.length) * 0.6 };
 };
 const above = (s, id, dy = 150) => {
   const p = seatOf(s, id);
-  return { x: p.x, y: p.y - dy };
+  return { x: p.x, y: p.y - dy * 0.75 };
 };
 
 function say(text, color, sub, dur = 2400) {
@@ -102,11 +108,10 @@ function onChange(prev, s, now) {
   if (s.phase === 'tally' && prev.phase !== 'tally' && s.votes) {
     const v = s.votes;
     tallyAt = now;
-    say(v.passed ? 'Voted in!' : 'Voted down!', v.passed ? '#3f8a3a' : '#b8323a', `${v.yes.length} yes, ${v.no.length} no`, 2800);
   }
   if (s.squabble > prev.squabble) {
     const i = s.squabble - 1;
-    const to = { x: SQ.x + SQ.w / 2, y: SQ.y + 78 + i * 46 };
+    const to = { x: SQ.x - 52 + i * 52, y: SQ.y + 40 };
     fx.burst(to.x, to.y, 14, { colors: ['#fffaf0', '#efe2c4'], kind: 'confetti', speed: [80, 260], life: [0.6, 1.2], size: [4, 7], gravity: 160 });
   }
   if (s.phase === 'power' && prev.phase !== 'power' && s.power) say(POWER_TEXT[s.power], '#8a5a12', `${nameIn(s, s.rooster)} uses a fox power`, 2600);
@@ -120,8 +125,8 @@ function onChange(prev, s, now) {
     if (was?.alive && !p.alive) {
       const at = seatOf(s, p.id);
       chaseAnim = { id: p.id, at: now, x: at.x };
-      fx.burst(at.x, at.y, 40, { colors: ['#fffaf0', '#efe2c4', p.color], kind: 'confetti', speed: [120, 420], life: [0.8, 1.6], size: [5, 9], gravity: 260 });
-      say(`${p.name} is chased off!`, '#6b4226', 'Out of the coop for good', 2800);
+      fx.burst(at.x, at.y, 40, { colors: ['#fffaf0', '#efe2c4'], kind: 'confetti', speed: [120, 420], life: [0.8, 1.6], size: [5, 9], gravity: 260 });
+      say(`${plain(p.name)} is chased off!`, '#6b4226', 'Out of the coop for good', 2800);
     }
   }
   if (s.rooster && s.rooster !== prev.rooster) roosterAt = now;
@@ -134,8 +139,6 @@ function onChange(prev, s, now) {
   }
   if (s.phase === 'over' && prev.phase !== 'over') {
     revealAt = now + 600;
-    if (s.winner === 'hens') say('The hens win!', '#3f8a3a', s.why, 4200);
-    else say('The foxes win!', '#c2481e', s.why, 4200);
   }
 }
 
@@ -255,8 +258,6 @@ export default {
     seen = s;
 
     background(ctx, W, H);
-    header(ctx, s, now);
-    titleSign(ctx, now);
     nestBoard(ctx, s, now);
     squabble(ctx, s, now);
     fenceBoard(ctx, s, now);
@@ -270,6 +271,7 @@ export default {
     if (s.phase === 'roles') rolesSign(ctx, s, now);
     drawBanner(ctx, now);
     if (s.phase === 'over') winner(ctx, s, now);
+    else header(ctx, s, now);
   },
 };
 
@@ -281,83 +283,85 @@ function background(ctx, W, H) {
     c.width = W;
     c.height = H;
     const g = c.getContext('2d');
-    // Plank wall.
     const R = rng(7);
-    for (let x = 0; x < W; x += 80) {
-      const tone = 0.85 + R() * 0.25;
-      const grd = g.createLinearGradient(0, 0, 0, H);
-      grd.addColorStop(0, mixc('#6b3a26', tone * 0.8));
-      grd.addColorStop(1, mixc('#3b1d12', tone));
-      g.fillStyle = grd;
-      g.fillRect(x, 0, 80, H);
-      g.fillStyle = 'rgba(0,0,0,.35)';
-      g.fillRect(x, 0, 3, H);
-      // Grain.
-      g.strokeStyle = 'rgba(0,0,0,.12)';
-      g.lineWidth = 1.5;
-      for (let k = 0; k < 4; k++) {
-        const gx = x + 10 + R() * 60;
-        g.beginPath();
-        g.moveTo(gx, 0);
-        g.bezierCurveTo(gx + R() * 10 - 5, H * 0.3, gx + R() * 10 - 5, H * 0.6, gx + R() * 6 - 3, H);
-        g.stroke();
-      }
-      // Nails.
-      g.fillStyle = 'rgba(30,20,15,.7)';
-      for (const ny of [60, 470]) {
-        g.beginPath();
-        g.arc(x + 14, ny + R() * 6, 3, 0, Math.PI * 2);
-        g.arc(x + 66, ny + R() * 6, 3, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-    // Warm lantern light from above.
-    const lg = g.createRadialGradient(W / 2, 120, 50, W / 2, 380, W * 0.7);
-    lg.addColorStop(0, 'rgba(255,200,120,.28)');
-    lg.addColorStop(1, 'rgba(0,0,0,.35)');
-    g.fillStyle = lg;
-    g.fillRect(0, 0, W, H);
-    // Straw floor.
-    const fy = 700;
-    const sg = g.createLinearGradient(0, fy, 0, H);
-    sg.addColorStop(0, '#c99a3e');
-    sg.addColorStop(1, '#8a6420');
-    g.fillStyle = sg;
+    // Dusk sky and hills.
+    const sky = g.createLinearGradient(0, 0, 0, 620);
+    sky.addColorStop(0, '#2a1838');
+    sky.addColorStop(0.6, '#5a3050');
+    sky.addColorStop(1, '#b0645a');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, W, 640);
+    g.fillStyle = '#3a2440';
     g.beginPath();
-    g.moveTo(0, fy + 20);
-    for (let x = 0; x <= W; x += 40) g.lineTo(x, fy + 10 + R() * 18);
-    g.lineTo(W, H);
-    g.lineTo(0, H);
+    g.moveTo(0, 560);
+    g.quadraticCurveTo(300, 470, 620, 540);
+    g.quadraticCurveTo(1000, 480, 1300, 530);
+    g.quadraticCurveTo(1480, 500, W, 520);
+    g.lineTo(W, 640);
+    g.lineTo(0, 640);
     g.fill();
-    g.strokeStyle = 'rgba(255,235,170,.45)';
+    // Poplars.
+    g.fillStyle = '#2a1a30';
+    for (const [x, h] of [[150, 190], [210, 150], [1330, 170], [1540, 200]]) {
+      g.beginPath();
+      g.ellipse(x, 600 - h / 2, 26, h / 2, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    // The yard: packed earth with straw.
+    const yg = g.createLinearGradient(0, 600, 0, H);
+    yg.addColorStop(0, '#8a6430');
+    yg.addColorStop(1, '#5a3e1c');
+    g.fillStyle = yg;
+    g.fillRect(0, 610, W, H - 610);
+    g.strokeStyle = 'rgba(255,235,170,.3)';
     g.lineWidth = 2;
-    for (let i = 0; i < 420; i++) {
+    for (let i = 0; i < 360; i++) {
       const x = R() * W;
-      const y = fy + 18 + R() * (H - fy);
+      const y = 620 + R() * (H - 620);
       const a = R() * Math.PI;
       g.beginPath();
       g.moveTo(x, y);
-      g.lineTo(x + Math.cos(a) * 16, y + Math.sin(a) * 5);
+      g.lineTo(x + Math.cos(a) * 14, y + Math.sin(a) * 4);
       g.stroke();
     }
-    // The perch beam.
-    g.fillStyle = 'rgba(0,0,0,.3)';
-    roundRect(g, 60, PERCH_Y + 6, W - 120, 26, 10);
+    // The barn: red planks, white trim, a pitched roof.
+    const B = BARN;
+    g.fillStyle = '#4a1e1e';
+    g.beginPath();
+    g.moveTo(B.x - 50, B.y + 20);
+    g.lineTo(B.x + B.w / 2, B.y - 70);
+    g.lineTo(B.x + B.w + 50, B.y + 20);
+    g.closePath();
     g.fill();
-    const pg = g.createLinearGradient(0, PERCH_Y - 6, 0, PERCH_Y + 18);
-    pg.addColorStop(0, '#a77b4f');
-    pg.addColorStop(1, '#5e3c20');
-    g.fillStyle = pg;
-    roundRect(g, 60, PERCH_Y - 6, W - 120, 24, 10);
-    g.fill();
-    g.strokeStyle = INK;
-    g.lineWidth = 3;
+    g.strokeStyle = '#efe2c8';
+    g.lineWidth = 8;
     g.stroke();
-    for (const px of [110, W - 110]) {
-      g.fillStyle = '#5e3c20';
-      g.fillRect(px - 10, PERCH_Y + 18, 20, H - PERCH_Y);
-      g.strokeRect(px - 10, PERCH_Y + 18, 20, H - PERCH_Y);
+    for (let x = B.x; x < B.x + B.w; x += 40) {
+      const tone = 0.85 + R() * 0.2;
+      g.fillStyle = mixc('#8a2a24', tone);
+      g.fillRect(x, B.y, 40, B.h);
+      g.fillStyle = 'rgba(0,0,0,.25)';
+      g.fillRect(x, B.y, 3, B.h);
     }
+    g.strokeStyle = '#efe2c8';
+    g.lineWidth = 8;
+    g.strokeRect(B.x, B.y, B.w, B.h);
+    // Shelf under the nests.
+    g.fillStyle = '#5e3c20';
+    roundRect(g, NEST.x, NEST.y + 112, NEST.w, 16, 6);
+    g.fill();
+    // The roost beam behind the pawns.
+    g.fillStyle = 'rgba(0,0,0,.3)';
+    roundRect(g, 90, PERCH_Y + 6, W - 180, 18, 8);
+    g.fill();
+    g.fillStyle = '#6e4a26';
+    roundRect(g, 90, PERCH_Y - 4, W - 180, 16, 8);
+    g.fill();
+    // The squabble perch post.
+    g.fillStyle = '#5e3c20';
+    g.fillRect(SQ.x - 8, SQ.y, 16, 170);
+    roundRect(g, SQ.x - 80, SQ.y - 6, 160, 16, 6);
+    g.fill();
     bgCache = c;
   }
   ctx.drawImage(bgCache, 0, 0);
@@ -413,94 +417,43 @@ const PHASE_LINE = {
 };
 const TIMED = new Set(['roles', 'nominate', 'vote', 'rooster', 'keeper', 'bury', 'power']);
 
+const HUD_TITLE = {
+  roles: () => 'What hatched?',
+  nominate: (s) => `${plain(nameIn(s, s.rooster))} picks a Keeper`,
+  vote: (s) => `${plain(nameIn(s, s.rooster))} + ${plain(nameIn(s, s.nominee))}?`,
+  tally: (s) => `${plain(nameIn(s, s.rooster))} + ${plain(nameIn(s, s.nominee))}?`,
+  rooster: (s) => `${plain(nameIn(s, s.rooster))} tosses one`,
+  keeper: (s) => `${plain(nameIn(s, s.keeper))} plays one`,
+  bury: () => 'Bury both?',
+  enact: (s) => (s.history.at(-1)?.result === 'buried' ? 'Both buried' : s.history.at(-1)?.result === 'egg' ? 'An egg!' : 'A tunnel!'),
+  chaos: () => 'Coop chaos!',
+  power: (s) => POWER_TEXT[s.power] ?? 'A power',
+  view: (s) => (s.view?.kind === 'peek' ? 'Peek in the sack' : 'Sniff test'),
+  chased: (s) => `${plain(nameIn(s, s.chased))} is chased off`,
+};
+const KICKER = { roles: 'Secret cards', nominate: 'Rooster picks', vote: 'votes', tally: 'votes', rooster: 'Pass the cards', keeper: 'Pass the cards', bury: 'Pass the cards', enact: 'Played', chaos: 'Squabble 3 of 3', power: 'Fox power', view: 'Fox power', chased: 'Chased off' };
+
 function header(ctx, s, now) {
-  const x = 80;
-  const y = 40;
-  const w = 720;
-  const h = 90;
-  ctx.save();
-  ctx.fillStyle = 'rgba(30,14,8,.82)';
-  roundRect(ctx, x, y, w, h, 18);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(233,200,140,.35)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  const who = s.players.find((p) => p.id === (s.phase === 'keeper' ? s.keeper : s.rooster));
-  let tx = x + 26;
-  if (who && s.phase !== 'roles' && s.phase !== 'over') {
-    ctx.beginPath();
-    ctx.arc(x + 40, y + 34, 17, 0, Math.PI * 2);
-    ctx.fillStyle = who.color;
-    ctx.fill();
-    ctx.strokeStyle = CREAM;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    tx = x + 70;
-  }
-  ctx.font = '900 30px system-ui, -apple-system, sans-serif';
-  outlined(ctx, fit(ctx, (PHASE_LINE[s.phase] ?? (() => ''))(s), w - (tx - x) - 70), tx, y + 34, { size: 30, color: '#ffffff', stroke: 'rgba(0,0,0,.4)', align: 'left', weight: 900 });
-  let sub = s.log.at(-1) ?? '';
-  if (s.phase === 'vote') sub = `${s.voted.length} of ${s.players.filter((p) => p.alive).length} have voted · ${s.squabble ? `Squabble ${s.squabble}/${s.squabbleMax}` : 'talk it over!'}`;
-  if (s.phase === 'roles') sub = `${s.players.filter((p) => p.ready).length} of ${s.players.length} ready · ${s.foxes + 1} foxes are hiding in this coop`;
-  if (s.phase === 'over') sub = s.why;
-  if (s.phase === 'tally') sub = `${s.votes?.yes.length ?? 0} yes, ${s.votes?.no.length ?? 0} no`;
-  if (s.phase === 'chaos') sub = 'Three failed votes in a row: the top card of the feed sack gets played';
-  ctx.font = '600 19px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = '#ecc9a0';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(fit(ctx, sub, w - (tx - x) - 30), tx, y + 66);
-  if (TIMED.has(s.phase)) {
-    const frac = clamp01(s.left / (s.limit || 60));
-    ctx.fillStyle = 'rgba(255,255,255,.12)';
-    roundRect(ctx, x + 18, y + h - 8, w - 36, 4, 2);
-    ctx.fill();
-    ctx.fillStyle = s.left <= 5 ? (Math.floor(now / 250) % 2 ? '#ff6b5e' : '#ffd23f') : who?.color ?? STRAW;
-    roundRect(ctx, x + 18, y + h - 8, (w - 36) * frac, 4, 2);
-    ctx.fill();
-    outlined(ctx, `${Math.max(0, s.left)}`, x + w - 24, y + 36, { size: 30, color: s.left <= 5 ? '#ff8c8c' : '#ecc9a0', stroke: 'rgba(0,0,0,.4)', align: 'right', weight: 900 });
-  }
-  ctx.restore();
+  let sub = (PHASE_LINE[s.phase] ?? (() => ''))(s);
+  if (s.phase === 'vote') sub = `${s.voted.length} of ${s.players.filter((p) => p.alive).length} voted · Squabble ${s.squabble} of ${s.squabbleMax}`;
+  else if (s.phase === 'roles') sub = `${s.players.filter((p) => p.ready).length} of ${s.players.length} ready · ${s.foxes + 1} foxes in the coop`;
+  else if (s.phase === 'tally') sub = s.votes?.passed ? 'Voted in!' : 'Voted down';
+  else if (s.phase === 'chaos') sub = 'The top card of the feed sack gets played';
+  else if (s.phase === 'nominate' || s.phase === 'rooster' || s.phase === 'keeper') sub = s.log.at(-1) ?? '';
+  hudCard(ctx, {
+    kicker: `Round ${Math.max(1, s.round ?? 1)} · ${KICKER[s.phase] ?? ''}`,
+    title: (HUD_TITLE[s.phase] ?? (() => ''))(s),
+    sub,
+    left: TIMED.has(s.phase) ? s.left : null,
+    limit: s.limit || 60,
+    w: 380,
+  });
 }
 
 // "FOX IN THE HENHOUSE" painted on a plank, with a fox peeking over it.
-function titleSign(ctx, now) {
-  ctx.save();
-  ctx.translate(1210, 88);
-  ctx.rotate(-0.025);
-  const peek = 0.5 + 0.5 * Math.sin(now / 1400);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(150, -120, 160, 100);
-  ctx.clip();
-  drawFox(ctx, 230, -36 + 26 * (1 - peek), 92, '#3fa7ff', { blink: now % 4000 < 150 });
-  ctx.restore();
-  ctx.fillStyle = 'rgba(0,0,0,.35)';
-  roundRect(ctx, -296, -34, 600, 80, 12);
-  ctx.fill();
-  const grd = ctx.createLinearGradient(0, -40, 0, 40);
-  grd.addColorStop(0, '#d9b27a');
-  grd.addColorStop(1, '#a7774a');
-  ctx.fillStyle = grd;
-  roundRect(ctx, -300, -40, 600, 78, 12);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 4;
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(60,30,10,.6)';
-  for (const nx of [-280, 280]) {
-    ctx.beginPath();
-    ctx.arc(nx, -1, 5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  outlined(ctx, 'FOX IN THE HENHOUSE', 0, 2, { size: 44, color: BARN, stroke: CREAM, font: SERIF, line: 6 });
-  ctx.restore();
-}
 
 function nestBoard(ctx, s, now) {
-  board(ctx, NEST, '#efdcae');
-  outlined(ctx, 'THE NEST', NEST.x + 26, NEST.y + 32, { size: 26, color: '#8a5a12', stroke: CREAM, font: SERIF, align: 'left', line: 5 });
-  outlined(ctx, `${s.eggsToWin} eggs: hens win`, NEST.x + NEST.w - 24, NEST.y + 32, { size: 19, color: '#6b4a2b', stroke: 'rgba(0,0,0,0)', align: 'right', weight: 800, line: 0 });
+  wallChip(ctx, 'Nest', `${s.eggs} of ${s.eggsToWin} eggs`, NEST.x + 10, NEST.y + 4);
   const landing = flip?.card === 'egg' ? flip : null;
   for (let i = 0; i < s.eggsToWin; i++) {
     const p = nestSlot(i);
@@ -523,40 +476,53 @@ function nestBoard(ctx, s, now) {
       ctx.ellipse(p.x, p.y + 4, 22, 30, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-      if (i === s.eggsToWin - 1) outlined(ctx, 'WIN', p.x, p.y + 6, { size: 20, color: '#3f8a3a', stroke: CREAM, weight: 900, line: 4 });
+      if (i === s.eggsToWin - 1) outlined(ctx, 'WIN', p.x, p.y + 6, { size: 20, color: CREAM, stroke: INK, weight: 900, line: 4 });
     }
   }
 }
 
 function squabble(ctx, s, now) {
-  board(ctx, SQ, '#d9c08e');
-  outlined(ctx, 'SQUABBLE', SQ.x + SQ.w / 2, SQ.y + 30, { size: 17, color: '#8a2a20', stroke: CREAM, weight: 900, line: 4 });
+  // Three feathers hang on hooks from the perch post; each failed vote lights one (ember edge).
   for (let i = 0; i < s.squabbleMax; i++) {
-    const cx = SQ.x + SQ.w / 2;
-    const cy = SQ.y + 78 + i * 46;
+    const x = SQ.x - 52 + i * 52;
+    const y = SQ.y + 34;
     const on = i < s.squabble;
     ctx.save();
+    ctx.strokeStyle = '#2a1a10';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(cx, cy, 19, 0, Math.PI * 2);
-    ctx.fillStyle = on ? '#b8323a' : 'rgba(80,50,30,.25)';
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.moveTo(x, SQ.y + 8);
+    ctx.lineTo(x, y - 14);
     ctx.stroke();
+    if (on) {
+      ctx.shadowColor = SEMANTIC.danger.ember;
+      ctx.shadowBlur = 16;
+    }
+    ctx.globalAlpha = on ? 1 : 0.35;
+    drawFeather(ctx, x, y + 6, 40, on ? '#fffaf0' : '#d8c8b0', Math.PI / 2 + Math.sin(now / 400 + i) * 0.12);
     ctx.restore();
-    if (on) drawFeather(ctx, cx, cy, 30, '#fffaf0', -0.5 + Math.sin(now / 300 + i) * 0.15);
-    else outlined(ctx, i === s.squabbleMax - 1 ? '!' : String(i + 1), cx, cy + 1, { size: 18, color: '#6b4a2b', stroke: 'rgba(0,0,0,0)', weight: 900, line: 0 });
   }
-  if (s.squabble === s.squabbleMax - 1) {
-    const k = 0.5 + 0.5 * Math.sin(now / 200);
-    outlined(ctx, 'one more!', SQ.x + SQ.w / 2, SQ.y + SQ.h - 14, { size: 16, color: `rgba(184,50,58,${0.6 + 0.4 * k})`, stroke: CREAM, weight: 900, line: 3 });
-  }
+  klabel(ctx, `Squabble ${s.squabble} of ${s.squabbleMax}`, SQ.x, SQ.y + 100, { size: 20, font: 'display', color: CREAM, stroke: INK, lw: 6 });
+  if (s.squabble === s.squabbleMax - 1) klabel(ctx, 'one more and the coop panics', SQ.x, SQ.y + 128, { size: 16, color: CREAM, stroke: INK, lw: 5, alpha: 0.6 + 0.4 * Math.sin(now / 200) });
+}
+
+function wallChip(ctx, title, sub, x, y) {
+  const tw = 8 + klabelW(ctx, title, 24, true) + 12 + klabelW(ctx, sub, 18, false) + 20;
+  slab(ctx, x, y, tw, 38, 19, 'rgba(16,10,22,.88)', { lip: 0, cast: false });
+  klabel(ctx, title, x + 16, y + 20, { size: 24, font: 'display', color: CREAM, align: 'left' });
+  klabel(ctx, sub, x + 20 + klabelW(ctx, title, 24, true) + 6, y + 20, { size: 18, color: CREAM, align: 'left' });
+}
+
+function klabelW(ctx, str, size, display) {
+  ctx.save();
+  ctx.font = display ? `400 ${size}px "Bagel Fat One", sans-serif` : `700 ${size}px "Atkinson Hyperlegible", sans-serif`;
+  const w = ctx.measureText(str).width;
+  ctx.restore();
+  return w;
 }
 
 function fenceBoard(ctx, s, now) {
-  board(ctx, FENCE, '#cfe0a8');
-  outlined(ctx, 'THE FENCE', FENCE.x + 26, FENCE.y + 32, { size: 26, color: '#5a361d', stroke: CREAM, font: SERIF, align: 'left', line: 5 });
-  outlined(ctx, `${s.tunnelsToWin} tunnels: foxes win`, FENCE.x + FENCE.w - 24, FENCE.y + 32, { size: 19, color: '#4a3a1b', stroke: 'rgba(0,0,0,0)', align: 'right', weight: 800, line: 0 });
+  wallChip(ctx, 'Fence', `${s.tunnels} of ${s.tunnelsToWin} tunnels`, FENCE.x + 10, FENCE.y + 4);
   // Pickets.
   ctx.save();
   for (let x = FENCE.x + 22; x < FENCE.x + FENCE.w - 20; x += 29) {
@@ -588,9 +554,14 @@ function fenceBoard(ctx, s, now) {
   // The Boss Fox danger zone: from the third tunnel on.
   const lockX = (fenceSlot(s.bossLock - 1).x + fenceSlot(s.bossLock).x) / 2;
   ctx.save();
-  ctx.strokeStyle = s.tunnels >= s.bossLock ? '#ff6b5e' : 'rgba(255,220,200,.5)';
-  ctx.setLineDash([8, 6]);
-  ctx.lineWidth = 3;
+  // The Boss line: a cream/ink hazard dash that glows ember once it's live.
+  if (s.tunnels >= s.bossLock) {
+    ctx.shadowColor = SEMANTIC.danger.ember;
+    ctx.shadowBlur = 14;
+  }
+  ctx.strokeStyle = CREAM;
+  ctx.setLineDash([10, 8]);
+  ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(lockX, FENCE.y + 46);
   ctx.lineTo(lockX, FENCE.y + FENCE.h - 14);
@@ -612,7 +583,7 @@ function fenceBoard(ctx, s, now) {
         outlined(ctx, POWER_SHORT[power], p.x, p.y + 56, { size: 16, color: '#ffe8c2', stroke: INK, weight: 900, line: 4 });
       } else if (i === s.tunnelsToWin - 1) {
         drawFox(ctx, p.x, p.y + 6, 70, '#b8323a', { grin: true });
-        outlined(ctx, 'WIN', p.x, p.y + 56, { size: 18, color: '#ffb38a', stroke: INK, weight: 900, line: 4 });
+        outlined(ctx, 'WIN', p.x, p.y + 56, { size: 18, color: CREAM, stroke: INK, weight: 900, line: 4 });
       } else {
         ctx.save();
         ctx.globalAlpha = 0.3;
@@ -689,33 +660,31 @@ function sack(ctx, s, now) {
 // The record: one ticket per round that played (or buried) a card, newest on the right.
 function record(ctx, s, now) {
   ctx.save();
-  ctx.fillStyle = 'rgba(30,14,8,.55)';
-  roundRect(ctx, REC.x, REC.y, REC.w, REC.h, 16);
-  ctx.fill();
-  const list = s.history.slice(-6);
+  const list = s.history.slice(-4);
   if (!list.length) {
-    outlined(ctx, 'The coop record: every round\'s Rooster, Keeper, card, and what they claimed', REC.x + REC.w / 2, REC.y + REC.h / 2, { size: 20, color: 'rgba(236,201,160,.7)', stroke: 'rgba(0,0,0,0)', weight: 700, line: 0 });
+    slab(ctx, REC.x, REC.y, REC.w, 64, 16, 'rgba(16,10,22,.82)', { lip: 0, cast: false });
+    klabel(ctx, 'Coop record: each round shows here', REC.x + REC.w / 2, REC.y + 32, { size: 18, color: CREAM, maxW: REC.w - 20 });
     ctx.restore();
     return;
   }
-  const tw = 196;
+  const tw = REC.w;
   const over = s.phase === 'over';
   list.forEach((h, k) => {
-    const x = REC.x + 10 + k * (tw + 6);
-    const y = REC.y + 8;
+    const x = REC.x;
+    const y = REC.y + k * (REC.h + 8);
     const fresh = clamp01((now - (flip && h === s.history.at(-1) ? flip.at + 1900 : -1e9)) / 400);
     ctx.save();
     ctx.globalAlpha = h === s.history.at(-1) && flip ? fresh : 1;
     ctx.fillStyle = '#f3e3bd';
-    roundRect(ctx, x, y, tw, REC.h - 16, 10);
+    roundRect(ctx, x, y, tw, REC.h, 10);
     ctx.fill();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.5;
     ctx.stroke();
-    outlined(ctx, `#${h.n}`, x + 12, y + 18, { size: 16, color: '#6b4a2b', stroke: 'rgba(0,0,0,0)', align: 'left', weight: 900, line: 0 });
+    outlined(ctx, `#${h.n}`, x + 10, y + 18, { size: 16, color: '#6b4a2b', stroke: 'rgba(0,0,0,0)', align: 'left', weight: 900, line: 0 });
     // Result.
-    const rx = x + tw - 30;
-    const ry = y + 30;
+    const rx = x + tw - 40;
+    const ry = y + REC.h / 2;
     if (h.result === 'egg') drawEgg(ctx, rx, ry, 40);
     else if (h.result === 'tunnel') drawTunnel(ctx, rx, ry, 52);
     else if (h.result === 'chaos') {
@@ -723,11 +692,11 @@ function record(ctx, s, now) {
       else drawTunnel(ctx, rx, ry, 44);
     } else drawPower(ctx, 'bury', rx, ry, 40);
     if (h.result === 'chaos') {
-      outlined(ctx, 'CHAOS', x + 70, y + 54, { size: 26, color: '#b8323a', stroke: CREAM, weight: 900, font: SERIF, line: 4 });
-      outlined(ctx, 'top card played', x + 70, y + 80, { size: 14, color: '#6b4a2b', stroke: 'rgba(0,0,0,0)', weight: 700, line: 0 });
+      klabel(ctx, 'Chaos', x + 130, y + 36, { size: 28, font: 'display', color: INK });
+      klabel(ctx, 'top card played', x + 130, y + 66, { size: 15, color: '#6b4a2b' });
     } else {
-      line(ctx, s, h, 'rooster', h.rooster, x + 10, y + 46, over);
-      line(ctx, s, h, 'keeper', h.keeper, x + 10, y + 76, over);
+      line(ctx, s, h, 'rooster', h.rooster, x + 40, y + 28, over);
+      line(ctx, s, h, 'keeper', h.keeper, x + 40, y + 64, over);
     }
     ctx.restore();
   });
@@ -739,13 +708,13 @@ function line(ctx, s, h, role, id, x, y, over) {
   if (role === 'rooster') drawCrown(ctx, x + 10, y, 20);
   else drawKey(ctx, x + 10, y, 22, -0.4);
   ctx.font = '800 15px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = p ? darken(p.color, 0.35) : INK;
+  ctx.fillStyle = INK;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(fit(ctx, p?.name ?? '?', 76), x + 24, y);
+  ctx.fillText(fit(ctx, plain(p?.name ?? '?'), 96), x + 24, y);
   const c = h.claims?.[id];
   const of = role === 'rooster' ? 3 : 2;
-  const cx = x + 112;
+  const cx = x + 128;
   if (c === undefined) {
     outlined(ctx, '…', cx + 20, y - 2, { size: 16, color: '#9a7a5a', stroke: 'rgba(0,0,0,0)', weight: 900, line: 0 });
   } else if (c === 'quiet') {
@@ -761,7 +730,7 @@ function line(ctx, s, h, role, id, x, y, over) {
     const cards = role === 'rooster' ? h.truth.drew : h.truth.passed;
     const real = (cards ?? []).filter((k) => k === 'egg').length;
     const honest = real === c;
-    outlined(ctx, honest ? '✓' : '✗', x + 184, y, { size: 18, color: honest ? '#3f8a3a' : '#d6423a', stroke: CREAM, weight: 900, line: 3 });
+    outlined(ctx, honest ? '✓' : '✗', x + 204, y, { size: 18, color: INK, stroke: CREAM, weight: 900, line: 3 });
   }
 }
 
@@ -769,122 +738,63 @@ function line(ctx, s, h, role, id, x, y, over) {
 
 function perch(ctx, s, now) {
   const revealing = s.phase === 'over' && now >= revealAt;
-  s.players.forEach((p, i) => {
-    const x = seatX(s, i);
-    const y = PERCH_Y - HEN * 0.5;
+  const t = now / 1000;
+  const pos = lineup(ctx, s.players, t, (p, i) => {
     const isRooster = s.rooster === p.id && s.phase !== 'roles' && s.phase !== 'over';
-    const isKeeper = (s.keeper ?? s.nominee) === p.id && s.phase !== 'nominate' && s.phase !== 'roles' && s.phase !== 'over';
-    const seed = [...p.id].reduce((a, c) => a + c.charCodeAt(0), 0);
-    const blink = (now + seed * 377) % 3700 < 140;
-    if (!p.alive) {
-      if (chaseAnim?.id === p.id && now - chaseAnim.at < 1400) {
-        // Running off, stage left, flapping.
-        const t = (now - chaseAnim.at) / 1400;
-        const hx = x - ease(t) * 900;
-        drawHen(ctx, hx, y - Math.abs(Math.sin(t * 20)) * 30, HEN, p.color, { flip: true, worried: true, bob: Math.sin(t * 30) });
-      }
-      // Feathers where they stood.
-      ctx.save();
-      ctx.globalAlpha = 0.85;
-      drawFeather(ctx, x - 18, PERCH_Y - 6, 34, '#fffaf0', -1.2);
-      drawFeather(ctx, x + 14, PERCH_Y - 10, 28, '#efe2c4', 1.1);
-      ctx.restore();
-      if (revealing && p.role && p.role !== 'hen') drawFox(ctx, x, y + 10, HEN * 0.8, p.color, { boss: p.role === 'boss', grin: true });
-      nameTag(ctx, p, x, 0.5, revealing ? roleNote(p) : 'chased off');
-      return;
+    const isKeeper = (s.keeper ?? s.nominee) === p.id && !['nominate', 'roles', 'over'].includes(s.phase);
+    const nominee = (s.phase === 'vote' || s.phase === 'tally') && s.nominee === p.id;
+    let badgeKind = null;
+    if (s.phase === 'vote' && s.voted.includes(p.id)) badgeKind = 'sealed';
+    if (s.phase === 'tally' && s.votes && now - tallyAt > 150 + i * 160) badgeKind = s.votes.yes.includes(p.id) ? 'yes' : s.votes.no.includes(p.id) ? 'no' : null;
+    if (s.phase === 'roles' && p.ready) badgeKind = 'done';
+    let tag = null;
+    if (!p.alive) tag = revealing && p.role ? roleNote(p) : 'chased off';
+    else if (revealing && p.role) tag = roleNote(p);
+    else if (isRooster) tag = s.phase === 'nominate' ? 'Rooster · picking' : 'Rooster';
+    else if (nominee && s.phase === 'vote') tag = 'Keeper?';
+    else if (isKeeper || nominee) tag = 'Keeper';
+    else if (p.cleared) tag = 'not the Boss';
+    else if (!p.connected) tag = 'away';
+    const fox = revealing && p.role && p.role !== 'hen';
+    return {
+      badge: badgeKind,
+      tag,
+      tagInk: fox || (!p.alive),
+      dim: !p.alive || !p.connected,
+      lift: isRooster || isKeeper ? 8 : 0,
+      ring: isRooster || isKeeper || nominee,
+      pose: revealing ? ((p.role === 'hen') === (s.winner === 'hens') ? 'cheer' : 'sad') : p.id === s.view?.target && s.phase === 'view' ? 'thinking' : 'idle',
+      hat: isRooster ? (c, x, y, k) => drawCrown(c, x, y + 4 + Math.sin(now / 400) * 2, 40 * k) : isKeeper && !isRooster ? (c, x, y, k) => drawKey(c, x + 26 * k, y + 18, 40 * k, -0.35) : fox ? (c, x, y, k) => drawFox(c, x, y - 6, 52 * k, '#e8732e', { boss: p.role === 'boss', grin: true }) : null,
+    };
+  }, { y: PERCH_Y, band: false });
+  // Running off stage when chased.
+  if (chaseAnim && now - chaseAnim.at < 1400) {
+    const q = pos.find((x) => x.id === chaseAnim.id);
+    if (q) {
+      const k = (now - chaseAnim.at) / 1400;
+      for (let j = 0; j < 3; j++) drawFeather(ctx, q.x - ease(k) * 300 + j * 30, q.head - Math.abs(Math.sin(k * 20 + j)) * 40, 30, '#fffaf0', k * 6 + j);
     }
-    // Step forward when in the government.
-    const lift = isRooster || isKeeper ? 10 : 0;
-    const hop = isRooster && now - roosterAt < 600 ? Math.sin(((now - roosterAt) / 600) * Math.PI) * 24 : 0;
-    const flipX = x > 800;
-    ctx.save();
-    ctx.globalAlpha = p.connected ? 1 : 0.5;
-    if (isRooster || isKeeper) {
-      ctx.save();
-      const glow = ctx.createRadialGradient(x, y, 10, x, y, 110);
-      glow.addColorStop(0, `${p.color}88`);
-      glow.addColorStop(1, `${p.color}00`);
-      ctx.fillStyle = glow;
-      ctx.fillRect(x - 110, y - 110, 220, 220);
-      ctx.restore();
-    }
-    if (revealing && p.role && p.role !== 'hen') {
-      const t = clamp01((now - revealAt) / 500);
-      if (t < 1 && Math.random() < 0.3) fx.burst(x, y, 4, { colors: ['#e6d6c0', '#c9b8a0'], kind: 'smoke', speed: [20, 80], life: [0.6, 1.2], size: [14, 24], gravity: -40 });
-      drawFox(ctx, x, y - lift + 4, HEN * 1.02, p.color, { boss: p.role === 'boss', grin: true, flip: flipX, blink });
-    } else {
-      const bob = s.phase === 'vote' && !s.voted.includes(p.id) ? Math.sin(now / 260 + seed) : 0;
-      drawHen(ctx, x, y - lift - hop, HEN, p.color, { blink, flip: flipX, bob, worried: p.id === s.view?.target && s.phase === 'view' });
-    }
-    ctx.restore();
-    // Badges above the head.
-    const top = y - HEN * 0.62 - lift - hop;
-    if (isRooster) drawCrown(ctx, x, top - 4 + Math.sin(now / 400) * 3, 54);
-    if (s.phase === 'nominate' && s.rooster === p.id) outlined(ctx, 'picking…', x, top - 44, { size: 18, color: '#ffe8c2', stroke: INK, weight: 900, line: 4 });
-    if (isKeeper || ((s.phase === 'vote' || s.phase === 'tally') && s.nominee === p.id)) {
-      drawKey(ctx, x + (isRooster ? 40 : 0), top - (isRooster ? 0 : 4) + Math.sin(now / 380) * 3, 58, -0.35);
-      if (s.phase === 'vote') outlined(ctx, 'Keeper?', x, top - 40, { size: 18, color: '#ffe8c2', stroke: INK, weight: 900, line: 4 });
-    }
-    if (s.phase === 'vote' && s.voted.includes(p.id)) {
-      // A sign held face down until the tally.
-      ctx.save();
-      ctx.translate(x + (flipX ? -54 : 54), y - 20);
-      ctx.fillStyle = '#a77b4f';
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2;
-      roundRect(ctx, -20, -16, 40, 28, 5);
-      ctx.fill();
-      ctx.stroke();
-      outlined(ctx, '✓', 0, -2, { size: 18, color: CREAM, stroke: INK, line: 3 });
-      ctx.restore();
-    }
-    if (s.phase === 'tally' && s.votes) {
-      const yes = s.votes.yes.includes(p.id);
-      const no = s.votes.no.includes(p.id);
-      if (yes || no) {
-        const k = easeBack(clamp01((now - tallyAt) / 400 - (i * 0.06)));
-        ctx.save();
-        ctx.translate(x + (flipX ? -50 : 50), y - 10);
-        ctx.scale(k, k);
-        drawVoteSign(ctx, 0, 0, 78, yes, flipX ? 0.1 : -0.1);
-        ctx.restore();
-      }
-    }
-    if (s.phase === 'roles') {
-      if (p.ready) outlined(ctx, '✓', x + 46, y - 50, { size: 34, color: '#7ee08a', stroke: INK, line: 5 });
-      else drawBack(ctx, x + 46, y - 46 + Math.sin(now / 300 + seed) * 4, 34, 48, { rot: 0.15 });
-    }
-    if (sniffAnim?.id === p.id && s.phase === 'view') {
-      const t = (now - sniffAnim.at) / 1000;
-      drawPower(ctx, 'sniff', x + Math.sin(t * 6) * 26, top - 30, 54);
-    }
-    nameTag(ctx, p, x, 1, revealing ? roleNote(p) : p.cleared ? 'not the Boss' : !p.connected ? 'away' : null);
-  });
+  }
+  if (sniffAnim && s.phase === 'view') {
+    const q = pos.find((x) => x.id === sniffAnim.id);
+    if (q) drawPower(ctx, 'sniff', q.x + Math.sin(((now - sniffAnim.at) / 1000) * 6) * 26, q.head - 110, 54);
+  }
+  // Live counters in the yard while the votes turn over.
+  if (s.phase === 'tally' && s.votes) {
+    const shown = s.players.filter((p, i) => now - tallyAt > 150 + i * 160);
+    const yes = s.votes.yes.filter((id) => shown.some((p) => p.id === id)).length;
+    const no = s.votes.no.filter((id) => shown.some((p) => p.id === id)).length;
+    const done = shown.length === s.players.length && now - tallyAt > 400 + s.players.length * 160;
+    if (!done) {
+      voteCount(ctx, 700, TALLY_Y, yes, true);
+      voteCount(ctx, 900, TALLY_Y, no, false);
+    } else stamp(ctx, s.votes.passed ? 'Voted in!' : 'Voted down', 800, TALLY_Y, now / 1000, (tallyAt + 400 + s.players.length * 160) / 1000, { size: 46, dark: !s.votes.passed });
+  }
 }
 
 const roleNote = (p) => (p.role === 'boss' ? 'BOSS FOX' : p.role === 'fox' ? 'fox' : 'hen');
 
-function nameTag(ctx, p, x, alpha, note) {
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.font = '900 21px system-ui, -apple-system, sans-serif';
-  const label = fit(ctx, p.name, 150);
-  const w = Math.max(96, ctx.measureText(label).width + 26);
-  const h = note ? 50 : 32;
-  const y = PERCH_Y + 26;
-  ctx.fillStyle = 'rgba(30,14,8,.88)';
-  roundRect(ctx, x - w / 2, y, w, h, 16);
-  ctx.fill();
-  ctx.strokeStyle = p.color;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  outlined(ctx, label, x, y + 17, { size: 21, color: '#ffffff', stroke: 'rgba(0,0,0,.5)', weight: 900, line: 3 });
-  if (note) {
-    const fox = note === 'fox' || note === 'BOSS FOX';
-    outlined(ctx, note, x, y + 37, { size: 15, color: fox ? '#ffb38a' : note === 'hen' ? '#fff1b8' : '#ecc9a0', stroke: 'rgba(0,0,0,.5)', weight: 900, line: 2 });
-  }
-  ctx.restore();
-}
+function nameTag() {}
 
 // ---- Shows -------------------------------------------------------------------------------------
 
@@ -1009,36 +919,21 @@ function drawBubbles(ctx, s, now) {
 }
 
 function rolesSign(ctx, s, now) {
-  const t = now / 1000;
-  ctx.save();
-  ctx.translate(800, 470);
-  ctx.rotate(Math.sin(t) * 0.01);
-  ctx.font = `900 40px ${SERIF}`;
-  ribbon(ctx, 0, 0, 760, 70, BARN);
-  outlined(ctx, 'Peek at your secret card!', 0, 2, { size: 40, color: CREAM, stroke: INK, font: SERIF, line: 7 });
-  ctx.restore();
+  stamp(ctx, 'Peek at your secret card!', 800, TALLY_Y, now / 1000, 0, { size: 40 });
 }
 
 function drawBanner(ctx, now) {
   if (!banner) return;
   const t = (now - banner.at) / banner.dur;
   if (t >= 1) return void (banner = null);
-  const pop = easeBack(clamp01((now - banner.at) / 260));
   ctx.save();
   ctx.globalAlpha = t > 0.85 ? (1 - t) / 0.15 : 1;
-  ctx.translate(800, 450);
-  ctx.scale(pop, pop);
-  ctx.font = `900 52px ${SERIF}`;
-  const w = Math.max(320, ctx.measureText(banner.text).width + 90);
-  ribbon(ctx, 0, 0, w, 80, banner.color);
-  outlined(ctx, banner.text, 0, 2, { size: 52, color: CREAM, stroke: INK, font: SERIF, line: 8 });
+  stamp(ctx, banner.text, 800, TALLY_Y - 20, now / 1000, banner.at / 1000, { size: 46, dark: banner.dark });
   if (banner.sub) {
-    ctx.font = '800 26px system-ui, -apple-system, sans-serif';
-    const sw = Math.min(1200, ctx.measureText(banner.sub).width + 40);
-    ctx.fillStyle = 'rgba(30,14,8,.88)';
-    roundRect(ctx, -sw / 2, 52, sw, 42, 21);
-    ctx.fill();
-    outlined(ctx, fit(ctx, banner.sub, sw - 30), 0, 74, { size: 26, color: '#ffffff', stroke: INK, weight: 800, line: 5 });
+    ctx.font = '700 22px "Atkinson Hyperlegible", sans-serif';
+    const sw = Math.min(1100, ctx.measureText(banner.sub).width + 40);
+    slab(ctx, 800 - sw / 2, TALLY_Y + 24, sw, 38, 19, 'rgba(16,10,22,.92)', { lip: 0, cast: false });
+    klabel(ctx, banner.sub, 800, TALLY_Y + 44, { size: 22, color: CREAM, maxW: sw - 30 });
   }
   ctx.restore();
 }
@@ -1047,27 +942,14 @@ function winner(ctx, s, now) {
   const t = (now - revealAt) / 1000;
   if (t < 3.2) return;
   const hens = s.winner === 'hens';
-  const k = easeBack(clamp01((t - 3.2) / 0.4));
-  if (Math.random() < 0.3) fx.burst(rnd(100, 1500), -20, 6, { colors: hens ? ['#fff1b8', '#ffd23f', CREAM, '#7ee08a'] : ['#e8732e', '#b8323a', '#3a2418', CREAM], kind: 'confetti', speed: [40, 160], angle: Math.PI / 2, spread: 1, life: [2.5, 4], size: [5, 9], gravity: 120, drag: 0.97 });
+  if (Math.random() < 0.3) fx.burst(rnd(100, 1500), -20, 6, { colors: hens ? ['#fff1b8', SEMANTIC.gold.hi, CREAM] : ['#e8732e', '#3a2418', CREAM], kind: 'confetti', speed: [40, 160], angle: Math.PI / 2, spread: 1, life: [2.5, 4], size: [5, 9], gravity: 120, drag: 0.97 });
   ctx.save();
-  ctx.translate(800, 290);
-  ctx.scale(k, k);
-  ctx.fillStyle = 'rgba(30,14,8,.8)';
-  roundRect(ctx, -460, -110, 920, 210, 26);
-  ctx.fill();
-  ctx.strokeStyle = hens ? '#ffd23f' : '#e8732e';
-  ctx.lineWidth = 4;
-  ctx.stroke();
-  ctx.font = `900 64px ${SERIF}`;
-  const str = hens ? 'The hens win!' : 'The foxes win!';
-  ribbon(ctx, 0, -40, Math.max(520, ctx.measureText(str).width + 120), 100, hens ? '#3f8a3a' : '#c2481e');
-  outlined(ctx, str, 0, -36, { size: 64, color: CREAM, stroke: INK, font: SERIF, line: 10 });
-  ctx.font = '800 26px system-ui, -apple-system, sans-serif';
-  outlined(ctx, fit(ctx, s.why, 860), 0, 50, { size: 26, color: '#ffe8c2', stroke: INK, weight: 800, line: 5 });
-  if (hens) {
-    for (let i = 0; i < 3; i++) drawEgg(ctx, -380 + i * 30, -40, 40, { gold: true });
-  } else {
-    drawFox(ctx, -370, -30, 110, '#f2c14e', { boss: true, grin: true });
-  }
+  ctx.fillStyle = 'rgba(10,4,2,.45)';
+  ctx.fillRect(0, 0, 1600, 640);
   ctx.restore();
+  stamp(ctx, hens ? 'The hens win!' : 'The foxes win!', 800, 250, t, 3.2, { size: 72, dark: !hens });
+  slab(ctx, 330, 320, 940, 50, 16, 'rgba(16,10,22,.92)', { lip: 0, cast: false });
+  klabel(ctx, s.why, 800, 346, { size: 24, color: CREAM, maxW: 900 });
+  if (hens) for (let i = 0; i < 3; i++) drawEgg(ctx, 560 + i * 36, 170, 40, { gold: true });
+  else drawFox(ctx, 1080, 180, 110, '#e8732e', { boss: true, grin: true });
 }

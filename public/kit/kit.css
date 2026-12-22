@@ -145,3 +145,13 @@ body.k-turn #screen .hand, body.k-wait #screen .hand { background: #231c26; bord
 body.k-turn #screen .htitle { color: var(--ink); }
 body.k-turn #screen .pcard.drawn:not(:disabled):not(.dim) { box-shadow: 0 0 0 3px #e0b24a; }
 body.k-turn #screen .pcard.drawn.sel { box-shadow: 0 0 0 3px #fff6ea, 0 8px 18px rgba(0,0,0,.5); }
+
+/* choose.cols: 2 lays options out as a two-column grid; choose.big makes them tall tiles in the
+   option's own colour (rooms, say); an option's seat draws that player's pawn badge. */
+#screen .opts.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#screen .opts.cols2 .opt { padding: 10px 10px; gap: 8px; min-height: 52px; }
+#screen .opts.cols2 .opt .t { font-weight: 700; }
+#screen .opts.big .opt { flex-direction: column; justify-content: center; text-align: center; min-height: 116px; background: var(--tile, var(--panel)); color: var(--cream, #fff6ea); border-color: rgba(255,246,234,.18); }
+#screen .opts.big .opt.sel { border-color: var(--cream, #fff6ea); box-shadow: 0 0 0 3px var(--cream, #fff6ea) inset; }
+#screen .opts.big .opt .d { opacity: .85; }
+body.k-turn #screen .opts.big .opt { background: var(--tile, var(--card)); color: #fff6ea; }
