@@ -8,18 +8,18 @@ import { CREAM, INK, cardBody, darken, lighten, outlined, roundRect } from './ca
 
 /** Every card: its name, colour, and the one-liner shown in the legend and the card guide. */
 export const CARDS = {
-  bomb: { name: 'Bomb', color: '#ff4d3d', short: "you're out, unless saved" },
-  decoy: { name: 'Decoy', color: '#ff4d3d', short: 'a fake Bomb, harmless' },
-  bucket: { name: 'Bucket', color: '#38b6ff', short: 'survive a drawn Bomb' },
-  scope: { name: 'Periscope', color: '#a77bff', short: 'peek at the top 3' },
-  nudge: { name: 'Nudge', color: '#c48bff', short: 'see top card, may bury it' },
-  duck: { name: 'Duck', color: '#3ddc84', short: 'skip one draw' },
-  potato: { name: 'Hot Potato', color: '#ff9f1c', short: 'skip; next player draws +1' },
-  boomerang: { name: 'Boomerang', color: '#ffd23f', short: 'throw a Hot Potato back' },
-  stir: { name: 'Stir', color: '#2ee6d6', short: 'shuffle the crate' },
-  backdoor: { name: 'Back Door', color: '#7bd389', short: 'draw from the bottom' },
-  swipe: { name: 'Swipe', color: '#ff6fd8', short: 'steal a random card' },
-  xray: { name: 'X-Ray', color: '#8fd3ff', short: "see someone's hand" },
+  bomb: { name: 'Bomb', color: '#5c5257', short: "you're out, unless saved" },
+  decoy: { name: 'Decoy', color: '#5c5257', short: 'a fake Bomb, harmless' },
+  bucket: { name: 'Bucket', color: '#27498c', short: 'survive a drawn Bomb' },
+  scope: { name: 'Periscope', color: '#663585', short: 'peek at the top 3' },
+  nudge: { name: 'Nudge', color: '#663585', short: 'see top card, may bury it' },
+  duck: { name: 'Duck', color: '#1f5c49', short: 'skip one draw' },
+  potato: { name: 'Hot Potato', color: '#8c2747', short: 'skip; next player draws +1' },
+  boomerang: { name: 'Boomerang', color: '#7d6218', short: 'throw a Hot Potato back' },
+  stir: { name: 'Stir', color: '#4a5770', short: 'shuffle the crate' },
+  backdoor: { name: 'Back Door', color: '#1f5c49', short: 'draw from the bottom' },
+  swipe: { name: 'Swipe', color: '#8c2747', short: 'steal a random card' },
+  xray: { name: 'X-Ray', color: '#4a5770', short: "see someone's hand" },
 };
 
 function circle(g, x, y, r, fill) {
@@ -333,14 +333,14 @@ export function drawFace(g, kind, x, y, w, h, now = 0, { rot = 0, wet = false, g
   if (rot) g.rotate(rot);
   const k = w / 150;
   cardBody(g, w, h, {
-    top: danger ? '#ff6a4d' : lighten(c.color, 0.15),
-    bottom: danger ? '#8a1c14' : darken(c.color, 0.35),
+    top: danger ? '#6e6268' : lighten(c.color, 0.15),
+    bottom: danger ? '#241a1c' : darken(c.color, 0.35),
     shadow,
     glow,
     inside(g2, iw, ih) {
       // Hazard stripes for the dangerous ones, little rivets for the rest.
       if (danger) {
-        g2.fillStyle = 'rgba(26,20,32,.22)';
+        g2.fillStyle = 'rgba(233,220,200,.22)'; // ash with cream hazard stripes (danger, never a player colour)
         for (let i = -8; i <= 8; i++) {
           g2.beginPath();
           g2.moveTo(i * 26 * k - 20 * k, -ih / 2);
