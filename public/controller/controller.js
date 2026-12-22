@@ -12,6 +12,7 @@
 import * as keepAwake from './keepawake.js';
 import { buildSketch, sketchBusy } from './sketch.js';
 import { holdButton, buildTray, buildFan, buildSteppers } from './parts.js';
+import { renderPhoneLobby, renderCountdown, renderWatching } from './lobby.js';
 
 const $ = (id) => document.getElementById(id);
 const HEARTBEAT_HZ = 30; // resend the current input at least this often (keeps Wi-Fi awake too)
@@ -86,7 +87,7 @@ function connect() {
         // the seat colour for the turn flood (public/kit/kit.css); snow (seat 8) gets a frost gradient
         document.documentElement.style.setProperty('--pc', msg.color);
         document.documentElement.style.setProperty('--pf', msg.seat === 8 ? 'linear-gradient(160deg, #f6f8ff 0%, #dfe6f5 55%, #c9d3ea 100%)' : msg.color);
-        $('meName').textContent = $('who').textContent = msg.name;
+        $('who').textContent = msg.name;
         if (phase) render();
         break;
       case 'phase':
@@ -214,9 +215,14 @@ function render() {
   document.body.classList.toggle('hasRules', phase.phase === 'playing' && !!phase.rules?.length);
   if (phase.phase !== 'playing' || phase.intro) $('rulesSheet').classList.remove('show');
 
+  renderCountdown({ phase, me, cmd });
+  if (phase.phase !== 'lobby') $('gameSheet').classList.remove('show');
   if (phase.phase === 'lobby') {
     show('lobby');
-    renderLobby(isHost);
+    renderPhoneLobby({ phase, me, cmd });
+  } else if (phase.phase === 'playing' && phase.watching?.includes(me.id)) {
+    renderWatching({ phase });
+    show('watch');
   } else if (phase.phase === 'playing' && phase.intro && phase.rules) {
     renderIntro(isHost);
     show('intro');
@@ -238,74 +244,6 @@ function render() {
   }
 }
 
-function renderLobby(isHost) {
-  const host = phase.players.find((p) => p.id === phase.hostId);
-  const count = phase.players.filter((p) => p.connected).length;
-  $('lobbyInfo').textContent = isHost
-    ? `You're the host · ${count} player${count === 1 ? '' : 's'} in. Pick a game:`
-    : `${count} player${count === 1 ? '' : 's'} in. Waiting for ${host?.name ?? 'the host'} to start…`;
-
-  renderPicker(isHost);
-  $('startBtn').style.display = isHost ? '' : 'none';
-  $('botRow').style.display = isHost ? 'flex' : 'none';
-  $('removeBotBtn').disabled = !phase.players.some((p) => p.bot);
-  $('addBotBtn').disabled = phase.players.length >= (phase.maxPlayers ?? 10);
-}
-
-// Game picker. Only the host sees the tabs and tiles; everyone sees the selected game in the footer.
-// Tabs come from the server (Board & Card, then Arcade). The open tab is always the selected
-// game's tab, so the TV follows along; tapping a tab selects the game last picked there (or its first).
-const lastPick = {}; // tab id -> game id
-function renderPicker(isHost) {
-  const games = phase.games;
-  const players = phase.players.filter((p) => p.connected).length;
-  const open = games.find((g) => g.id === phase.gameId)?.tab ?? phase.tabs[0]?.id;
-  lastPick[open] = phase.gameId;
-
-  const tabs = $('tabs');
-  tabs.innerHTML = '';
-  tabs.style.display = isHost ? '' : 'none';
-  for (const t of phase.tabs) {
-    const inTab = games.filter((g) => g.tab === t.id);
-    if (!inTab.length) continue;
-    const b = document.createElement('button');
-    b.textContent = t.label;
-    if (t.id === open) b.className = 'on';
-    b.addEventListener('click', () => {
-      const id = inTab.some((g) => g.id === lastPick[t.id]) ? lastPick[t.id] : inTab[0].id;
-      if (id !== phase.gameId) cmd({ t: 'select', gameId: id });
-    });
-    tabs.append(b);
-  }
-
-  const list = $('gameList');
-  list.innerHTML = '';
-  list.style.display = isHost ? '' : 'none';
-  for (const g of games) {
-    if (g.tab !== open) continue;
-    const b = document.createElement('button');
-    if (g.id === phase.gameId) b.className = 'sel';
-    b.innerHTML = '<span class="icon"></span><div><div class="t"></div><div class="m"></div></div>';
-    b.querySelector('.icon').textContent = g.icon || g.title[0];
-    b.querySelector('.t').textContent = g.title;
-    const short = players < g.minPlayers;
-    const over = players > g.maxPlayers;
-    const m = b.querySelector('.m');
-    m.textContent = short ? `needs ${g.minPlayers}+` : over ? `${playerRange(g)} players only` : `${playerRange(g)} players`;
-    m.classList.toggle('short', short || over);
-    b.addEventListener('click', () => cmd({ t: 'select', gameId: g.id }));
-    list.append(b);
-  }
-
-  const sel = games.find((g) => g.id === phase.gameId);
-  $('pickFoot').classList.toggle('guest', !isHost);
-  $('gameDetail').querySelector('.t').textContent = sel ? `${isHost ? '' : 'Up next: '}${sel.icon ? `${sel.icon} ` : ''}${sel.title}` : '';
-  $('gameDetail').querySelector('.d').textContent = sel
-    ? `${sel.description}${players < sel.minPlayers ? ` Needs ${sel.minPlayers}+ players.` : players > sel.maxPlayers ? ` For ${playerRange(sel)} players only.` : ''}`
-    : '';
-}
-
-const playerRange = (g) => (g.minPlayers === g.maxPlayers ? `${g.minPlayers}` : `${g.minPlayers}–${g.maxPlayers}`);
 
 function renderResults(results) {
   if (!results) return;
@@ -320,7 +258,6 @@ function renderResults(results) {
   }
 }
 
-$('startBtn').addEventListener('click', () => cmd({ t: 'start' }));
 $('addBotBtn').addEventListener('click', () => cmd({ t: 'addBot' }));
 $('removeBotBtn').addEventListener('click', () => cmd({ t: 'removeBot' }));
 // Ending is for everyone and can't be undone (a long board game would be lost), so it takes a

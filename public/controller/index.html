@@ -32,34 +32,76 @@
     #room[hidden] { display: none; }
     #joinMsg { color: #ff8c8c; min-height: 1.2em; text-align: center; padding: 0 16px; }
 
-    /* Lobby */
-    #lobby { flex-direction: column; gap: 14px; overflow-y: auto; }
-    #lobby .me { display: flex; align-items: center; gap: 10px; font-size: 1.2rem; font-weight: 700; }
+    /* Lobby (public/controller/lobby.js): plum, your pawn up top, the shelf, and the host's start bar. */
+    #lobby { flex-direction: column; gap: 14px; overflow-y: auto; background: var(--plum-900); }
     .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); flex: none; }
-    /* Game picker: Board & Card / Arcade tabs, a two-column grid of
-       tiles that grows with any number of games, and a footer with the pick and Start that stays
-       on screen while the list scrolls. */
-    #tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; flex: none; margin: 0 -2px; padding: 2px; }
-    #tabs::-webkit-scrollbar { display: none; }
-    #tabs button { flex: 1 1 0; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-weight: 700; font-size: .95rem; }
-    #tabs button.on { background: #f2f4f8; border-color: #f2f4f8; color: #0d0f14; }
-    #gameList { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-    #gameList button { display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel); color: inherit; min-width: 0; min-height: 64px; }
-    #gameList button.sel { border-color: var(--accent); background: #1d2333; }
-    #gameList .icon { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 1.3rem; font-weight: 900; background: #232a3b; }
-    #gameList .t { font-weight: 800; font-size: 1rem; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-    #gameList .m { color: var(--muted); font-size: .8rem; margin-top: 2px; }
-    #gameList .m.short { color: #ff8c8c; }
-    #gameList button > div { min-width: 0; }
-    #pickFoot { position: sticky; bottom: calc(-1 * max(16px, env(safe-area-inset-bottom))); margin: auto -16px calc(-1 * max(16px, env(safe-area-inset-bottom))); padding: 12px 16px max(16px, env(safe-area-inset-bottom));
-      background: linear-gradient(to bottom, rgba(13,15,20,0), #0d0f14 14px); display: grid; gap: 10px; }
-    #pickFoot.guest { position: static; margin: 0; padding: 0; background: none; } /* only the pick, right under the status line */
-    #gameDetail { padding: 10px 14px; border-radius: 12px; background: var(--panel); border-left: 4px solid var(--accent); }
-    #gameDetail .t { font-weight: 800; font-size: 1.1rem; }
-    #gameDetail .d { color: var(--muted); font-size: .9rem; margin-top: 2px; line-height: 1.3; }
-    .botBtn { flex: 1; font-size: 1rem; font-weight: 700; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: inherit; }
-    .botBtn:disabled { opacity: .35; }
-    #lobbyMsg { min-height: 1.2em; color: #ff8c8c; }
+    #lbHead { display: flex; align-items: center; gap: 10px; }
+    #lbHead .who { display: grid; }
+    #lbHead b { font: 400 26px/1.1 var(--font-display); }
+    #lbHead small { color: var(--plum-300); font-size: 15px; font-weight: 700; }
+    #lbPawn { display: grid; justify-items: center; gap: 2px; color: var(--plum-300); font-size: 15px; font-weight: 700; }
+    #lbPawn canvas { cursor: pointer; }
+    #lbNext { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 18px; background: var(--plum-800); flex-wrap: wrap; }
+    #lbNext .txt { display: grid; min-width: 0; flex: 1; }
+    #lbNext small { color: var(--plum-300); font-size: 15px; font-weight: 700; }
+    #lbNext b { font: 400 24px/1.1 var(--font-display); }
+    #lbNext span { font-size: 15px; color: var(--plum-300); }
+    #lbNext .want { flex: 1 0 100%; font-size: 18px; font-weight: 700; padding: 12px; border-radius: 14px; border: 2px solid var(--card); background: transparent; color: var(--card); }
+    #lbNext .want.on { background: var(--card); color: var(--ink); }
+    #tabs { display: flex; gap: 8px; flex: none; }
+    #tabs button { flex: 1 1 0; padding: 10px 12px; border-radius: 999px; border: 2px solid var(--plum-500); background: transparent; color: var(--plum-300); font-weight: 700; font-size: 16px; }
+    #tabs button.on { background: var(--card); border-color: var(--card); color: var(--ink); }
+    #lbShelfHint { color: var(--plum-300); font-size: 15px; margin-top: -6px; }
+    #gameList { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    #gameList .tile { position: relative; display: grid; gap: 2px; text-align: left; padding: 6px 6px 8px; border-radius: 16px; border: 0; background: var(--plum-800); color: inherit; min-width: 0; }
+    #gameList .tile canvas { width: 100% !important; height: auto !important; aspect-ratio: 150 / 96; border-radius: 12px; display: block; }
+    #gameList .tile.sel { box-shadow: 0 0 0 3px var(--card); }
+    #gameList .tile.wanted { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--ink); }
+    #gameList .tile.wanted::after { content: '✓ you want this'; position: absolute; left: 10px; top: 10px; font-size: 13px; font-weight: 700; background: var(--card); color: var(--ink); padding: 2px 8px; border-radius: 999px; }
+    #gameList .t { font-weight: 700; font-size: 17px; line-height: 1.15; margin-top: 4px; }
+    #gameList .m { color: var(--plum-300); font-size: 15px; }
+    #gameList .pins { position: absolute; right: 10px; top: 10px; display: flex; gap: 2px; }
+    .pin { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--ink); font-size: 12px; font-weight: 900; box-shadow: 0 0 0 2px var(--ink); }
+    #lbWho { padding: 12px; border-radius: 18px; background: var(--plum-800); }
+    #lbWho .h { display: flex; justify-content: space-between; align-items: baseline; }
+    #lbWho .h b { font: 400 24px/1.1 var(--font-display); }
+    #lbWho .h .warn { color: var(--card); font-weight: 700; }
+    #lbWho .h .ok { color: var(--plum-300); font-weight: 700; }
+    #lbWho p { margin: 4px 0 10px; color: var(--plum-300); font-size: 15px; }
+    #lbWho .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #lbWho button { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 14px; border: 2px solid var(--plum-500); background: transparent; color: var(--plum-300); font-weight: 700; font-size: 16px; min-width: 0; text-align: left; }
+    #lbWho button.on { border-color: var(--card); background: var(--card); color: var(--ink); }
+    #lbWho .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #lbWho .tick { font-weight: 900; }
+    .botBtn { flex: 1; font-size: 16px; font-weight: 700; padding: 12px; border-radius: 14px; border: 2px solid var(--plum-500); background: transparent; color: var(--card); }
+    .botBtn:disabled { opacity: .4; }
+    #lbStart { position: sticky; bottom: calc(-1 * max(16px, env(safe-area-inset-bottom))); margin: auto -16px calc(-1 * max(16px, env(safe-area-inset-bottom))); padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+      background: linear-gradient(to bottom, rgba(31, 12, 39, 0), var(--plum-900) 14px); display: grid; }
+    #lobbyMsg { min-height: 1.2em; color: var(--card); font-weight: 700; }
+    #lbNext .desc { flex: 1 0 100%; margin: 0; font-size: 15px; line-height: 1.35; color: var(--card); }
+    /* Game details sheet (guests tap a tile) */
+    #gameSheet { position: fixed; inset: 0; z-index: 30; display: none; align-items: flex-end; background: rgba(21, 8, 24, .6); }
+    #gameSheet.show { display: flex; }
+    #gameSheet .card { width: 100%; max-height: 90vh; overflow-y: auto; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--plum-800); display: grid; gap: 8px; }
+    #gameSheet canvas { width: 100% !important; height: auto !important; aspect-ratio: 300 / 170; border-radius: 16px; }
+    #gameSheet h2 { margin: 4px 0 0; font: 400 30px/1.1 var(--font-display); }
+    #gameSheet .meta { color: var(--plum-300); font-weight: 700; font-size: 15px; }
+    #gameSheet p { margin: 0; font-size: 18px; line-height: 1.4; }
+    #gameSheet .who { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 15px; font-weight: 700; color: var(--plum-300); min-height: 4px; }
+    #gameSheet .row { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-top: 6px; }
+    #gameSheet button { font-size: 18px; font-weight: 700; padding: 14px; border-radius: 14px; border: 2px solid var(--card); background: transparent; color: var(--card); }
+    #gameSheet .want.on { background: var(--card); color: var(--ink); }
+    /* 3-2-1 before a game: the phone floods in your colour */
+    #countdown { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--pf, var(--pc)); color: var(--ink); padding: 24px; text-align: center; }
+    #countdown.show { display: flex; }
+    #cdNum { font: 400 180px/1 var(--font-display); }
+    #cdTitle { font-size: 20px; font-weight: 700; }
+    #cdCancel { position: absolute; left: 24px; right: 24px; bottom: max(24px, env(safe-area-inset-bottom)); font-size: 18px; font-weight: 700; padding: 14px; border-radius: 14px; border: 3px solid var(--ink); background: transparent; color: var(--ink); }
+    /* Watching: the host chose others for this game */
+    #watch { flex-direction: column; gap: 12px; background: var(--night); color: var(--night-text); }
+    #watch h2 { margin: 0; font: 400 30px/1.1 var(--font-display); color: var(--card); }
+    #watchList { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    #watchList li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--night-2); font-weight: 700; }
 
     /* Pad: left = joystick zone, right = buttons */
     #pad { flex-direction: row; padding: 0; }
@@ -260,20 +302,29 @@
   </section>
 
   <section id="lobby" class="screen">
-    <div class="me"><span class="dot"></span><span id="meName"></span></div>
-    <div id="lobbyInfo" class="muted"></div>
+    <div id="lbHead"></div>
+    <div id="lbPawn"><span>Tap your pawn to wave on the TV</span><span id="lbCouch"></span></div>
+    <div id="lbNext"></div>
+    <div id="lobbyMsg"></div>
     <div id="tabs"></div>
+    <div id="lbShelfHint"></div>
     <div id="gameList"></div>
+    <div id="lbWho"></div>
     <div id="botRow" style="display:flex;gap:8px">
       <button id="addBotBtn" class="botBtn">+ Add bot</button>
       <button id="removeBotBtn" class="botBtn">− Remove bot</button>
     </div>
-    <div id="pickFoot">
-      <div id="gameDetail"><div class="t"></div><div class="d"></div></div>
-      <button id="startBtn" class="primary">Start</button>
-      <div id="lobbyMsg"></div>
-    </div>
+    <div id="lbStart"></div>
   </section>
+
+  <section id="watch" class="screen">
+    <h2 id="watchTitle"></h2>
+    <p>The host chose who plays this one. Watch it on the TV; you’re back in the lobby when it ends.</p>
+    <ul id="watchList"></ul>
+  </section>
+
+  <div id="gameSheet"><div class="card"></div></div>
+  <div id="countdown"><div id="cdTitle"></div><div id="cdNum"></div><div>Get your phone ready</div><button id="cdCancel">Cancel</button></div>
 
   <section id="pad" class="screen">
     <div id="stickZone">
