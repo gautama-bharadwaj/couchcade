@@ -16,6 +16,7 @@
 //     rules?: [{ title, text, art?, seconds? }],               // how-to-play intro (see "Rules" below)
 //     rulesVoice?: false,                                      // show the rules without the narrator reading them
 //     maxActionValue?: 200,                                    // longest phone action value kept (a drawing needs more)
+//     noTurnTimer?: true,                                      // turns never time out for people (only bots and dropped phones); bots-play skips its never-taps case
 //   }
 //   instance = {
 //     update(dt),            // advance the simulation; read player.input {x, y, a, b}

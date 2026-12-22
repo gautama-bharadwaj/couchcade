@@ -462,6 +462,7 @@ function renderScreen(screen) {
   const typed = body.querySelector('input')?.value ?? '';
   const typedKey = body.querySelector('input')?.dataset.key;
   body.innerHTML = '';
+  $('screenFan').innerHTML = '';
   if (!screen) return;
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -660,8 +661,9 @@ function renderScreen(screen) {
     wrap.append(acts);
   }
 
-  // The hand fan sits along the bottom edge, under everything else.
-  if (screen.fan) wrap.append(buildFan(screen.fan, parts));
+  // The hand fan sits along the bottom edge, under everything else (even the footer), and stays
+  // there while a long screen scrolls.
+  if (screen.fan) $('screenFan').append(buildFan(screen.fan, parts));
 }
 
 // A big illustrated card (see "hero" in server/games/index.js), e.g. a secret role. With `flip` it

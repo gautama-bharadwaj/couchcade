@@ -171,7 +171,8 @@ for (const def of GAMES.filter((g) => !ENDLESS.has(g.id))) {
     const least = Math.max(2, def.minPlayers);
     for (const n of ns) await t.test(`${n} bots`, () => play(def, n, null));
     if (def.maxPlayers < 2) return;
-    await t.test(`${least} players, one human who never taps`, () => play(def, least, 'idle'));
+    // A game with no turn timer (noTurnTimer) waits for a person as long as it takes, so it can't end around one who never taps.
+    if (!def.noTurnTimer) await t.test(`${least} players, one human who never taps`, () => play(def, least, 'idle'));
     for (const n of ns.filter((n) => n >= 2)) await t.test(`${n} players, one human tapping at random`, () => play(def, n, 'random'));
     await t.test(`${def.maxPlayers} players, one human who leaves`, () => play(def, def.maxPlayers, 'leaves'));
     for (const n of ns.filter((n) => n >= 2)) await t.test(`${n} players, one human whose phone drops and comes back`, () => play(def, n, 'reconnects'));

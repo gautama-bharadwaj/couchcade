@@ -327,6 +327,10 @@ function frame() {
   const connected = ws?.readyState === WebSocket.OPEN;
   const status = connected ? `Connected${pingMs != null ? ` · ${pingMs} ms` : ''}` : statusEl.textContent;
   if (statusEl.textContent !== status) statusEl.textContent = status; // no DOM write per frame
+  // During a game the corners belong to the board (HUD plaques sit there), so the line only shows when
+  // something is wrong; L still shows the full latency overlay.
+  const hide = connected && phase?.phase === 'playing';
+  if (statusEl.hidden !== hide) statusEl.hidden = hide;
 }
 requestAnimationFrame(frame);
 
