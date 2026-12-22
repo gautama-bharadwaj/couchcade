@@ -28,11 +28,17 @@ const BOARD = { x: 330, y: 18, w: 940, h: 864 };
 const COL_W = 250;
 const COL_X = [60, 1290]; // left and right columns of crew cards
 const CARDS_TOP = 168;
-const CARDS_BOTTOM = 770;
+const CARDS_BOTTOM = 692;
 const HARBOR_OUT = 0.32; // boats sit this far off the coast (the server's spot is 0.55; closer = bigger island)
 const SIGN = 1.35; // harbor signs, relative to the boat
 const NIGHT = [0, 0.35, 0.85, 0.35]; // darkness by round, repeating: day, dusk, night, dawn
 const GOLD = SEMANTIC.gold;
+const COSTS = [
+  ['trail', 'Trail', '', ['wood', 'coco']],
+  ['hut', 'Hut', '+1', ['wood', 'coco', 'fish', 'shell']],
+  ['light', 'Lighthouse', '+2', ['stone', 'stone', 'stone', 'shell', 'shell']],
+  ['bottle', 'Bottle', '', ['fish', 'shell', 'stone']],
+];
 const MODE_WORD = { build: 'building', calm: 'free Trails', trade: 'trading', offer: 'trading', bank: 'bank', bottles: 'bottles', current: 'bottles', monkey: 'bottles' };
 
 // Animation state (TV only; the server knows nothing of it).
@@ -601,8 +607,11 @@ export default {
     drawRope(ctx, W, H);
     drawRound(ctx, s);
     drawDice(ctx, s, now);
-    const offerSide = s.offer ? drawOffer(ctx, s) : -1;
-    drawAwards(ctx, s, offerSide);
+    // A trade offer covers the offerer's corner widget (costs or awards) while it's open.
+    const offerSide = s.offer ? cardRect(s.players.length, s.players.findIndex((p) => p.id === s.offer.from)).side : -1;
+    if (offerSide !== 0) drawCosts(ctx, s);
+    if (offerSide !== 1) drawAwards(ctx, s);
+    if (s.offer) drawOffer(ctx, s);
     drawCards(ctx, s, now);
 
     // Flying tokens and cards, over everything but the banner.
@@ -761,12 +770,10 @@ function medal(ctx, x, y, r, kind) {
   ctx.restore();
 }
 
-/** Bottom corners: who holds Explorer (+2) and Trader (+1), or what it takes. */
-function drawAwards(ctx, s, hideSide) {
-  const n = s.players.length;
-  [['explorer', 0, 'Explorer +2', s.explorer, 'Trail of 5+ wins it'], ['trader', 1, 'Trader +1', s.trader, '3+ deals wins it']].forEach(([kind, side, title, holder, hint]) => {
-    if (side === hideSide) return;
-    const [x, y, w, h] = [COL_X[side], 790, COL_W, 74];
+/** Bottom right: who holds Explorer (+2) and Trader (+1), or what it takes, one plaque each. */
+function drawAwards(ctx, s) {
+  [['explorer', 712, 'Explorer +2', s.explorer, 'Trail of 5+ wins it'], ['trader', 790, 'Trader +1', s.trader, '3+ deals wins it']].forEach(([kind, y, title, holder, hint]) => {
+    const [x, w, h] = [COL_X[1], COL_W, 74];
     plaque(ctx, x, y, w, h);
     medal(ctx, x + 38, y + h / 2, 24, kind);
     label(ctx, title, x + 72, y + 26, { size: 24, font: 'display', align: 'left', color: CREAM });
@@ -777,7 +784,24 @@ function drawAwards(ctx, s, hideSide) {
     const what = kind === 'explorer' ? `Trail of ${p.longest}` : `${p.deals} deals`;
     label(ctx, `${p.name} · ${what}`, x + 94, y + 54, { size: 18, align: 'left', color: CREAM, maxW: w - 104 });
   });
-  void n;
+}
+
+/** Bottom left: what each piece costs (and what it's worth), drawn in the colour of whoever's tide it is. */
+function drawCosts(ctx, s) {
+  const [x, y, w, h] = [COL_X[0], 712, COL_W, 152];
+  plaque(ctx, x, y, w, h);
+  const pc = s.players.find((p) => p.id === s.turn)?.color ?? '#e9dcc8';
+  COSTS.forEach(([piece, name, pts, res], i) => {
+    const cy = y + 24 + i * 35;
+    const px = x + 22;
+    if (piece === 'trail') drawTrail(ctx, px - 12, cy + 8, px + 12, cy - 8, pc, 24);
+    else if (piece === 'hut') drawHut(ctx, px, cy + 2, 14, pc);
+    else if (piece === 'light') drawLighthouse(ctx, px, cy + 5, 12, pc);
+    else drawBottle(ctx, px, cy, 24);
+    label(ctx, name, x + 40, cy + 1, { size: 17, align: 'left', color: CREAM });
+    if (pts) label(ctx, pts, x + 43 + textW(ctx, name, 17), cy + 1, { size: 17, font: 'display', align: 'left', color: GOLD.hi });
+    res.forEach((r, j) => drawIcon(ctx, r, x + w - 14 - (res.length - 1 - j) * 18, cy, 19));
+  });
 }
 
 /** The crews' slim cards down both sides. The one whose tide it is fills with their colour. */
@@ -889,7 +913,7 @@ function drawOffer(ctx, s) {
   if (i < 0) return -1;
   const p = withSeat({ ...s.players[i], name: plain(s.players[i].name) });
   const side = cardRect(s.players.length, i).side;
-  const [x, y, w, h] = [COL_X[side], 782, COL_W, 90];
+  const [x, y, w, h] = [COL_X[side], 740, COL_W, 110];
   slab(ctx, x, y, w, h, 16, CREAM, { lip: 5, stroke: p.color, lw: 4 });
   label(ctx, `${p.name} offers`, x + 14, y + 20, { size: 19, align: 'left', color: INK, maxW: w - 28 });
   const row = (hand, x0, dir) => {
