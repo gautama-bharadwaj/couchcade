@@ -1,41 +1,39 @@
-// Tidewake TV: the island on the left (illustrated tiles that move a little, number tokens, harbor
-// boats, everyone's trails, huts and lighthouses, the Ash Cloud), whose turn it is and the crews on
-// the right with their crests, points and cards, the dice on the sea in the top-left corner and the
-// building costs in the bottom-left one. Hands stay on the phones.
+// Tidewake TV: the island in the middle (illustrated tiles that move a little, number tokens with
+// their dots, harbor boats, everyone's trails, huts and lighthouses, the Ash Cloud), framed in rope,
+// with the crews' slim cards down both sides (pawn, name, points, cards, bottles), the round on the
+// top left, the last roll on the top right and the two award plaques in the bottom corners. Hands
+// and building costs stay on the phones.
 //
-// The island is as tall as the screen allows (it is about as wide as it is tall, so height is
-// the limit on a 16:9 TV), and the number tokens are big, so the numbers and their dots read from
-// the couch even with the 30-tile island for 5–6 players. Rules are in
-// server/games/tidewake.js; all drawing of tiles and pieces is in public/art/tidewake.js.
+// The island is as tall as the screen allows (height is the limit on a 16:9 TV), and the number
+// tokens are big, so the numbers and their dots read from the couch even with the 30-tile island for
+// 5–6 players. Rules are in server/games/tidewake.js; tiles and pieces are drawn by
+// public/art/tidewake.js, pawns, colours and fonts come from the shared kit (public/kit/).
 //
-// Things that happen get a little show: harvested resources fly from the tiles to their owner's row,
-// a seven shakes the island and throws lava, the Ash Cloud drifts across, traded cards slide between
-// rows, and the piece being placed shows as a ghost first. Day turns to dusk and night every few
-// rounds, and the lighthouses sweep their beams in the dark.
+// Things that happen get a little show: a turn wave in the player's colour, harvested resources fly
+// from the tiles to their owner's card, a seven shakes the island and throws lava, the Ash Cloud
+// drifts across, traded cards slide between cards, and the piece being placed shows as a ghost
+// first. Day turns to dusk and night every few rounds, and the lighthouses sweep their beams.
 
-import { text } from './util.js';
 import {
-  CRESTS, drawAsh, drawBoat, drawBottle, drawCrest, drawDie, drawHut, drawIcon, drawLighthouse,
+  drawAsh, drawBoat, drawBottle, drawCrest, drawDie, drawHut, drawIcon, drawLighthouse,
   drawNumberToken, drawSmoke, drawTile, drawTileLife, drawTrail, hexPath,
 } from '../../art/tidewake.js';
+import { drawPawn, drawMark } from '../../kit/pawn.js';
+import { withSeat, INK, CREAM, SEMANTIC, canvasFont, shade, rgba } from '../../kit/palette.js';
+import { turnWave, slab, label, textW } from '../../kit/fx.js';
 
 const ORDER = ['wood', 'coco', 'fish', 'shell', 'stone'];
-const COSTS = [
-  ['trail', 'Trail', '', ['wood', 'coco']],
-  ['hut', 'Hut', '+1', ['wood', 'coco', 'fish', 'shell']],
-  ['light', 'Lighthouse', '+2', ['stone', 'stone', 'stone', 'shell', 'shell']],
-  ['bottle', 'Bottle', '', ['fish', 'shell', 'stone']],
-];
-// The island's box. Its corners stay free (the island is round-ish): dice top-left, costs bottom-left.
-const BOARD = { x: 40, y: 36, w: 1100, h: 828 };
-const PANEL_X = 1170;
-const HARBOR_OUT = 0.4; // boats sit this far off the coast (the server's spot is 0.55; closer = bigger island)
+// The island's box, between the two columns of crew cards.
+const BOARD = { x: 330, y: 18, w: 940, h: 864 };
+const COL_W = 250;
+const COL_X = [60, 1290]; // left and right columns of crew cards
+const CARDS_TOP = 168;
+const CARDS_BOTTOM = 770;
+const HARBOR_OUT = 0.32; // boats sit this far off the coast (the server's spot is 0.55; closer = bigger island)
 const SIGN = 1.35; // harbor signs, relative to the boat
-// Corner widgets on the sea, kept clear of tiles and boats: [x1, y1, x2, y2].
-const DICE_BOX = [40, 36, 330, 150];
-const COST_BOX = [40, 700, 340, 864];
-const SERIF = 'Georgia, "Times New Roman", serif';
 const NIGHT = [0, 0.35, 0.85, 0.35]; // darkness by round, repeating: day, dusk, night, dawn
+const GOLD = SEMANTIC.gold;
+const MODE_WORD = { build: 'building', calm: 'free Trails', trade: 'trading', offer: 'trading', bank: 'bank', bottles: 'bottles', current: 'bottles', monkey: 'bottles' };
 
 // Animation state (TV only; the server knows nothing of it).
 let lastSeq = 0;
@@ -53,20 +51,34 @@ let ashAnim = null; // { from: [x, y], to: [x, y], at }
 let dark = 0;
 let lastNow = 0;
 let tileCache = null; // { key, canvas }
+let wave = null; // { id, at, sub } the turn wave, started when the turn changes
+let waveKey = '';
 
-const ROWS_TOP = 150; // under the turn card at the top of the panel
-const rowH = (n) => (n <= 4 ? 104 : n === 5 ? 92 : 80);
-const rowY = (n, i) => ROWS_TOP + i * rowH(n);
-// Where harvested tokens land: the right end of the row's card line.
-const rowTarget = (n, i) => [PANEL_X + 300, rowY(n, i) + (rowH(n) >= 100 ? 76 : 60)];
-const EMOJI = { '🪵': 'wood', '🥥': 'coco', '🐟': 'fish', '🐚': 'shell', '🪨': 'stone' };
+/** Crew cards: the first half of the crews down the left, the rest down the right. */
+function cardRect(n, i) {
+  const left = Math.ceil(n / 2);
+  const side = i < left ? 0 : 1;
+  const m = side ? n - left : left;
+  const j = side ? i - left : i;
+  const gap = 34; // room for the turn tab above a card
+  const h = Math.min(170, (CARDS_BOTTOM - CARDS_TOP - gap * (m - 1)) / m);
+  const top = CARDS_TOP + (CARDS_BOTTOM - CARDS_TOP - (m * h + (m - 1) * gap)) / 2;
+  return { x: COL_X[side], y: top + j * (h + gap), w: COL_W, h, side };
+}
+// Where harvested tokens land: the card's "cards" line.
+const rowTarget = (n, i) => {
+  const r = cardRect(n, i);
+  return [r.x + r.w * 0.62, r.y + r.h * 0.62];
+};
+/** A name without the " (bot)" suffix: the pawn's antenna says it. */
+const plain = (name) => String(name ?? '').replace(/ \(bot\)$/, '');
 const ease = (q) => 1 - (1 - q) ** 3;
 const clamp01 = (q) => Math.max(0, Math.min(1, q));
 
 /**
  * Tile units to screen. The island is centred on the origin; the scale is the largest that fits
  * the tiles and the harbor boats (mast above, sign below) in BOARD, measured both ways from the
- * centre so the box's corners stay free.
+ * centre.
  */
 let layoutCache = null;
 function layout(s) {
@@ -83,34 +95,9 @@ function layout(s) {
       ex = Math.max(ex, Math.abs(x) + 0.42);
       ey = Math.max(ey, -(y - 0.15 - 0.42 * 0.9), y - 0.15 + 0.42 * (0.5 + 0.55 * SIGN) + 0.04);
     }
-    // Largest scale that fits. If a tile or boat runs into a corner widget, first slide the island
-    // right into any spare width, then make it a little smaller.
+    const k = Math.min(BOARD.w / (2 * ex), BOARD.h / (2 * ey));
+    const cx = BOARD.x + BOARD.w / 2;
     const cy = BOARD.y + BOARD.h / 2;
-    let cx = BOARD.x + BOARD.w / 2;
-    const hits = (k, [x1, y1, x2, y2]) =>
-      s.tiles.some((t) => {
-        const px = cx + t.x * k;
-        const py = cy + t.y * k;
-        return Math.hypot(Math.max(x1 - px, 0, px - x2), Math.max(y1 - py, 0, py - y2)) < k * 0.92;
-      }) ||
-      boats.some(([x, y]) => {
-        const px = cx + x * k;
-        const py = cy + y * k;
-        return px + k * 0.4 > x1 && px - k * 0.4 < x2 && py + k * 0.42 > y1 && py - k * 0.55 < y2;
-      });
-    const most = Math.min(BOARD.w / (2 * ex), BOARD.h / (2 * ey));
-    const mid = BOARD.x + BOARD.w / 2;
-    let k = most;
-    for (; k > most * 0.8; k *= 0.98) {
-      const slack = BOARD.w / 2 - ex * k;
-      let dx = 0;
-      for (; dx <= slack; dx += 8) {
-        cx = mid + dx;
-        if (!hits(k, DICE_BOX) && !hits(k, COST_BOX)) break;
-      }
-      if (dx <= slack) break;
-    }
-    if (k <= most * 0.8) cx = mid;
     layoutCache = { key, k, boats, cx, cy };
   }
   const { k, boats, cx, cy } = layoutCache;
@@ -138,25 +125,11 @@ function tileCorners(s) {
 }
 
 function serif(ctx, str, x, y, size, color, align = 'left') {
-  ctx.font = `900 ${size}px ${SERIF}`;
+  ctx.font = canvasFont('display', size);
   ctx.fillStyle = color;
   ctx.textAlign = align;
   ctx.textBaseline = 'alphabetic';
   ctx.fillText(str, x, y);
-}
-
-function pill(ctx, x, y, label, fill, color = '#0d0f14', size = 15) {
-  ctx.font = `800 ${size}px system-ui, sans-serif`;
-  const w = ctx.measureText(label).width + 16;
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.roundRect(x - w, y - size, w, size + 10, (size + 10) / 2);
-  ctx.fill();
-  ctx.fillStyle = color;
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(label, x - 8, y + 1);
-  return w;
 }
 
 function burst(x, y, n, color, { speed = 4, up = 2, life = 700, size = 4, grav = 0.25 } = {}) {
@@ -174,7 +147,7 @@ function tileLayer(ctx, s, L) {
   const key = `${s.tiles.map((t) => `${t.x},${t.y},${t.res}`).join('|')}@${px.toFixed(2)}`;
   if (tileCache?.key === key) return tileCache.canvas;
   const c = document.createElement('canvas');
-  c.width = Math.ceil(PANEL_X * px);
+  c.width = Math.ceil(1600 * px);
   c.height = Math.ceil(900 * px);
   const g = c.getContext('2d');
   g.scale(px, px);
@@ -429,13 +402,13 @@ export default {
     const heat = clamp01(1 - (now - eruptAt) / 5000);
 
     // Sea.
-    const sea = ctx.createRadialGradient(590, 450, 100, 590, 450, 950);
+    const sea = ctx.createRadialGradient(800, 450, 100, 800, 450, 1000);
     sea.addColorStop(0, '#2a8fb8');
     sea.addColorStop(1, '#0b2d48');
     ctx.fillStyle = sea;
     ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < 70; i++) {
-      const wx = (i * 337) % 1140;
+    for (let i = 0; i < 90; i++) {
+      const wx = (i * 337) % 1600;
       const wy = (i * 571) % 900;
       const ph = Math.sin(t * 1.1 + i);
       ctx.strokeStyle = `rgba(255,255,255,${0.06 + 0.05 * ph})`;
@@ -455,7 +428,6 @@ export default {
     const settled = s.dice && now - rollAt > 700;
     const rolled = settled ? s.dice[0] + s.dice[1] : null;
     const playerById = new Map(s.players.map((p) => [p.id, p]));
-    const crestOf = new Map(s.players.map((p, i) => [p.id, CRESTS[i % CRESTS.length]]));
 
     // Shallow water, foam, then the island.
     for (const [rr, c] of [[1.42, 'rgba(90,210,230,.35)'], [1.22, 'rgba(160,235,240,.45)']]) {
@@ -470,7 +442,7 @@ export default {
       hexPath(ctx, X(tl.x), Y(tl.y), k * (1.1 + Math.sin(t * 1.25) * 0.015));
       ctx.fill();
     }
-    ctx.drawImage(tileLayer(ctx, s, L), 0, 0, PANEL_X, 900);
+    ctx.drawImage(tileLayer(ctx, s, L), 0, 0, 1600, 900);
     s.tiles.forEach((tl, i) => drawTileLife(ctx, tl.res, X(tl.x), Y(tl.y), k * 0.965, t, i + 1));
 
     // The rolled number glows, brightest just after the roll.
@@ -549,7 +521,8 @@ export default {
     const lit = clamp01((dark - 0.2) / 0.45);
     for (const b of s.buildings) {
       const [x, y] = vxy(s, L, b.v);
-      const c = playerById.get(b.owner)?.color ?? '#fff';
+      const owner = playerById.get(b.owner);
+      const c = owner?.color ?? '#fff';
       const q = clamp01((now - (built.get(`v${b.v}`) ?? -1e9)) / 420);
       const dy = -((1 - q) ** 2) * 90;
       ctx.globalAlpha = Math.min(1, 0.2 + q * 1.5);
@@ -561,6 +534,8 @@ export default {
           ctx.fillRect(x - k * 0.34 * 0.12, y + dy + k * 0.34 * 0.15, k * 0.34 * 0.24, k * 0.34 * 0.38);
         }
       }
+      // The owner's mark, so a piece never depends on colour alone.
+      if (owner) drawMark(ctx, withSeat(owner).mark, x, y + dy - k * (b.kind === 'light' ? 0.42 : 0.12), k * 0.085, c, INK, Math.max(1.5, k * 0.025));
       ctx.globalAlpha = 1;
     }
 
@@ -623,9 +598,12 @@ export default {
       ctx.fillRect(0, 0, W, H);
     }
 
+    drawRope(ctx, W, H);
+    drawRound(ctx, s);
     drawDice(ctx, s, now);
-    drawCosts(ctx, s);
-    drawPanel(ctx, s, now, playerById, crestOf);
+    const offerSide = s.offer ? drawOffer(ctx, s) : -1;
+    drawAwards(ctx, s, offerSide);
+    drawCards(ctx, s, now);
 
     // Flying tokens and cards, over everything but the banner.
     flights = flights.filter((f) => now < f.at + f.dur);
@@ -660,7 +638,7 @@ export default {
         ctx.fillStyle = '#7dffb0';
         ctx.fillText(`+${f.n}`, f.x - 4, y);
         drawIcon(ctx, f.res, f.x + 18, y, 26);
-      } else text(ctx, f.text, f.x, y, { size: 28, weight: 900, color: f.color ?? '#fff', align: 'right', baseline: 'middle' });
+      } else label(ctx, f.text, f.x, y, { size: 30, font: 'display', color: f.color ?? CREAM, align: 'right', stroke: INK, lw: 6 });
       ctx.globalAlpha = 1;
     }
 
@@ -675,231 +653,308 @@ export default {
       else {
         const a = Math.min(1, age / 200, (dur - age) / 300);
         ctx.globalAlpha = a;
-        ctx.fillStyle = 'rgba(10,14,22,0.88)';
+        const bw = Math.min(900, textW(ctx, banner.text, 50, 'display') + 90);
+        slab(ctx, 800 - bw / 2, 390, bw, 110, 24, CREAM, { lip: 8, stroke: INK, lw: 4 });
+        ctx.fillStyle = banner.color;
         ctx.beginPath();
-        ctx.roundRect(600 - 440, 380, 880, 110, 24);
+        ctx.roundRect(800 - bw / 2 + 16, 404, 12, 82, 6);
         ctx.fill();
-        ctx.strokeStyle = banner.color;
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        serif(ctx, banner.text, 600, 452, 50, banner.color, 'center');
+        label(ctx, banner.text, 800 + 8, 447, { size: 50, font: 'display', color: INK, maxW: bw - 70 });
         ctx.globalAlpha = 1;
       }
+    }
+
+    // The turn wave: the player's colour sweeps the TV with their pawn when a new tide starts.
+    const key = s.phase === 'end' ? '' : `${s.turn}:${s.phase === 'setup' ? `${s.setupIdx ?? ''}${s.step}` : s.round}`;
+    if (key !== waveKey) {
+      waveKey = key;
+      const p = s.players.find((q) => q.id === s.turn);
+      const starts = s.phase === 'roll' || (s.phase === 'setup' && s.step === 'hut');
+      if (p && starts) wave = { id: p.id, at: now, sub: s.phase === 'setup' ? 'Place a Hut' : `Round ${Math.max(1, s.round ?? 1)} · roll the dice` };
+    }
+    if (wave) {
+      const p = s.players.find((q) => q.id === wave.id);
+      if (!p || !turnWave(ctx, W, H, t, wave.at / 1000, withSeat(p), { title: `${plain(p.name)}\u2019s tide`, sub: wave.sub, drawPawn })) wave = null;
     }
   },
 };
 
-/** Whose turn and what they are doing, as two lines: the name, then the action. */
-function turnLines(s, playerById) {
-  const p = playerById.get(s.turn);
-  if (s.phase === 'end') {
-    const w = playerById.get(s.winner);
-    return w ? [w, 'rules the island!'] : null;
-  }
-  if (!p) return null;
-  if (s.phase === 'setup') return [p, `is placing a ${s.step === 'hut' ? 'Hut' : 'Trail'}`];
-  if (s.phase === 'roll') return [p, 'rolls the dice'];
-  if (s.phase === 'ash' || s.phase === 'steal') return [p, 'is drifting the Ash Cloud'];
-  const m = { build: 'is building', calm: 'is laying free Trails', trade: 'is putting together an offer', offer: 'wants to trade', bank: 'is trading with the bank', bottles: 'is opening a Bottle', current: 'rides a Lucky Current', monkey: 'is up to Monkey Business' }[s.mode];
-  return [p, m ?? 'is taking their turn'];
+/** A rounded dark plaque on the sea (round, last roll, awards). */
+function plaque(ctx, x, y, w, h) {
+  slab(ctx, x, y, w, h, 18, 'rgba(18,10,24,.82)', { lip: 4, lipCol: 'rgba(0,0,0,.35)' });
 }
 
-/** The dice tumble onto the sea in the top-left corner, with the sum beside them. */
+/** Top left: the round and the goal. */
+function drawRound(ctx, s) {
+  const [x, y, w, h] = [COL_X[0], 44, COL_W, 92];
+  plaque(ctx, x, y, w, h);
+  const title = s.phase === 'setup' ? 'Settling' : s.phase === 'end' ? 'Game over' : `Round ${Math.max(1, s.round ?? 1)}`;
+  label(ctx, title, x + 20, y + 34, { size: 34, font: 'display', align: 'left', color: CREAM });
+  label(ctx, `First to ${s.goal} points`, x + 20, y + 70, { size: 21, align: 'left', color: '#e9dcc8' });
+}
+
+/** Top right: the dice tumble in, then sit beside the last roll. */
 function drawDice(ctx, s, now) {
-  if (!s.dice) return;
+  const [x, y, w, h] = [COL_X[1], 44, COL_W, 92];
+  plaque(ctx, x, y, w, h);
+  if (!s.dice) {
+    label(ctx, 'No roll yet', x + w / 2, y + h / 2, { size: 22, color: '#e9dcc8' });
+    return;
+  }
   const q = clamp01((now - rollAt) / 700);
   const rolling = q < 1;
   const [a, b] = rolling ? [1 + Math.floor((now / 70) % 6), 1 + Math.floor((now / 90 + 3) % 6)] : s.dice;
   const spin = (1 - ease(q)) * 6;
-  const hop = rolling ? -Math.abs(Math.sin(q * Math.PI * 2.5)) * 30 * (1 - q) : 0;
-  drawDie(ctx, 110 - (1 - q) * 60, 90 + hop, 74, a, -0.25 + spin);
-  drawDie(ctx, 196 - (1 - q) * 30, 98 + hop * 0.7, 74, b, 0.18 - spin);
+  const hop = rolling ? -Math.abs(Math.sin(q * Math.PI * 2.5)) * 24 * (1 - q) : 0;
+  drawDie(ctx, x + 46, y + h / 2 + hop, 54, a, -0.2 + spin);
+  drawDie(ctx, x + 108, y + h / 2 + 4 + hop * 0.7, 54, b, 0.15 - spin);
   if (!rolling) {
     const sum = s.dice[0] + s.dice[1];
-    ctx.save();
-    ctx.lineWidth = 8;
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(8,20,36,.75)';
-    ctx.font = `900 60px ${SERIF}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.strokeText(String(sum), 248, 122);
-    ctx.restore();
-    serif(ctx, String(sum), 248, 122, 60, sum === 7 ? '#ff7a5c' : '#fff');
+    label(ctx, 'last', x + 158, y + 34, { size: 18, align: 'left', color: '#e9dcc8' });
+    label(ctx, 'roll', x + 158, y + 58, { size: 18, align: 'left', color: '#e9dcc8' });
+    label(ctx, String(sum), x + w - 18, y + h / 2 + 4, { size: 54, font: 'display', align: 'right', color: sum === 7 ? SEMANTIC.danger.ember : CREAM });
   }
 }
 
-/** Building costs on a card in the bottom-left corner of the sea. */
-function drawCosts(ctx, s) {
-  const [x0, y0] = [COST_BOX[0], COST_BOX[1] + 6];
-  const w = COST_BOX[2] - COST_BOX[0];
-  const rh = 33;
-  ctx.fillStyle = 'rgba(10,14,22,0.8)';
+/** A gold medal coin with a little picture: the Explorer's flag or the Trader's scales. */
+function medal(ctx, x, y, r, kind) {
+  const g = ctx.createLinearGradient(x, y - r, x, y + r);
+  g.addColorStop(0, GOLD.hi);
+  g.addColorStop(0.55, GOLD.mid);
+  g.addColorStop(1, GOLD.lo);
+  ctx.save();
+  ctx.fillStyle = g;
+  ctx.strokeStyle = GOLD.rim;
+  ctx.lineWidth = Math.max(1.5, r * 0.12);
   ctx.beginPath();
-  ctx.roundRect(x0, y0, w, 14 + COSTS.length * rh, 18);
+  ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
-  const pc = s.players.find((p) => p.id === s.turn)?.color ?? '#c3c9d6';
-  COSTS.forEach(([piece, label, pts, res], i) => {
-    const cy = y0 + 24 + i * rh;
-    const px = x0 + 22;
-    if (piece === 'trail') drawTrail(ctx, px - 12, cy + 8, px + 12, cy - 8, pc, 24);
-    else if (piece === 'hut') drawHut(ctx, px, cy + 2, 13, pc);
-    else if (piece === 'light') drawLighthouse(ctx, px, cy + 4, 12, pc);
-    else drawBottle(ctx, px, cy, 24);
-    text(ctx, label, x0 + 42, cy + 6, { size: 17, weight: 700, align: 'left', color: '#c3c9d6' });
-    if (pts) text(ctx, pts, x0 + 48 + ctx.measureText(label).width, cy + 6, { size: 17, weight: 900, align: 'left', color: '#ffd27a' });
-    res.forEach((r, j) => drawIcon(ctx, r, x0 + w - 18 - (res.length - 1 - j) * 24, cy, 23));
-  });
+  ctx.stroke();
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = INK;
+  ctx.lineWidth = Math.max(1.5, r * 0.11);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (kind === 'explorer') {
+    ctx.moveTo(x - r * 0.3, y + r * 0.55);
+    ctx.lineTo(x - r * 0.3, y - r * 0.55);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.3, y - r * 0.55);
+    ctx.lineTo(x + r * 0.45, y - r * 0.28);
+    ctx.lineTo(x - r * 0.3, y);
+    ctx.fill();
+  } else {
+    ctx.moveTo(x, y - r * 0.55);
+    ctx.lineTo(x, y + r * 0.5);
+    ctx.moveTo(x - r * 0.3, y + r * 0.5);
+    ctx.lineTo(x + r * 0.3, y + r * 0.5);
+    ctx.moveTo(x - r * 0.55, y - r * 0.35);
+    ctx.lineTo(x + r * 0.55, y - r * 0.35);
+    ctx.stroke();
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(x + sx * r * 0.5, y - r * 0.05, r * 0.22, 0, Math.PI);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
-function drawPanel(ctx, s, now, playerById, crestOf) {
-  const TOP = 30;
-  const BOTTOM = 860;
-  ctx.fillStyle = 'rgba(10,14,22,0.86)';
-  ctx.beginPath();
-  ctx.roundRect(PANEL_X - 20, TOP, 420, BOTTOM - TOP, 24);
-  ctx.fill();
-
-  // Whose turn: crest and name, the action under it, and the turn timer.
-  const turn = turnLines(s, playerById);
-  if (turn) {
-    const [p, action] = turn;
-    drawCrest(ctx, PANEL_X + 22, 70, 18, p.color, crestOf.get(p.id));
-    let nm = p.name;
-    ctx.font = '800 32px system-ui, -apple-system, sans-serif';
-    while (ctx.measureText(nm).width > 320 && nm.length > 3) nm = nm.slice(0, -2) + '…';
-    text(ctx, nm, PANEL_X + 54, 82, { size: 32, weight: 800, align: 'left' });
-    text(ctx, action, PANEL_X + 54, 114, { size: 23, weight: 700, align: 'left', color: '#c3c9d6' });
-  } else serif(ctx, 'TIDEWAKE', PANEL_X, 90, 38, '#ffd27a');
-  if (s.limit && s.left >= 0) {
-    const f = Math.max(0, Math.min(1, s.left / s.limit));
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    ctx.fillRect(PANEL_X, 132, 376, 5);
-    ctx.fillStyle = f < 0.2 ? '#ff5a5f' : 'rgba(255,255,255,0.55)';
-    ctx.fillRect(PANEL_X, 132, 376 * f, 5);
-  }
-
+/** Bottom corners: who holds Explorer (+2) and Trader (+1), or what it takes. */
+function drawAwards(ctx, s, hideSide) {
   const n = s.players.length;
-  const rh = rowH(n);
-  const big = rh >= 100;
-  const of = s.offer;
-  s.players.forEach((p, i) => {
-    const y = rowY(n, i);
-    const turn = p.id === s.turn;
-    ctx.fillStyle = turn ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)';
-    ctx.beginPath();
-    ctx.roundRect(PANEL_X - 6, y, 392, rh - 10, 16);
-    ctx.fill();
-    if (turn) {
-      ctx.strokeStyle = p.color;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-    const cy = y + (big ? 32 : 26);
-    drawCrest(ctx, PANEL_X + 24, cy - 2, big ? 16 : 13, p.color, crestOf.get(p.id));
-    serif(ctx, String(p.vp), PANEL_X + 374, y + (big ? 58 : 48), big ? 48 : 40, '#ffd27a', 'right');
-    // Badges left of the points: answers during an offer, else awards.
-    let right = PANEL_X + 330;
-    if (of && p.id !== of.from) {
-      const r = of.replies[p.id];
-      const [label, fill] = r === 'yes' ? ['Yes', '#3ddc84'] : r === 'no' ? ['No', '#ff6b6b'] : r === 'counter' ? ['Counter', '#ffc93c'] : ['…', '#4a5266'];
-      right -= pill(ctx, right, cy + 2, label, fill, r ? '#0d0f14' : '#e3e7ef') + 6;
-    } else {
-      if (s.trader === p.id) right -= pill(ctx, right, cy + 2, 'Trader', '#8fd3ff') + 6;
-      if (s.explorer === p.id) right -= pill(ctx, right, cy + 2, 'Explorer', '#ffd27a') + 6;
-    }
-    let nm = p.name;
-    ctx.font = `800 ${big ? 26 : 23}px system-ui, sans-serif`;
-    while (ctx.measureText(nm).width > right - (PANEL_X + 54) - 8 && nm.length > 3) nm = nm.slice(0, -2) + '…';
-    text(ctx, nm, PANEL_X + 54, cy + 9, { size: big ? 26 : 23, weight: 800, align: 'left', color: p.connected ? '#f2f4f8' : '#8a93a8' });
-    // The hand as a little fan of cards, then bottles.
-    const by = y + (big ? 76 : 60);
-    const shown = Math.min(p.cards, 12);
-    for (let c = 0; c < shown; c++) cardBack(ctx, PANEL_X + 20 + c * 11, by, big ? 15 : 13, (c - shown / 2) * 0.05);
-    const tx = PANEL_X + 34 + Math.max(0, shown - 1) * 11;
-    text(ctx, `${p.cards} card${p.cards === 1 ? '' : 's'}`, tx, by + 6, { size: big ? 18 : 16, weight: 700, align: 'left', color: p.cards > 7 ? '#ffb3a0' : '#c3c9d6' });
-    if (p.bottles) {
-      ctx.font = `700 ${big ? 18 : 16}px system-ui, sans-serif`;
-      const bx = tx + ctx.measureText(`${p.cards} cards`).width + 26;
-      drawBottle(ctx, bx, by, big ? 26 : 22);
-      text(ctx, `×${p.bottles}`, bx + 14, by + 6, { size: big ? 18 : 16, weight: 700, align: 'left', color: '#c3c9d6' });
-    }
+  [['explorer', 0, 'Explorer +2', s.explorer, 'Trail of 5+ wins it'], ['trader', 1, 'Trader +1', s.trader, '3+ deals wins it']].forEach(([kind, side, title, holder, hint]) => {
+    if (side === hideSide) return;
+    const [x, y, w, h] = [COL_X[side], 790, COL_W, 74];
+    plaque(ctx, x, y, w, h);
+    medal(ctx, x + 38, y + h / 2, 24, kind);
+    label(ctx, title, x + 72, y + 26, { size: 24, font: 'display', align: 'left', color: CREAM });
+    const i = s.players.findIndex((p) => p.id === holder);
+    if (i < 0) return void label(ctx, hint, x + 72, y + 54, { size: 18, align: 'left', color: '#e9dcc8', maxW: w - 84 });
+    const p = withSeat({ ...s.players[i], name: plain(s.players[i].name) });
+    drawMark(ctx, p.mark, x + 80, y + 53, 8, p.color, INK, 2);
+    const what = kind === 'explorer' ? `Trail of ${p.longest}` : `${p.deals} deals`;
+    label(ctx, `${p.name} · ${what}`, x + 94, y + 54, { size: 18, align: 'left', color: CREAM, maxW: w - 104 });
   });
-  let y = rowY(n, n) + 6;
-
-  if (of) {
-    const from = s.players.find((p) => p.id === of.from);
-    const h = 104;
-    ctx.fillStyle = 'rgba(255,210,122,0.1)';
-    ctx.beginPath();
-    ctx.roundRect(PANEL_X - 6, y, 392, h, 16);
-    ctx.fill();
-    ctx.strokeStyle = from?.color ?? '#fff';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    text(ctx, `${from?.name ?? ''} offers a trade`, PANEL_X + 10, y + 28, { size: 21, weight: 800, align: 'left' });
-    const icons = (hand, x0, dir) => {
-      const list = ORDER.flatMap((r) => Array(Math.min(hand?.[r] ?? 0, 6)).fill(r)).slice(0, 6);
-      if (!list.length) return text(ctx, '–', x0, y + 68, { size: 26, weight: 800, align: dir > 0 ? 'left' : 'right', color: '#8a93a8' });
-      list.forEach((r, j) => drawIcon(ctx, r, x0 + dir * (14 + j * 27), y + 62, 26));
-    };
-    icons(of.give, PANEL_X + 4, 1);
-    icons(of.want, PANEL_X + 382, -1);
-    ctx.strokeStyle = '#ffd27a';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(PANEL_X + 180, y + 56);
-    ctx.lineTo(PANEL_X + 206, y + 56);
-    ctx.lineTo(PANEL_X + 198, y + 49);
-    ctx.moveTo(PANEL_X + 206, y + 68);
-    ctx.lineTo(PANEL_X + 180, y + 68);
-    ctx.lineTo(PANEL_X + 188, y + 75);
-    ctx.stroke();
-    text(ctx, 'gives', PANEL_X + 10, y + 94, { size: 14, weight: 700, align: 'left', color: '#8a93a8' });
-    text(ctx, 'wants', PANEL_X + 376, y + 94, { size: 14, weight: 700, align: 'right', color: '#8a93a8' });
-    y += h + 12;
-  }
-
-  if (y + 74 < BOTTOM) {
-    const ex = s.players.find((p) => p.id === s.explorer);
-    const tr = s.players.find((p) => p.id === s.trader);
-    text(ctx, `First to ${s.goal} points wins`, PANEL_X, y + 20, { size: 18, weight: 800, align: 'left', color: '#ffd27a' });
-    text(ctx, `Explorer +2: ${ex ? ex.name : 'longest trail, 5+'}`, PANEL_X, y + 44, { size: 18, weight: 700, align: 'left', color: '#c3c9d6' });
-    text(ctx, `Trader +1: ${tr ? tr.name : 'most deals, 3+'}`, PANEL_X, y + 68, { size: 18, weight: 700, align: 'left', color: '#c3c9d6' });
-    y += 84;
-  }
-
-  // What just happened, newest at the bottom, in whatever room is left.
-  const room = Math.floor((BOTTOM - 14 - y) / 26);
-  const log = room > 0 ? s.log.slice(-Math.min(4, room)) : [];
-  log.forEach((line, i) => richLine(ctx, line, PANEL_X, y + 24 + i * 26, 375, `rgba(242,244,248,${0.4 + 0.6 * ((i + 1) / log.length)})`));
+  void n;
 }
 
-/** A log line with the server's resource emoji swapped for the drawn icons, cut to maxW. */
-function richLine(ctx, line, x, y, maxW, color) {
-  ctx.font = '600 18px system-ui, sans-serif';
-  ctx.fillStyle = color;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  let cx = x;
-  for (const part of line.split(/(🪵|🥥|🐟|🐚|🪨)/u)) {
-    if (!part) continue;
-    if (EMOJI[part]) {
-      if (cx + 22 > x + maxW) return void ctx.fillText('…', cx, y);
-      drawIcon(ctx, EMOJI[part], cx + 10, y - 6, 20);
-      cx += 22;
-      continue;
+/** The crews' slim cards down both sides. The one whose tide it is fills with their colour. */
+function drawCards(ctx, s, now) {
+  const n = s.players.length;
+  const of = s.offer;
+  const t = now / 1000;
+  s.players.forEach((raw, i) => {
+    const p = withSeat({ ...raw, name: plain(raw.name) });
+    const r = cardRect(n, i);
+    const turn = p.id === s.turn && s.phase !== 'end';
+    const won = s.phase === 'end' && p.id === s.winner;
+    const lit = turn || won;
+    const ink = lit ? INK : CREAM;
+    const fill = lit ? p.color : shade(p.color, -0.62);
+    slab(ctx, r.x, r.y, r.w, r.h, 18, fill, { lip: 6, stroke: lit ? INK : rgba(p.color, 0.85), lw: lit ? 4 : 3 });
+    if (!p.connected) {
+      ctx.fillStyle = 'rgba(10,6,14,.45)';
+      ctx.beginPath();
+      ctx.roundRect(r.x, r.y, r.w, r.h, 18);
+      ctx.fill();
     }
-    let t = part;
-    while (t && cx + ctx.measureText(t).width > x + maxW) t = t.slice(0, -1);
-    ctx.fillStyle = color;
-    ctx.font = '600 18px system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillText(t === part ? t : `${t.slice(0, -1)}…`, cx, y);
-    if (t !== part) return;
-    cx += ctx.measureText(t).width;
+    // The tab above the card: whose tide it is and what they're doing.
+    if (lit) {
+      const word = won ? 'WINNER' : `${p.name.toUpperCase()}\u2019S TIDE${s.phase === 'setup' ? ' · SETTLING' : s.phase === 'roll' ? ' · ROLL' : s.phase === 'ash' || s.phase === 'steal' ? ' · ASH' : MODE_WORD[s.mode] ? ` · ${MODE_WORD[s.mode].toUpperCase()}` : ''}`;
+      const tw = Math.min(r.w + 20, textW(ctx, word, 19, 'text', 700) + 26);
+      const tx = r.side ? r.x + r.w - tw : r.x;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.roundRect(tx, r.y - 30, tw, 34, [10, 10, 0, 0]);
+      ctx.fill();
+      label(ctx, word, tx + tw / 2, r.y - 13, { size: 19, color: INK, maxW: tw - 16 });
+    }
+    // Name with the seat's mark, and the points box.
+    const pad = 14;
+    const nameY = r.y + 34;
+    drawMark(ctx, p.mark, r.x + pad + 9, nameY, 9, lit ? INK : p.color, lit ? p.color : INK, 2);
+    let badgeX = r.x + r.w - 96;
+    const awards = [s.explorer === p.id && 'explorer', s.trader === p.id && 'trader'].filter(Boolean);
+    awards.forEach((a, j) => medal(ctx, badgeX - 16 - j * 30, nameY, 13, a));
+    badgeX -= awards.length * 30;
+    label(ctx, p.name, r.x + pad + 26, nameY + 2, { size: 28, font: 'display', align: 'left', color: ink, maxW: badgeX - (r.x + pad + 26) - 4 });
+    const bw = 70;
+    const bh = Math.min(76, r.h - 30);
+    const bx = r.x + r.w - bw - 10;
+    const by = r.y + 12;
+    ctx.fillStyle = CREAM;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 12);
+    ctx.fill();
+    ctx.stroke();
+    label(ctx, String(p.vp), bx + bw / 2, by + bh * 0.42, { size: Math.min(46, bh * 0.62), font: 'display', color: INK });
+    label(ctx, p.vp === 1 ? 'point' : 'points', bx + bw / 2, by + bh - 12, { size: 15, color: shade(p.color, -0.55) });
+    // Pawn on its plate, bottom left.
+    const pawnSize = Math.min(78, r.h * 0.5);
+    drawPawn(ctx, r.x + pad + pawnSize * 0.42, r.y + r.h - 12, pawnSize, p, { pose: turn ? 'cheer' : won ? 'cheer' : 'idle', t, plate: true, dim: p.connected ? 0 : 0.6 });
+    // Cards and bottles.
+    const lx = r.x + pad + pawnSize * 0.9 + 8;
+    const ly1 = r.y + r.h - 50;
+    const ly2 = r.y + r.h - 22;
+    const risk = p.cards > 7;
+    cardBack(ctx, lx + 7, ly1, 14);
+    if (risk) {
+      const txt = `${p.cards} at risk`;
+      const w = textW(ctx, txt, 19, 'text', 700) + 16;
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.roundRect(lx + 20, ly1 - 14, w, 28, 14);
+      ctx.fill();
+      label(ctx, txt, lx + 28, ly1 + 1, { size: 19, align: 'left', color: CREAM });
+    } else label(ctx, `${p.cards} card${p.cards === 1 ? '' : 's'}`, lx + 24, ly1 + 1, { size: 20, align: 'left', color: ink });
+    drawBottle(ctx, lx + 7, ly2, 22);
+    label(ctx, `${p.bottles} bottle${p.bottles === 1 ? '' : 's'}`, lx + 24, ly2 + 1, { size: 20, align: 'left', color: ink });
+    if (!p.connected) label(ctx, 'away', r.x + r.w - 46, r.y + r.h - 24, { size: 17, color: CREAM });
+    // Answers to a trade offer, as vote chips on the card's corner (shape first: ✓ round, ✗ square).
+    if (of && p.id !== of.from) {
+      const rep = of.replies[p.id];
+      const cy = r.y; // straddles the card's top edge, left of the points box
+      const v = rep === 'yes' ? SEMANTIC.vote.yes : rep === 'no' ? SEMANTIC.vote.no : null;
+      const txt = v ? `${v.glyph} ${v.word}` : rep === 'counter' ? '⇄ Counter' : '…';
+      const w = textW(ctx, txt, 18, 'text', 700) + 22;
+      const x0 = r.x + r.w - 90 - w;
+      ctx.fillStyle = v ? v.bg : rep === 'counter' ? CREAM : 'rgba(20,12,26,.9)';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(x0, cy - 16, w, 32, v?.shape === 'square' ? 4 : 16);
+      ctx.fill();
+      ctx.stroke();
+      label(ctx, txt, x0 + w / 2, cy, { size: 18, color: v ? v.ink : rep === 'counter' ? INK : CREAM });
+    }
+    // The turn timer, a thin bar along the card's bottom.
+    if (turn && s.limit && s.left >= 0) {
+      const f = clamp01(s.left / s.limit);
+      ctx.fillStyle = 'rgba(29,16,32,.25)';
+      ctx.fillRect(r.x + 14, r.y + r.h - 7, r.w - 28, 4);
+      ctx.fillStyle = f < 0.2 ? INK : rgba(INK, 0.7);
+      ctx.fillRect(r.x + 14, r.y + r.h - 7, (r.w - 28) * f, 4);
+    }
+  });
+}
+
+/** The open trade offer, in the offerer's column where their award plaque usually sits. */
+function drawOffer(ctx, s) {
+  const of = s.offer;
+  const i = s.players.findIndex((p) => p.id === of.from);
+  if (i < 0) return -1;
+  const p = withSeat({ ...s.players[i], name: plain(s.players[i].name) });
+  const side = cardRect(s.players.length, i).side;
+  const [x, y, w, h] = [COL_X[side], 782, COL_W, 90];
+  slab(ctx, x, y, w, h, 16, CREAM, { lip: 5, stroke: p.color, lw: 4 });
+  label(ctx, `${p.name} offers`, x + 14, y + 20, { size: 19, align: 'left', color: INK, maxW: w - 28 });
+  const row = (hand, x0, dir) => {
+    const list = ORDER.flatMap((r) => Array(Math.min(hand?.[r] ?? 0, 4)).fill(r)).slice(0, 4);
+    if (!list.length) return label(ctx, '–', x0 + dir * 14, y + 58, { size: 24, color: INK });
+    list.forEach((r, j) => drawIcon(ctx, r, x0 + dir * (14 + j * 25), y + 56, 26));
+  };
+  row(of.give, x + 6, 1);
+  row(of.want, x + w - 6, -1);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x + w / 2 - 12, y + 50);
+  ctx.lineTo(x + w / 2 + 12, y + 50);
+  ctx.lineTo(x + w / 2 + 5, y + 44);
+  ctx.moveTo(x + w / 2 + 12, y + 62);
+  ctx.lineTo(x + w / 2 - 12, y + 62);
+  ctx.lineTo(x + w / 2 - 5, y + 68);
+  ctx.stroke();
+  label(ctx, 'gives', x + 14, y + 80, { size: 14, align: 'left', color: shade(p.color, -0.55) });
+  label(ctx, 'wants', x + w - 14, y + 80, { size: 14, align: 'right', color: shade(p.color, -0.55) });
+  return side;
+}
+
+/** A rope frame round the whole table. */
+function drawRope(ctx, W, H) {
+  const m = 12;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#6e4f2a';
+  ctx.lineWidth = 16;
+  ctx.strokeRect(m, m, W - 2 * m, H - 2 * m);
+  ctx.strokeStyle = '#c9a36a';
+  ctx.lineWidth = 11;
+  ctx.strokeRect(m, m, W - 2 * m, H - 2 * m);
+  ctx.strokeStyle = '#8a6838';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  const twist = (x1, y1, x2, y2) => {
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    const ux = (x2 - x1) / len;
+    const uy = (y2 - y1) / len;
+    for (let d = 0; d < len; d += 11) {
+      const x = x1 + ux * d;
+      const y = y1 + uy * d;
+      ctx.moveTo(x - uy * 5 - ux * 3, y + ux * 5 - uy * 3);
+      ctx.lineTo(x + uy * 5 + ux * 3, y - ux * 5 + uy * 3);
+    }
+  };
+  twist(m, m, W - m, m);
+  twist(W - m, m, W - m, H - m);
+  twist(W - m, H - m, m, H - m);
+  twist(m, H - m, m, m);
+  ctx.stroke();
+  ctx.fillStyle = '#c9a36a';
+  ctx.strokeStyle = '#6e4f2a';
+  ctx.lineWidth = 3;
+  for (const [x, y] of [[m, m], [W - m, m], [W - m, H - m], [m, H - m]]) {
+    ctx.beginPath();
+    ctx.arc(x, y, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
   }
+  ctx.restore();
 }
 
 // ---- How-to-play pictures (art keys in server/games/tidewake.js rules) ------------------------

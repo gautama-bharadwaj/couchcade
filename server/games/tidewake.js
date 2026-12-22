@@ -921,7 +921,7 @@ export default {
 
     // Phones draw resources and pieces from public/art/tidewake.js (`art` fields); the emoji
     // labels are only a fallback until it loads.
-    const handRows = (h) => RES.map((r) => ({ id: r, label: RINFO[r].icon, art: r, sub: RINFO[r].name, color: RINFO[r].color, value: h[r] }));
+    const stepRows = (h) => RES.map((r) => ({ id: r, label: RINFO[r].name, art: r, value: h[r] }));
     const words = (h) => RES.filter((r) => h[r] > 0).map((r) => `${h[r]} ${RINFO[r].name}`).join(', ') || 'nothing';
     const icons = (h) => RES.flatMap((r) => Array(Math.min(h[r] || 0, 8)).fill(r));
     const costList = (w) => Object.entries(COST[w]).flatMap(([r, k]) => Array(k).fill(r));
@@ -932,13 +932,16 @@ export default {
       const p = P.get(id);
       const me = current() === id && st.phase !== 'end';
       const s = { art: 'tidewake', title: '', lines: [], cards: [], actions: [] };
-      const mine = { key: 'none', locked: true, groups: [{ id: 'hand', title: `Your hand · ${vp(id)} point${vp(id) === 1 ? '' : 's'}${secretVp(id) ? ` (${secretVp(id)} secret)` : ''}`, rows: handRows(p.hand) }] };
+      // The hand is a fan of resource cards along the bottom; points go in the footer.
+      const mine = { cards: RES.map((r) => ({ id: r, label: RINFO[r].name, count: p.hand[r], art: r })) };
+      s.footer = `${vp(id)} of ${GOAL} points${secretVp(id) ? ` (${secretVp(id)} secret)` : ''} · ${count(p.hand)} card${count(p.hand) === 1 ? '' : 's'}`;
+      s.mode = st.phase === 'end' ? undefined : me ? 'turn' : 'wait';
       const who = name(current());
 
       if (st.phase === 'end') {
         s.title = st.winner === id ? 'You win!' : `${name(st.winner)} wins`;
         s.lines.push(`You finished with ${vp(id)} point${vp(id) === 1 ? '' : 's'}.`);
-        s.tally = mine;
+        s.fan = mine;
         return s;
       }
 
@@ -968,9 +971,10 @@ export default {
           s.lines.push('What would you give, and what do you want back?');
           s.tally = {
             key: 'tally',
+            look: 'steppers',
             groups: [
-              { id: 'give', title: 'You give', rows: handRows(draft.give).map((r) => ({ ...r, max: p.hand[r.id] })) },
-              { id: 'want', title: 'You get', rows: handRows(draft.want) },
+              { id: 'give', title: 'You give', rows: stepRows(draft.give).map((r) => ({ ...r, max: p.hand[r.id] })) },
+              { id: 'want', title: 'You get', rows: stepRows(draft.want) },
             ],
           };
           s.cards.push({ label: 'You have', icons: icons(p.hand) });
@@ -991,17 +995,17 @@ export default {
         if (reply !== 'yes') s.actions.push({ key: 'accept', label: can ? 'Accept' : "Accept (you don't have it)", style: 'primary', disabled: !can });
         if (reply !== 'no') s.actions.push({ key: 'decline', label: 'No thanks', style: 'secondary' });
         s.actions.push({ key: 'counter', label: 'Counter-offer', style: 'secondary' });
-        s.tally = mine;
+        s.fan = mine;
         return s;
       }
 
       if (!me) {
-        s.title = 'Tidewake';
+        s.title = `${who.replace(/ \(bot\)$/, '')}’s tide`;
         s.lines.push(statusLine(who));
         const g = st.gains.get(id);
         if (g) s.cards.push({ label: 'The roll paid you', icons: icons(g), color: '#3ddc84' });
         if (st.stolen && st.stolen.from === id && st.event?.kind === 'steal') s.cards.push({ label: `${name(st.stolen.by)} stole your ${RINFO[st.stolen.res].name}!`, art: st.stolen.res, color: '#ff8c8c' });
-        s.tally = mine;
+        s.fan = mine;
         bottleCards(id, s);
         s.actions.push({ key: 'guide', label: 'How to play', style: 'secondary' });
         return s;
@@ -1020,7 +1024,7 @@ export default {
       }
       if (st.phase === 'roll') {
         s.title = 'Your turn';
-        s.tally = mine;
+        s.fan = mine;
         bottleCards(id, s);
         s.actions.push({ key: 'roll', label: 'Roll the dice', style: 'primary' });
         s.actions.push({ key: 'guide', label: 'How to play', style: 'secondary' });
@@ -1046,17 +1050,18 @@ export default {
         s.title = `Your turn ${rolled}`;
         const g = st.gains.get(id);
         if (g) s.cards.push({ label: 'The roll paid you', icons: icons(g), color: '#3ddc84' });
-        s.tally = mine;
-        s.choose = {
+        s.fan = mine;
+        // What you can build, as a tray of cards; one you can't afford says what's missing.
+        s.tray = {
           key: 'pick',
-          options: ['trail', 'hut', 'light', 'bottle'].map((w) => ({
+          cards: ['trail', 'hut', 'light', 'bottle'].map((w) => ({
             id: w,
-            label: w === 'bottle' ? 'Buy a Bottle' : `Build a ${BUILD[w].name}`,
+            label: w === 'bottle' ? 'Bottle' : BUILD[w].name,
+            sub: TRAY_TEXT[w],
             art: w,
             artColor: color(id),
-            costs: costList(w),
-            sub: canBuild(id, w) ? 'Ready' : whyNot(id, w),
-            disabled: !canBuild(id, w),
+            ok: canBuild(id, w),
+            why: canBuild(id, w) ? undefined : whyNot(id, w),
           })),
         };
         bottleCards(id, s);
@@ -1089,9 +1094,10 @@ export default {
         s.lines.push('Set what you give and what you want. Everyone else can accept, pass or counter.');
         s.tally = {
           key: 'tally',
+          look: 'steppers',
           groups: [
-            { id: 'give', title: 'You give', rows: handRows(m.give).map((r) => ({ ...r, max: p.hand[r.id] })) },
-            { id: 'want', title: 'You want', rows: handRows(m.want) },
+            { id: 'give', title: 'You give', rows: stepRows(m.give).map((r) => ({ ...r, max: p.hand[r.id] })) },
+            { id: 'want', title: 'You want', rows: stepRows(m.want) },
           ],
         };
         s.cards.push({ label: 'You have', icons: icons(p.hand) });
@@ -1123,7 +1129,7 @@ export default {
       }
       if (m.kind === 'bank') {
         s.title = 'Trade with the bank';
-        s.tally = mine;
+        s.fan = mine;
         if (!m.give) {
           s.lines.push('What will you hand over?');
           s.choose = { key: 'give', options: RES.map((r) => ({ id: r, label: `Give ${rate(id, r)} ${RINFO[r].name}`, art: r, sub: `you have ${p.hand[r]}`, color: RINFO[r].color, disabled: p.hand[r] < rate(id, r) })) };
@@ -1148,7 +1154,7 @@ export default {
         s.title = m.kind === 'current' ? `Take ${m.left} from the bank` : 'Which resource?';
         s.lines.push(m.kind === 'current' ? 'Pick a resource. You can pick the same one twice.' : 'Every other player hands you 1 of it, if they have any.');
         s.choose = { key: 'res', options: RES.map((r) => ({ id: r, label: RINFO[r].name, art: r, color: RINFO[r].color })) };
-        s.tally = mine;
+        s.fan = mine;
         return s;
       }
       st.mode = null;
@@ -1248,7 +1254,7 @@ export default {
           players: order.map((id) => {
             const p = P.get(id);
             return {
-              id, name: name(id), color: color(id), connected: players.get(id)?.connected ?? false,
+              id, name: name(id), color: color(id), seat: players.get(id)?.colorIndex, bot: !!players.get(id)?.bot, connected: players.get(id)?.connected ?? false,
               vp: st.phase === 'end' ? vp(id) : publicVp(id), cards: count(p.hand), bottles: p.bottles.length,
               huts: p.huts, lights: p.lights, trails: p.trails, deals: p.deals, longest: longestTrail(board, id),
             };
@@ -1277,6 +1283,8 @@ export default {
     };
   },
 };
+
+const TRAY_TEXT = { trail: 'Joins your Huts', hut: '+1 point', light: '+2, harvests double', bottle: 'A secret card' };
 
 const BUILD_TEXT = {
   trail: 'An edge joined to your Trails or buildings. Huts must touch one.',
