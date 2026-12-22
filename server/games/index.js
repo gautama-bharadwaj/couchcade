@@ -140,8 +140,9 @@
 //                                            a frame, middle and pins for the color wheel (its
 //                                            swatches always keep their exact colors)
 //   drawSwatch(g, w, h, color, label)        the `swatch` block
-//   dialFace(g, x, y, w, h, xOf), dialNeedle(g, x, top, h), dialPin(g, x, top, color),
+//   dialFace(g, x, y, w, h, xOf), dialNeedle(g, x, top, h), dialPin(g, x, top, color, pin),
 //   dialMine(g, x, top, h, color)            the dial's band, crowd needle, others' markers, your needle
+//   dialZones(g, xOf, target, top, h)        optional: the DJ's scoring zones (else plain coloured steps)
 // Then these fields draw with it: hand cards `art`; tally rows `art`; choose options `art`, `artColor`, and
 // `costs: [names]` (a row of icons); cards `art`, `artColor`, `icons: [names]`; hexmap tiles,
 // buildings and harbors `art`. Until the module loads (or if it fails) the labels show, so keep

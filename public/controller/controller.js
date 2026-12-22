@@ -1228,7 +1228,7 @@ function buildDial(d0, el, art) {
   const box = el('div', 'dial');
   const canvas = el('canvas');
   const W = Math.min(420, (document.getElementById('screenBody').clientWidth || 340) - 4);
-  const H = d.small ? 70 : 140;
+  const H = d.small ? 70 : art?.dialZones ? 170 : 140;
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
@@ -1239,7 +1239,7 @@ function buildDial(d0, el, art) {
   const bandTop = d.small ? 10 : 26;
   const bandH = H - bandTop - (d.small ? 10 : 22);
   const xOf = (v) => PAD + ((W - PAD * 2) * v) / 100;
-  const ZONES = [[13, '#ffd166'], [8, '#ff9a4a'], [3, '#ff5a5f']]; // same as the TV: crackly, clear, crystal clear
+  const ZONES = [[13, '#b98420'], [8, '#e0b04a'], [3, '#ffe7a0']]; // gold steps, like the TV: crackly, clear, crystal clear
 
   function draw() {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1266,7 +1266,8 @@ function buildDial(d0, el, art) {
         g.stroke();
       }
     }
-    if (d.target != null) {
+    if (d.target != null && art?.dialZones) art.dialZones(g, xOf, d.target, bandTop, bandH);
+    else if (d.target != null) {
       for (const [w, c] of ZONES) {
         g.fillStyle = c;
         const x0 = xOf(Math.max(0, d.target - w));
@@ -1277,7 +1278,7 @@ function buildDial(d0, el, art) {
     }
     for (const p of d.pins ?? []) {
       if (art?.dialPin) {
-        art.dialPin(g, xOf(p.value), bandTop, p.color);
+        art.dialPin(g, xOf(p.value), bandTop, p.color, p);
         continue;
       }
       g.beginPath();

@@ -50,7 +50,7 @@ export default {
   rules: [
     { art: 'band', title: 'Find the secret station', text: 'Each card is a band between two opposite ideas. Each turn one player is the DJ, and only the DJ sees where the station is.' },
     { art: 'clue', title: 'The DJ gives a clue', text: 'Something that sits right at that spot. "Salsa" might be just past the middle of Bland to Spicy. No numbers!' },
-    { art: 'needles', title: 'Everyone else tunes in', text: "Drag your own needle on your phone. The red needle is everyone's average, so talk it out, then lock in." },
+    { art: 'needles', title: 'Everyone else tunes in', text: "Drag your own needle on your phone. The cream Crowd needle is everyone's average, so talk it out, then lock in." },
     { art: 'score', title: 'Closer is better', text: 'Crystal clear 4, Clear 3, Crackly 2. The whole crew shares the points, and your own needle scores for you.' },
   ],
 
@@ -63,6 +63,7 @@ export default {
     const name = (id) => players.get(id)?.name ?? '?';
     const color = (id) => players.get(id)?.color ?? '#888';
     const isBot = (id) => !!players.get(id)?.bot;
+    const seat = (id) => players.get(id)?.colorIndex;
     const connected = (id) => !!players.get(id)?.connected;
 
     let clock = 0;
@@ -192,7 +193,7 @@ export default {
 
     // ---- Phone screens ------------------------------------------------------------
     const dial = (extra) => ({ key: 'dial', left: st.card?.[0] ?? '', right: st.card?.[1] ?? '', ...extra });
-    const others = (id) => listeners().filter((g) => g !== id && st.needle.has(g)).map((g) => ({ value: st.needle.get(g), color: color(g) }));
+    const others = (id) => listeners().filter((g) => g !== id && st.needle.has(g)).map((g) => ({ value: st.needle.get(g), color: color(g), seat: seat(g) }));
     const clueCard = () => (st.clue ? [{ label: `“${st.clue}”`, sub: `${name(st.dj)}'s clue`, color: color(st.dj), art: 'mic', artColor: color(st.dj) }] : []);
 
     function screenFor(id) {
@@ -206,9 +207,10 @@ export default {
         const mine = isDj ? `As the DJ you get the crew's ${st.reveal.pts}.` : r?.value == null ? 'You didn\'t tune in, so no points for you.' : `Your own needle: ${zoneFor(Math.abs(r.value - st.station)).label}, +${r.pts}.`;
         return {
           title: `${st.reveal.zone}!`,
+          mode: 'wait',
           dial: dial({ target: st.station, crowd: st.reveal.crowd, value: isDj ? null : (r?.value ?? null), pins: others(id), locked: true }),
           lines: [`The crew scores ${st.reveal.pts}.`, mine],
-          cards: [{ label: `Crew score ${st.crew}`, sub: `Your score ${score.get(id)}`, color: color(id), art: 'note', artColor: ZONES.find((z) => z.pts === st.reveal.pts) ? ['#ff5a5f', '#ff9a4a', '#ffd166'][4 - st.reveal.pts] : '#c9ced8' }],
+          cards: [{ label: `Crew score ${st.crew}`, sub: `Your score ${score.get(id)}`, color: color(id), art: 'note', artColor: st.reveal.pts ? '#c98f1c' : '#8c7f86' }],
           footer: head,
         };
       }
@@ -218,8 +220,9 @@ export default {
         if (st.phase === 'pick') {
           return {
             title: 'Pick a band',
+            mode: 'turn',
             tag,
-            lines: ['The station is at the white mark. Pick the card that makes it easiest to clue.'],
+            lines: ['The station is at the STATION line. Pick the card that makes it easiest to clue.'],
             choose: { key: 'pick', options: st.offers.map((c, i) => ({ id: String(i), label: `${c[0]}  ↔  ${c[1]}`, sub: describe(st.station, c), art: 'radio' })) },
             dial: dial({ left: 'Left idea', right: 'Right idea', target: st.station, locked: true, small: true }),
             footer: timer,
@@ -228,6 +231,7 @@ export default {
         if (st.phase === 'clue') {
           return {
             title: 'Give a clue',
+            mode: 'turn',
             tag,
             dial: dial({ target: st.station, locked: true }),
             lines: [`Name something that sits right there between “${st.card[0]}” and “${st.card[1]}”. A word or a short phrase, no numbers.`, ...(st.error ? [`⚠ ${st.error}`] : [])],
@@ -237,6 +241,7 @@ export default {
         }
         return {
           title: 'They\'re tuning in',
+          mode: 'wait',
           tag,
           dial: dial({ target: st.station, crowd: crowd(), pins: others(id), locked: true }),
           cards: clueCard(),
@@ -249,6 +254,7 @@ export default {
       if (st.phase === 'pick' || st.phase === 'clue') {
         return {
           title: `${name(st.dj)} is the DJ`,
+          mode: 'wait',
           lines: [st.phase === 'pick' ? `${name(st.dj)} is choosing a card.` : `${name(st.dj)} is thinking of a clue for “${st.card[0]}” to “${st.card[1]}”.`],
           footer: timer,
         };
@@ -256,9 +262,10 @@ export default {
       const locked = st.locked.has(id);
       return {
         title: locked ? 'Locked in' : 'Tune in!',
+        mode: 'turn',
         cards: clueCard(),
         dial: dial({ value: st.needle.get(id) ?? null, crowd: crowd(), pins: others(id), locked }),
-        lines: [locked ? 'Changed your mind? You can unlock until everyone is in.' : 'Drag your needle. The red one is everyone\'s average.'],
+        lines: [locked ? 'Changed your mind? You can unlock until everyone is in.' : 'Drag your needle. The cream Crowd needle is everyone\'s average.'],
         actions: locked ? [{ key: 'unlock', label: 'Unlock', style: 'secondary' }] : [{ key: 'lock', label: 'Lock it in' }],
         footer: timer,
       };
@@ -330,7 +337,7 @@ export default {
           history: st.history.map((h) => h.pts),
           reveal: st.reveal,
           zones: ZONES,
-          players: roster.map((id) => ({ id, name: name(id), color: color(id), connected: connected(id), score: score.get(id) })),
+          players: roster.map((id) => ({ id, name: name(id), color: color(id), seat: seat(id), bot: isBot(id), connected: connected(id), score: score.get(id) })),
         };
       },
 
