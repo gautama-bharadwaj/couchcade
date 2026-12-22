@@ -198,16 +198,10 @@ export default {
           say(pick(LINES.nobody), { interrupt: true });
           break;
         }
+        // Roles stay secret until the end, so the card stays face down.
         sfx.drumroll(2.8);
-        say(`${name(v.id)} is escorted out…`, { interrupt: true });
-        const role = s.roleInfo[v.role]?.label ?? v.role;
-        const article = ['thief', 'guest'].includes(v.role) ? 'a' : 'the';
-        setTimeout(() => {
-          if (v.wasThief) sfx.sting();
-          else sfx.sadTrombone();
-          burst(800, 360, 40, CREAM, { speed: 7, size: 5 });
-        }, FLIP_AT);
-        say(v.wasThief ? `…and was ${article} ${role}! Well done.` : `…and was ${article} ${role}. Oops.`, { delay: 3.2, pitch: v.wasThief ? 0.8 : 1 });
+        say(`${name(v.id)} is escorted out. Their role stays secret until the end.`, { interrupt: true });
+        setTimeout(() => sfx.doorCreak?.(), FLIP_AT);
         break;
       }
       case 'lastGuess':
@@ -506,7 +500,7 @@ function lawn(ctx, s, W, H, T) {
 
 // ---- Header: title, gems, clock ---------------------------------------------------------------
 
-const HUD_TITLE = { intro: 'Secret roles', night: 'Pick a room', reveal: 'Morning', talk: 'Talk it over', vote: 'Vote', verdict: 'The unmasking', lastGuess: 'Last guess', end: '' };
+const HUD_TITLE = { intro: 'Secret roles', night: 'Pick a room', reveal: 'Morning', talk: 'Talk it over', vote: 'Vote', verdict: 'The verdict', lastGuess: 'Last guess', end: '' };
 
 function header(ctx, s, W, now, tnow) {
   if (s.phase === 'end') return;
@@ -854,7 +848,6 @@ function verdict(ctx, s, since, T) {
     return;
   }
   const p = byId.get(v.id);
-  const role = s.roleInfo[v.role];
   const [ax, ay] = at(v.id);
   // spotlight on the accused
   const sg = ctx.createRadialGradient(ax, ay, 10, ax, ay, 220);
@@ -863,26 +856,19 @@ function verdict(ctx, s, since, T) {
   ctx.fillStyle = sg;
   ctx.fillRect(ax - 220, ay - 220, 440, 440);
   if (since < 2000) return;
-  // the card rises from the accused, shakes during the drumroll, then turns over
+  // Their card rises face down: roles stay secret until the end of the game.
   const rise = ease(clamp01((since - 2000) / 500));
   const cx = 800;
   const cy = 360;
-  const q = clamp01((since - FLIP_AT + 250) / 500);
-  const w = 200;
-  const h = 288;
   ctx.save();
   ctx.translate(ax + (cx - ax) * rise, ay + (cy - ay) * rise);
   ctx.scale(0.3 + 0.7 * rise, 0.3 + 0.7 * rise);
-  if (q === 0) ctx.rotate(Math.sin(since / 40) * 0.02);
-  ctx.scale(Math.max(0.02, Math.abs(Math.cos(q * Math.PI))), 1);
-  if (q < 0.5) drawCardBack(ctx, 0, 0, w, h, T);
-  else drawRoleCard(ctx, v.role, 0, 0, w, h, { seed: seedOf(v.id) });
+  ctx.rotate(Math.sin(since / 300) * 0.03);
+  drawCardBack(ctx, 0, 0, 200, 288, T);
   ctx.restore();
   klabel(ctx, `${plain(p?.name)} is escorted out`, 800, 170, { size: 34, font: 'display', color: CREAM, stroke: INK, lw: 8 });
-  if (q >= 1) {
-    const art = ['thief', 'guest'].includes(v.role) ? 'A' : 'The';
-    kstamp(ctx, `${art} ${role.label}!`, 800, 545, since / 1000, (FLIP_AT + 400) / 1000, { size: 44, dark: !v.wasThief });
-    for (let i = 0; i < 4; i++) sparkle(ctx, cx + Math.cos(T * 1.5 + i * 1.6) * 150, cy + Math.sin(T * 1.5 + i * 1.6) * 170, 10 + 5 * Math.sin(T * 4 + i), CREAM);
+  if (since > FLIP_AT) {
+    kstamp(ctx, 'Role stays secret', 800, 545, since / 1000, FLIP_AT / 1000, { size: 40, dark: true });
   }
 }
 

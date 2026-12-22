@@ -7,7 +7,7 @@
 //             shows who you were with, plus any evidence you found.
 //   talk    → discuss out loud. The Gossip can post anonymous messages on the TV.
 //   vote    → everyone votes at once; votes are revealed together. Plurality (2+ votes, no tie)
-//             escorts that person out and reveals their role. Voting out an innocent
+//             escorts that person out; their role stays secret until the end. Voting out an innocent
 //             costs everyone who voted for them their vote next round.
 // Thieves win by stealing enough gems or lasting until dawn. Guests win by catching every Thief,
 // unless the last Thief caught names the Detective ("last guess").
@@ -239,7 +239,8 @@ export default {
     function afterVerdict() {
       const v = st.verdict;
       if (v && !v.nobody && v.wasThief && thievesLeft().length === 0) {
-        if (roster.some((id) => roles.get(id) === 'detective')) {
+        // The last Thief gets one guess at the Detective, but only while the Detective is still in.
+        if (inGame().some((id) => roles.get(id) === 'detective')) {
           st.lastGuessBy = v.id;
           return enter('lastGuess');
         }
@@ -392,7 +393,9 @@ export default {
 
       if (st.phase === 'verdict') {
         const v = st.verdict;
-        return { title: v.nobody ? 'Nobody leaves' : `${name(v.id)} is out`, tag, ...(v.nobody ? {} : { hero: { art: `role:${v.role}`, small: true, flip: true, key: `out:${v.id}` } }), lines: [v.nobody ? v.reason : `${name(v.id)} was ${['thief', 'guest'].includes(v.role) ? 'a' : 'the'} ${ROLES[v.role].label}.`] };
+        // Roles stay secret until the end: nobody learns what the guest who left was (their own phone knows).
+        if (v.nobody) return { title: 'Nobody leaves', tag, lines: [v.reason] };
+        return { title: `${name(v.id)} is out`, tag, lines: [id === v.id ? 'You were escorted out. Keep your role to yourself until the end!' : `${name(v.id)} was escorted out. Their role stays secret until the end.`] };
       }
 
       return { title: '…', tag };
@@ -530,14 +533,14 @@ export default {
           players: roster.map((id) => ({
             id, name: name(id), color: color(id), connected: players.get(id)?.connected ?? false,
             out: st.out.has(id),
-            role: st.out.has(id) || st.phase === 'end' ? roles.get(id) : null,
+            role: st.phase === 'end' ? roles.get(id) : null, // secret until the end, even for guests who left
             done: done.has(id),
             noVote: st.noVote.has(id),
           })),
           last: st.phase === 'reveal' && nightLog ? { ...nightLog, evidence: !!st.gloveFound } : null,
           gossip: st.gossip,
           votes: ['verdict'].includes(st.phase) ? st.lastVotes : null,
-          verdict: ['verdict', 'lastGuess'].includes(st.phase) ? st.verdict : null,
+          verdict: ['verdict', 'lastGuess'].includes(st.phase) ? (st.verdict.nobody ? st.verdict : { id: st.verdict.id }) : null,
           lastGuessBy: st.phase === 'lastGuess' ? st.lastGuessBy : null,
           winner: st.winner,
           winReason: st.winReason,
