@@ -10,15 +10,16 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#0d0f14" />
   <title>Couchcade</title>
+  <link rel="stylesheet" href="/kit/kit.css" />
   <style>
     :root { color-scheme: dark; --accent: #ffc93c; --line: #2a3142; --panel: #141824; --muted: #8a93a8; }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body { margin: 0; height: 100%; background: #0d0f14; color: #f2f4f8; font-family: system-ui, -apple-system, sans-serif;
+    html, body { margin: 0; height: 100%; background: #0d0f14; color: #f2f4f8; font-family: var(--font-text);
       overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow: hidden; }
     body.playing { touch-action: none; }
     .screen { position: fixed; inset: 0; display: none; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
     .screen.active { display: flex; }
-    h1 { margin: 0; font-size: 2rem; font-weight: 900; }
+    h1 { margin: 0; font: 400 2rem/1.1 var(--font-display); }
     h1 span { color: #ffc93c; }
     button { font: inherit; }
     .primary { font-size: 1.25rem; font-weight: 800; padding: 14px 28px; border-radius: 14px; border: 0; background: var(--accent); color: #0d0f14; }

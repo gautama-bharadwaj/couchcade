@@ -11,6 +11,7 @@
 
 import * as keepAwake from './keepawake.js';
 import { buildSketch, sketchBusy } from './sketch.js';
+import { holdButton, buildTray, buildFan, buildSteppers } from './parts.js';
 
 const $ = (id) => document.getElementById(id);
 const HEARTBEAT_HZ = 30; // resend the current input at least this often (keeps Wi-Fi awake too)
@@ -82,6 +83,9 @@ function connect() {
         localStorage.setItem('cc.token', msg.token);
         if (msg.room) localStorage.setItem('cc.room', msg.room);
         document.documentElement.style.setProperty('--accent', msg.color);
+        // the seat colour for the turn flood (public/kit/kit.css); snow (seat 8) gets a frost gradient
+        document.documentElement.style.setProperty('--pc', msg.color);
+        document.documentElement.style.setProperty('--pf', msg.seat === 8 ? 'linear-gradient(160deg, #f6f8ff 0%, #dfe6f5 55%, #c9d3ea 100%)' : msg.color);
         $('meName').textContent = $('who').textContent = msg.name;
         if (phase) render();
         break;
@@ -201,6 +205,7 @@ function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.id === id);
   document.body.classList.toggle('playing', id === 'pad');
   document.body.classList.toggle('screens', id === 'screen');
+  if (id !== 'screen') document.body.classList.remove('k-turn', 'k-wait');
 }
 
 function render() {
@@ -497,6 +502,9 @@ function renderScreen(screen) {
   renderTimer(screen?.timer);
   const json = JSON.stringify(screen ? { ...screen, footer: undefined, timer: undefined } : null);
   currentScreen = screen;
+  // screen.mode: 'turn' floods the phone in your colour, 'wait' goes night blue (public/kit/kit.css)
+  document.body.classList.toggle('k-turn', screen?.mode === 'turn');
+  document.body.classList.toggle('k-wait', screen?.mode === 'wait');
   if (json === lastScreen) return;
   // A dial that's the only thing that changed (someone else moved, or the server echoed our own
   // needle) is redrawn in place, so a drag in progress isn't interrupted.
@@ -546,7 +554,9 @@ function renderScreen(screen) {
   }
   if (screen.hero && art?.drawHero) wrap.append(buildHero(screen.hero, el, art)); // after tag/swatch
   for (const line of screen.lines ?? []) wrap.append(el('p', '', line));
-  if (screen.tally) wrap.append(buildTally(screen.tally, el, art));
+  const parts = { act, art, artCanvas, width: (body.clientWidth || 340) + 32 };
+  if (screen.tally) wrap.append(screen.tally.look === 'steppers' ? buildSteppers(screen.tally, parts) : buildTally(screen.tally, el, art));
+  if (screen.tray) wrap.append(buildTray(screen.tray, parts));
 
   if (screen.cards?.length) {
     const cards = el('div', 'cards');
@@ -700,6 +710,11 @@ function renderScreen(screen) {
   if (screen.actions?.length) {
     const acts = el('div', 'acts');
     for (const a of screen.actions) {
+      if (a.hold) {
+        const seconds = typeof a.hold === 'number' ? a.hold : 0.8;
+        acts.append(holdButton(a.label, { sub: a.sub, seconds, disabled: a.disabled, onConfirm: () => act(a.key), buzz: () => navigator.vibrate?.(30) }));
+        continue;
+      }
       const b = el('button', a.style === 'secondary' ? 'secondaryBtn' : 'primary', a.label);
       b.disabled = !!a.disabled;
       b.addEventListener('click', () => act(a.key));
@@ -707,6 +722,9 @@ function renderScreen(screen) {
     }
     wrap.append(acts);
   }
+
+  // The hand fan sits along the bottom edge, under everything else.
+  if (screen.fan) wrap.append(buildFan(screen.fan, parts));
 }
 
 // A big illustrated card (see "hero" in server/games/index.js), e.g. a secret role. With `flip` it

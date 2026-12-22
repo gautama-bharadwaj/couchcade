@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
-// Up to 10 players, each with a fixed colour slot. Each game sets its own maxPlayers; the first 8
-// colours are the ones most games use, the last two only show up in games that allow 9 or 10.
-export const COLORS = ['#ff5a5f', '#3fa7ff', '#ffc93c', '#4cd97b', '#b36bff', '#ff8c42', '#2ee6d6', '#ff6fd8', '#c6e84a', '#e8e4dc'];
+// Up to 10 players, each with a fixed seat: a colour plus a mark (public/kit/palette.js draws the marks),
+// so colour is never the only way to tell players apart. The colours were picked to stay distinct from
+// a couch and with colour-blindness; never use them for anything but players. Each game sets its own
+// maxPlayers; the last two seats only show up in games that allow 9 or 10.
+// cherry, sky, aqua, lemon, violet, magenta, spring, tangerine, snow, cocoa
+export const COLORS = ['#fe4f59', '#83bcfd', '#27ddc3', '#f9dc31', '#9b76fd', '#e461b0', '#b4fc97', '#f89500', '#edeff6', '#b38f7f'];
 export const MAX_PLAYERS = COLORS.length;
 
 const BOT_NAMES = ['Ada', 'Bix', 'Cog', 'Dot', 'Echo', 'Fizz', 'Gizmo', 'Hex', 'Ion', 'Jot'];
@@ -155,7 +158,7 @@ export class Lobby {
 
   /** Public view of the lobby (no tokens). */
   summary() {
-    return [...this.players.values()].map(({ id, name, color, connected, bot }) => ({ id, name, color, connected, bot: !!bot }));
+    return [...this.players.values()].map(({ id, name, color, colorIndex, connected, bot }) => ({ id, name, color, seat: colorIndex, connected, bot: !!bot }));
   }
 }
 

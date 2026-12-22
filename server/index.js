@@ -3,6 +3,7 @@ import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import QRCode from 'qrcode';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { WebSocketServer } from 'ws';
@@ -72,7 +73,18 @@ const MIME = {
   '.json': 'application/json',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
 };
+
+// Browsers keep a copy of each file and ask again with its ETag on the next visit; an unchanged file
+// costs a tiny 304 instead of the whole download, and a new version is picked up at once. The fonts
+// never change (a new font would get a new file name), so they are kept for a year without asking.
+function cacheHeaders(rel, body) {
+  const etag = `"${createHash('sha1').update(body).digest('base64url').slice(0, 22)}"`;
+  const immutable = rel.startsWith('/kit/fonts/');
+  return { ETag: etag, 'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache' };
+}
 
 // The TV page asks to be cross-origin isolated so the natural narrator voice (public/tv/voice/) can use
 // several CPU cores. Browsers only allow that on https or localhost; elsewhere these headers do nothing.
@@ -133,10 +145,13 @@ const server = http.createServer(async (req, res) => {
     const body = SEA ? embeddedFile(rel) : await diskFile(rel);
     if (!body) return notFound(res);
 
+    const cache = cacheHeaders(rel, body);
+    const isolated = rel.startsWith('/tv/') ? CROSS_ORIGIN_ISOLATED : {};
+    if (req.headers['if-none-match'] === cache.ETag) return res.writeHead(304, { ...cache, ...isolated }).end();
     res.writeHead(200, {
       'Content-Type': MIME[path.extname(rel)] ?? 'application/octet-stream',
-      'Cache-Control': 'no-store', // dev-friendly: always serve the latest file
-      ...(rel.startsWith('/tv/') ? CROSS_ORIGIN_ISOLATED : {}),
+      ...cache,
+      ...isolated,
     });
     res.end(body);
   } catch (err) {
@@ -174,7 +189,8 @@ function sendJson(res, obj, status = 200) {
 }
 
 function notFound(res) {
-  res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
+  // never cached: a file that's missing now may exist after an update (a cached 404 outlives it)
+  res.writeHead(404, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end('Not found');
 }
 
 // ---------------------------------------------------------------------------
@@ -190,7 +206,7 @@ function notFound(res) {
 //                     {t:'ping', at, rtt?}                  rtt = player's last measured round trip
 //                     {t:'clientError', message}            TV or phone script error, for the server log
 //   server -> tv      {t:'room', code, pin} | {t:'needPin', wrong}   code null on a LAN (one room)
-//   server -> player  {t:'welcome', id, token, name, color, room} | {t:'full', max} | {t:'noRoom', room}
+//   server -> player  {t:'welcome', id, token, name, color, seat, room} | {t:'full', max} | {t:'noRoom', room}
 //                     {t:'you', data}                       game's playerView, ~10/s, only when it changed
 //   server -> all     {t:'phase', phase, gameId, games, controller, hostId, players, results, rules, intro, waiting}
 //   server -> tv      {t:'state', gameId, data, pads}       game snapshot, up to TICK_HZ (unchanged ones are skipped,
@@ -384,7 +400,7 @@ function helloPlayer(ws, msg, addr) {
   ws.room = room;
   ws.playerId = p.id;
   room.phones.add(ws);
-  send(ws, { t: 'welcome', id: p.id, token: p.token, name: p.name, color: p.color, room: room.code });
+  send(ws, { t: 'welcome', id: p.id, token: p.token, name: p.name, color: p.color, seat: p.colorIndex, room: room.code });
   room.session.changed(); // everyone sees the new player list
   log.info('lobby', `${room.tag}${result.rejoined ? 'Rejoined' : 'Joined'}: ${p.name} (#${p.id}) from ${addr}`);
 }
