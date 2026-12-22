@@ -239,10 +239,12 @@ export default {
     function afterVerdict() {
       const v = st.verdict;
       if (v && !v.nobody && v.wasThief && thievesLeft().length === 0) {
-        // The last Thief gets one guess at the Detective. Roles stay secret until the end,
-        // so a guest who was escorted out can still be named.
-        st.lastGuessBy = v.id;
-        return enter('lastGuess');
+        // The last Thief gets one guess at the Detective, but only while the Detective is still in.
+        if (inGame().some((id) => roles.get(id) === 'detective')) {
+          st.lastGuessBy = v.id;
+          return enter('lastGuess');
+        }
+        return win('guests', 'Every Thief was caught.');
       }
       if (thievesLeft().length >= inGame().length - thievesLeft().length) return win('thieves', 'The Thieves outnumber the guests.');
       if (st.night >= MAX_NIGHTS) return win('thieves', 'Dawn broke and the Thieves slipped away.');
@@ -320,7 +322,7 @@ export default {
 
       if (st.phase === 'lastGuess') {
         if (id === st.lastGuessBy) {
-          return { title: 'Last guess!', tag, lines: ['Name the Detective. Get it right and the Thieves win.'], choose: { key: 'guess', cols: 2, options: roster.filter((o) => o !== id).map((o) => ({ id: o, label: st.out.has(o) ? `${name(o)} (out)` : name(o), color: color(o), seat: players.get(o)?.colorIndex, seatColor: color(o) })) }, footer: `${st.left}s` };
+          return { title: 'Last guess!', tag, lines: ['Name the Detective. Get it right and the Thieves win.'], choose: { key: 'guess', cols: 2, options: others(id) }, footer: `${st.left}s` };
         }
         return { title: 'Last guess…', tag, lines: [`${name(st.lastGuessBy)} is guessing who the Detective is. Poker face!`] };
       }
@@ -452,7 +454,7 @@ export default {
           return act('vote', top ?? (Math.random() < 0.4 ? 'nobody' : pick(others)));
         }
         case 'lastGuess':
-          return act('guess', pick(roster.filter((o) => o !== id)));
+          return act('guess', pick(roster.filter((o) => o !== id && !st.out.has(o))));
       }
     }
 
@@ -488,7 +490,7 @@ export default {
 
         if (key === 'ready' && ['intro', 'talk'].includes(st.phase) && (st.phase === 'intro' || !out)) st.ready.add(id);
         // The caught Thief is already out, but still makes the last guess.
-        if (st.phase === 'lastGuess' && key === 'guess' && id === st.lastGuessBy && roster.includes(value) && value !== id) {
+        if (st.phase === 'lastGuess' && key === 'guess' && id === st.lastGuessBy && roster.includes(value) && value !== id && !st.out.has(value)) {
           st.guess = value;
           resolveLastGuess();
         }
