@@ -10,7 +10,7 @@
 import { CREAM, INK, SERIF, cardBody, darken, lighten, outlined, roundRect, star } from './cards.js';
 
 /** Suit colours, the same as COLORS in server/games/shed.js. */
-export const SUITS = { sun: '#d9a21b', leaf: '#1d9b8f', ember: '#e8694a', moon: '#8a4fb8' };
+export const SUITS = { sun: '#8a6512', leaf: '#1f5f4a', ember: '#8c2440', moon: '#5e2f7a' }; // deep tones, never a player colour
 const SUIT_ORDER = ['sun', 'leaf', 'ember', 'moon'];
 export const WILD = SUIT_ORDER.map((k) => SUITS[k]);
 const isWildKind = (kind) => kind === 'wild' || kind === 'storm';

@@ -1,23 +1,39 @@
-// Shed! TV: the card table. The draw pile and a messy discard pile in the middle with the
-// direction of play circling them, everyone's hand as a fan of card backs along the bottom, whose
-// turn it is (and the clock) top left, and the latest happenings on the right. Hands stay on the
-// phones. Rules are in server/games/shed.js; the cards are drawn by public/art/shed.js.
+// Shed! TV: a potting shed at night. A hessian card table with the draw pile and a messy discard
+// pile in the middle (the direction of play circling them), the suit to match beside the pile,
+// and everyone on a plate round the table (pawn, name, cards left) with a little fan of card
+// backs. The turn pill with its clock and the last move sit at the top of the table, and the
+// lantern's warm pool slides to whoever's turn it is. Hands stay on the phones. Rules are in
+// server/games/shed.js; the cards are drawn by public/art/shed.js, plates and pills by ./look.js.
 //
 // Things that happen get a little show: played cards fly from the player's seat onto the pile,
 // drawn cards fly from the deck, a Skip stamps the skipped seat, a Reverse whirls the ring,
-// a Swap stamps both seats that traded hands, draw stacks grow a burning "+N" badge and land with
-// a thud, and the winner gets confetti.
+// a Swap stamps both seats that traded hands, a Draw stack gathers a storm cloud over the deck
+// with a "+N" badge, and the winner gets confetti.
 
-import { WILD, drawBack, drawFace, drawSymbol, pinwheel } from '../../art/shed.js';
-import { CREAM, INK, SERIF, clamp01, darken, ease, easeBack, lighten, outlined, particles, ribbon, rng, roundRect, star } from '../../art/cards.js';
+import { WILD, drawBack, drawFace, drawSymbol, suitIcon } from '../../art/shed.js';
+import { CREAM, clamp01, ease, easeBack, lighten, particles, rng } from '../../art/cards.js';
+import { INK as K_INK, CREAM as K_CREAM, SEMANTIC, canvasFont } from '../../kit/palette.js';
+import { slab, label } from '../../kit/fx.js';
+import { plate, turnPill, waveBand, seated, bubble as lookBubble } from './look.js';
 
-const CW = 156; // card size on the table
-const CH = 222;
-const DECK = { x: 600, y: 410 };
-const PILE = { x: 860, y: 410 };
-const RING = { x: 730, y: 410, rx: 360, ry: 205 };
-const SEAT_Y = 790;
-const PANEL = { x: 1200, y: 40, w: 340, h: 600 };
+const CW = 150; // card size on the table
+const CH = 214;
+const TABLE = { x: 800, y: 470, rx: 470, ry: 250 };
+const DECK = { x: 680, y: 490 };
+const PILE = { x: 890, y: 490 };
+const RING = { x: 790, y: 490, rx: 300, ry: 165 };
+const PW = 250; // a player plate
+const PH = 76;
+// Seats round the table, clockwise from top left: three along the top, one on the right, three along
+// the bottom (right to left), one on the left. Fewer players use a spread-out subset.
+const SLOTS = [
+  { x: 420, y: 140, side: 'top' }, { x: 800, y: 140, side: 'top' }, { x: 1180, y: 140, side: 'top' },
+  { x: 1395, y: 560, side: 'right' },
+  { x: 1180, y: 812, side: 'bottom' }, { x: 800, y: 812, side: 'bottom' }, { x: 420, y: 812, side: 'bottom' },
+  { x: 205, y: 560, side: 'left' },
+];
+const PICK = { 1: [5], 2: [5, 1], 3: [5, 0, 2], 4: [5, 7, 1, 3], 5: [5, 6, 0, 2, 4], 6: [5, 6, 0, 1, 2, 4], 7: [5, 6, 7, 0, 2, 3, 4], 8: [5, 6, 7, 0, 1, 2, 3, 4] };
+let wave = null; // { id, at } the turn wave in progress
 
 // ---- Effects state (TV-local) -------------------------------------------------------
 const fx = particles();
@@ -40,10 +56,9 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const hexOf = (s, id) => s.colors.find((c) => c.id === id)?.hex ?? null;
 
 function seatPos(s, id) {
-  const n = s.players.length;
-  const slot = Math.min(180, 1420 / n);
-  const i = s.players.findIndex((p) => p.id === id);
-  return { x: 760 - (slot * (n - 1)) / 2 + i * slot, y: SEAT_Y };
+  const n = Math.min(8, s.players.length);
+  const i = Math.max(0, s.players.findIndex((p) => p.id === id));
+  return SLOTS[(PICK[n] ?? PICK[8])[i % 8]];
 }
 
 function pushPile(card, chosen) {
@@ -118,15 +133,15 @@ function onChange(prev, s, now) {
     if (gained >= 4) {
       shakeUntil = now + 500 + gained * 60;
       shakeMag = Math.min(24, 6 + gained * 2);
-      say(`${p.name} takes ${gained}!`, '#e8484d', gained >= 8 ? 'Brutal.' : null);
-      setTimeout(() => fx.burst(to.x, to.y - 60, 30, { colors: ['#ff6b5e', '#ffd23f', CREAM], speed: [150, 500], life: [0.4, 0.9], gravity: 500 }), 400);
+      say(`${p.name.replace(/ \(bot\)$/, '')} takes ${gained}!`, SEMANTIC.suits[2].color, gained >= 8 ? 'Brutal.' : null);
+      setTimeout(() => fx.burst(to.x, to.y - 60, 30, { colors: [SEMANTIC.danger.ember, SEMANTIC.gold.hi, CREAM], speed: [150, 500], life: [0.4, 0.9], gravity: 500 }), 400);
     }
   }
 
   // "Shed!" calls and catches.
   for (const p of s.players) if (p.called && !prevById.get(p.id)?.called) bubbles.set(p.id, now);
   const line = s.log.at(-1) !== prev.log.at(-1) ? s.log.at(-1) : null;
-  if (line?.includes(' caught ')) say('Caught!', '#ff9f1c', line.split(' caught ')[1]?.replace(/, who draws (\d+)/, ' draws $1'));
+  if (line?.includes(' caught ')) say('Caught!', K_INK, line.split(' caught ')[1]?.replace(/, who draws (\d+)/, ' draws $1'));
 
   if (s.pending > (prev.pending ?? 0) && s.pending >= 4) stackBumpAt = now + 420;
 
@@ -231,11 +246,11 @@ export default {
       const k = (shakeUntil - now) / 700;
       ctx.translate(rnd(-1, 1) * shakeMag * Math.min(1, k), rnd(-1, 1) * shakeMag * Math.min(1, k));
     }
-    felt(ctx, W, H, hexOf(s, s.color), now);
+    felt(ctx, W, H, hexOf(s, s.color), now, s);
     directionRing(ctx, s, now);
-    deck(ctx, s, now);
+    deck(ctx, s);
     discard(ctx, s, now);
-    activeColor(ctx, s, now);
+    activeColor(ctx, s);
     stack(ctx, s, now);
     s.players.forEach((p) => seat(ctx, s, p, seatPos(s, p.id), now));
     drawStamps(ctx, now);
@@ -246,45 +261,141 @@ export default {
     drawBanner(ctx, W, now);
     if (s.winner) winner(ctx, s, W, now);
     ctx.restore();
+
+    // The turn wave, in the new player's colour, across the middle of the table (people only: bots
+    // play too fast for it).
+    const tp = s.players.find((p) => p.id === s.turn);
+    if (tp && !tp.bot && wave?.id !== `${s.turn}:${seq}`) wave = { id: `${s.turn}:${seq}`, at: now, p: seated(tp) };
+    if (!tp) wave = null;
+    if (wave && wave.at != null && !waveBand(ctx, W, 300, 300, now / 1000, wave.at / 1000, wave.p, { dur: 1.3 })) wave.at = null;
   },
 };
 
 // ---- The table ----------------------------------------------------------------------------------
 
-function felt(ctx, W, H, hex, now) {
+// The potting shed: dark green planks, seed trays and pots at the edges, and a hessian card table
+// lit by a lantern whose warm pool slides to whoever's turn it is.
+function felt(ctx, W, H, hex, now, s) {
   if (!feltCache) {
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
     const g = c.getContext('2d');
-    const grd = g.createRadialGradient(W * 0.45, H * 0.45, 80, W * 0.45, H * 0.45, W * 0.75);
-    grd.addColorStop(0, '#2a7d59');
-    grd.addColorStop(0.6, '#1a5c41');
-    grd.addColorStop(1, '#0b2a1e');
-    g.fillStyle = grd;
+    g.fillStyle = '#16261d';
     g.fillRect(0, 0, W, H);
     const R = rng(7);
-    for (let i = 0; i < 4000; i++) {
-      g.fillStyle = R() < 0.5 ? `rgba(0,0,0,${0.04 + R() * 0.05})` : `rgba(255,255,255,${0.02 + R() * 0.03})`;
-      g.fillRect(R() * W, R() * H, 1 + R() * 2, 1 + R() * 2);
+    // Planks.
+    for (let y = 0; y < H; y += 56) {
+      g.fillStyle = R() < 0.5 ? '#1a2d22' : '#173023';
+      g.fillRect(0, y, W, 54);
+      g.fillStyle = 'rgba(0,0,0,.35)';
+      g.fillRect(0, y + 54, W, 2);
+      for (let k = 0; k < 6; k++) {
+        g.fillStyle = `rgba(255,255,255,${0.015 + R() * 0.02})`;
+        g.fillRect(R() * W, y + 8 + R() * 40, 60 + R() * 200, 2);
+      }
     }
-    // A stitched border, like a card mat.
-    g.strokeStyle = 'rgba(246,236,210,.18)';
-    g.lineWidth = 3;
-    g.setLineDash([14, 10]);
-    roundRect(g, 26, 26, W - 52, H - 52, 40);
+    // Pots with leafy plants in the corners, a twine ball by each side.
+    for (const [x, y, k] of [[110, 330, 1], [1490, 330, 1], [120, 820, 1.2], [1480, 820, 1.2]]) pot(g, x, y, k, R);
+    for (const [x, y] of [[90, 620], [1510, 620]]) twine(g, x, y);
+    // The hessian table.
+    const T = TABLE;
+    g.save();
+    g.shadowColor = 'rgba(0,0,0,.6)';
+    g.shadowBlur = 40;
+    g.shadowOffsetY = 18;
+    g.beginPath();
+    g.ellipse(T.x, T.y, T.rx + 26, T.ry + 26, 0, 0, Math.PI * 2);
+    g.fillStyle = '#6b4424';
+    g.fill();
+    g.restore();
+    g.beginPath();
+    g.ellipse(T.x, T.y, T.rx + 26, T.ry + 26, 0, 0, Math.PI * 2);
+    g.strokeStyle = '#3d2410';
+    g.lineWidth = 4;
     g.stroke();
-    g.setLineDash([]);
+    g.beginPath();
+    g.ellipse(T.x, T.y, T.rx, T.ry, 0, 0, Math.PI * 2);
+    const grd = g.createRadialGradient(T.x, T.y, 40, T.x, T.y, T.rx);
+    grd.addColorStop(0, '#7d6747');
+    grd.addColorStop(1, '#52412b');
+    g.fillStyle = grd;
+    g.fill();
+    g.save();
+    g.clip();
+    for (let i = 0; i < 9000; i++) {
+      g.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.08)' : 'rgba(255,240,200,.06)';
+      const x = T.x - T.rx + R() * T.rx * 2;
+      const y = T.y - T.ry + R() * T.ry * 2;
+      if (R() < 0.5) g.fillRect(x, y, 3, 1);
+      else g.fillRect(x, y, 1, 3);
+    }
+    g.restore();
     feltCache = c;
   }
-  ctx.drawImage(feltCache, -30, -30, W + 60, H + 60);
-  // The active colour glows under the pile.
+  ctx.drawImage(feltCache, 0, 0);
+  // The lantern's warm pool, sliding to the active seat.
+  const at = s.turn ? seatPos(s, s.turn) : { x: TABLE.x, y: TABLE.y };
+  const k = 1 - Math.exp(-0.006 * Math.max(16, now - (lamp.at || now)));
+  lamp.x += (at.x - lamp.x) * k;
+  lamp.y += (at.y - lamp.y) * k;
+  lamp.at = now;
+  const grd = ctx.createRadialGradient(lamp.x, lamp.y, 30, lamp.x, lamp.y, 420);
+  grd.addColorStop(0, 'rgba(255,214,150,.22)');
+  grd.addColorStop(1, 'rgba(255,214,150,0)');
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, W, H);
+  // The suit in play tints the middle of the table a little.
   if (hex) {
-    const grd = ctx.createRadialGradient(PILE.x, PILE.y, 40, PILE.x, PILE.y, 420);
-    grd.addColorStop(0, hex + '66');
-    grd.addColorStop(1, hex + '00');
-    ctx.fillStyle = grd;
+    const g2 = ctx.createRadialGradient(PILE.x, PILE.y, 40, PILE.x, PILE.y, 300);
+    g2.addColorStop(0, hex + '55');
+    g2.addColorStop(1, hex + '00');
+    ctx.fillStyle = g2;
     ctx.fillRect(0, 0, W, H);
+  }
+}
+const lamp = { x: 800, y: 470, at: 0 };
+
+function pot(g, x, y, k, R) {
+  g.save();
+  g.translate(x, y);
+  g.scale(k, k);
+  g.fillStyle = '#1f4a2c';
+  for (let i = 0; i < 7; i++) {
+    const a = -Math.PI / 2 + (i - 3) * 0.42;
+    g.save();
+    g.rotate(a + Math.PI / 2);
+    g.beginPath();
+    g.ellipse(0, -46, 12, 40, 0, 0, Math.PI * 2);
+    g.fillStyle = i % 2 ? '#2c6b3e' : '#245a34';
+    g.fill();
+    g.restore();
+  }
+  g.beginPath();
+  g.moveTo(-34, -8);
+  g.lineTo(34, -8);
+  g.lineTo(26, 40);
+  g.lineTo(-26, 40);
+  g.closePath();
+  g.fillStyle = '#8a4b2c';
+  g.fill();
+  g.fillStyle = '#9c5a36';
+  g.fillRect(-38, -14, 76, 14);
+  g.restore();
+  void R;
+}
+
+function twine(g, x, y) {
+  g.beginPath();
+  g.arc(x, y, 18, 0, Math.PI * 2);
+  g.fillStyle = '#b08a52';
+  g.fill();
+  g.strokeStyle = '#7d5f33';
+  g.lineWidth = 2;
+  for (let i = -2; i <= 2; i++) {
+    g.beginPath();
+    g.ellipse(x, y, 18, 6 + Math.abs(i) * 2, i * 0.6, 0, Math.PI * 2);
+    g.stroke();
   }
 }
 
@@ -294,7 +405,7 @@ function directionRing(ctx, s, now) {
   const base = (now / 2600) * s.dir;
   const phase = base + s.dir * ease(1 - boost) * Math.PI * 2 * (boost > 0 ? 1 : 0);
   ctx.save();
-  ctx.strokeStyle = `rgba(246,236,210,${0.16 + boost * 0.4})`;
+  ctx.strokeStyle = `rgba(255,246,234,${0.16 + boost * 0.4})`;
   ctx.lineWidth = 5 + boost * 4;
   ctx.setLineDash([2, 18]);
   ctx.lineCap = 'round';
@@ -325,12 +436,10 @@ function directionRing(ctx, s, now) {
   ctx.restore();
 }
 
-function deck(ctx, s, now) {
+function deck(ctx, s) {
   const layers = Math.min(6, Math.ceil(s.drawPile / 15));
   for (let i = layers; i >= 0; i--) drawBack(ctx, DECK.x + i * 2.5, DECK.y - i * 2.5, CW, CH, { shadow: i === layers });
-  // Breathes a little when it's someone's turn to draw.
-  outlined(ctx, `${s.drawPile} left`, DECK.x, DECK.y + CH / 2 + 34, { size: 24, color: '#cfe8da', stroke: 'rgba(0,0,0,.5)', weight: 800 });
-  void now;
+  label(ctx, `${s.drawPile} left`, DECK.x, DECK.y + CH / 2 + 30, { size: 30, font: 'display', color: K_CREAM, stroke: K_INK, lw: 6 });
 }
 
 function discard(ctx, s, now) {
@@ -343,214 +452,152 @@ function discard(ctx, s, now) {
   });
 }
 
-function activeColor(ctx, s, now) {
+// The suit to match: a cream tag with the suit's icon, beside the pile.
+function activeColor(ctx, s) {
   const c = s.colors.find((k) => k.id === s.color);
   if (!c) return;
-  const y = PILE.y + CH / 2 + 34;
-  ctx.save();
-  ctx.fillStyle = darken(c.hex, 0.35);
-  roundRect(ctx, PILE.x - 70, y - 20, 140, 40, 20);
+  const x = PILE.x + CW / 2 + 30;
+  const y = PILE.y - 40;
+  slab(ctx, x, y, 130, 120, 18, K_CREAM, { lip: 5, stroke: K_INK, lw: 3 });
+  ctx.beginPath();
+  ctx.arc(x + 65, y + 44, 30, 0, Math.PI * 2);
+  ctx.fillStyle = c.hex;
   ctx.fill();
-  ctx.strokeStyle = c.hex;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.restore();
-  outlined(ctx, c.label.toUpperCase(), PILE.x, y + 1, { size: 22, color: lighten(c.hex, 0.35), stroke: INK, weight: 900 });
-  void now;
+  suitIcon(ctx, c.id, x + 65, y + 44, 36, K_CREAM);
+  label(ctx, c.label, x + 65, y + 96, { size: 26, font: 'display', color: K_INK });
+  label(ctx, 'to match', x + 65, y + 146, { size: 22, color: K_CREAM, stroke: K_INK, lw: 5 });
 }
 
-// A burning "+N" badge while a Draw stack waits for someone.
+// A storm cloud gathers over the draw pile while a Draw stack waits for someone; the running +N sits
+// in an ink badge beside it.
 function stack(ctx, s, now) {
   if (!s.pending) return;
-  const x = PILE.x + 128;
-  const y = PILE.y - 140;
+  const x = DECK.x - 10;
+  const y = DECK.y - CH / 2 - 40;
   const bump = Math.max(0, 1 - (now - stackBumpAt) / 500);
-  const k = 1 + 0.35 * easeBack(bump > 0 ? 1 - bump : 1) * bump + 0.04 * Math.sin(now / 130);
+  const k = 1 + 0.3 * bump + 0.03 * Math.sin(now / 200);
   const heat = Math.min(1, s.pending / 12);
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(k, k);
-  // Flames behind.
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2 + now / 600;
-    const r = 64 + 10 * Math.sin(now / 90 + i * 2) + heat * 18;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(a - 0.25) * 40, Math.sin(a - 0.25) * 40);
-    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    ctx.lineTo(Math.cos(a + 0.25) * 40, Math.sin(a + 0.25) * 40);
-    ctx.fillStyle = i % 2 ? '#ffd23f' : '#ff7a2f';
-    ctx.fill();
-  }
-  star(ctx, 0, 0, 58, '#e8484d', 0.78);
-  ctx.strokeStyle = INK;
+  ctx.scale(k * (0.8 + heat * 0.3), k * (0.8 + heat * 0.3));
+  ctx.fillStyle = '#4a4a5c';
+  ctx.strokeStyle = K_INK;
   ctx.lineWidth = 4;
-  ctx.stroke();
   ctx.beginPath();
-  ctx.arc(0, 0, 44, 0, Math.PI * 2);
-  ctx.fillStyle = darken('#e8484d', 0.25);
+  for (const [cx, cy, r] of [[-60, 8, 34], [-20, -18, 44], [30, -10, 40], [66, 10, 30], [0, 16, 38]]) {
+    ctx.moveTo(cx + r, cy);
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  }
   ctx.fill();
-  outlined(ctx, `+${s.pending}`, 0, 2, { size: s.pending >= 10 ? 40 : 48, color: CREAM, stroke: INK, weight: 900 });
+  ctx.fillStyle = 'rgba(255,255,255,.12)';
+  ctx.beginPath();
+  ctx.arc(-24, -28, 26, 0, Math.PI * 2);
+  ctx.fill();
+  // A flicker of lightning now and then.
+  if ((now / 90) % 17 < 1.2 || bump > 0.5) {
+    ctx.strokeStyle = K_CREAM;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(6, 30);
+    ctx.lineTo(-8, 62);
+    ctx.lineTo(8, 62);
+    ctx.lineTo(-6, 96);
+    ctx.stroke();
+  }
   ctx.restore();
-  if (Math.random() < 0.3 + heat * 0.5) fx.burst(x + rnd(-30, 30), y - 40, 1, { colors: ['#ffd23f', '#ff9f1c'], speed: [30, 90], angle: -Math.PI / 2, spread: 0.8, gravity: -120, life: [0.4, 0.9], size: [2, 4] });
+  const bx = x + 130;
+  const by = y - 10;
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.scale(k, k);
+  slab(ctx, -58, -36, 116, 72, 20, K_INK, { lip: 5, stroke: K_CREAM, lw: 3 });
+  label(ctx, `+${s.pending}`, 0, 2, { size: 46, font: 'display', color: K_CREAM, maxW: 100 });
+  ctx.restore();
+  label(ctx, 'to draw', bx, by + 56, { size: 22, color: K_CREAM, stroke: K_INK, lw: 5 });
 }
 
-// Each player: a fan of card backs (their hand) over a round crest with their initial.
-function seat(ctx, s, p, { x, y }, now) {
+// Each player: a plate with their pawn, name and card count, and a little fan of card backs
+// toward the table.
+function seat(ctx, s, p, { x, y, side }, now) {
+  const P = seated(p);
   const isTurn = s.turn === p.id;
   const won = s.winner === p.id;
-  const bob = isTurn ? -Math.abs(Math.sin(now / 260)) * 10 : 0;
-  ctx.save();
-  ctx.globalAlpha = p.connected ? 1 : 0.5;
-  if (s.winner && !won) ctx.globalAlpha *= 0.6;
-  if (isTurn || won) {
-    const grd = ctx.createRadialGradient(x, y - 30, 10, x, y - 30, 120);
-    grd.addColorStop(0, p.color + '99');
-    grd.addColorStop(1, p.color + '00');
-    ctx.fillStyle = grd;
-    ctx.fillRect(x - 130, y - 160, 260, 260);
-  }
-  // The hand.
   const n = Math.min(p.cards, 12);
-  const spread = Math.min(0.12, 1.1 / Math.max(1, n));
+  const spread = Math.min(0.2, 1.4 / Math.max(1, n));
+  const fy = side === 'top' ? y + PH / 2 + 34 : side === 'bottom' ? y - PH / 2 - 34 : y - PH / 2 - 30;
   for (let i = 0; i < n; i++) {
     const a = (i - (n - 1) / 2) * spread;
     ctx.save();
-    ctx.translate(x, y - 10 + bob);
-    ctx.rotate(a);
-    drawBack(ctx, 0, -70, 40, 57, { shadow: i === 0 });
+    ctx.translate(x, fy + (side === 'top' ? -20 : 20));
+    ctx.rotate(side === 'top' ? Math.PI + a : a);
+    drawBack(ctx, 0, -22, 36, 52, { shadow: i === 0 });
     ctx.restore();
   }
-  // The crest.
-  const cy = y + bob;
-  ctx.beginPath();
-  ctx.arc(x, cy, 30, 0, Math.PI * 2);
-  const grd = ctx.createRadialGradient(x - 10, cy - 12, 4, x, cy, 32);
-  grd.addColorStop(0, lighten(p.color, 0.3));
-  grd.addColorStop(1, darken(p.color, 0.2));
-  ctx.fillStyle = grd;
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = CREAM;
-  ctx.stroke();
-  outlined(ctx, String(p.cards), x, cy + 2, { size: 28, color: CREAM, stroke: INK, weight: 900 });
-  outlined(ctx, p.name, x, y + 52, { size: 22, color: won ? '#ffd23f' : isTurn ? '#ffffff' : '#e3efe8', stroke: 'rgba(0,0,0,.6)', weight: isTurn ? 900 : 700 });
-  if (won) {
-    // A little crown.
-    ctx.save();
-    ctx.translate(x, cy - 44);
-    ctx.beginPath();
-    ctx.moveTo(-20, 8);
-    ctx.lineTo(-22, -12);
-    ctx.lineTo(-10, -2);
-    ctx.lineTo(0, -16);
-    ctx.lineTo(10, -2);
-    ctx.lineTo(22, -12);
-    ctx.lineTo(20, 8);
-    ctx.closePath();
-    ctx.fillStyle = '#ffd23f';
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.restore();
-  }
-  ctx.restore();
+  const dim = !p.connected || (s.winner && !won);
+  const head = plate(ctx, x - PW / 2, y - PH / 2, PW, PH, P, { active: isTurn || won, dim, t: now / 1000 + x / 300, num: p.cards, won });
+  if (won) crown(ctx, head.x, head.y - 34);
 
-  // Down to one card: a speech bubble (gold if they called it, a worried red if not).
+  // Down to one card: a speech bubble ("Shed!" if they called it).
   if (p.cards === 1 && !s.winner) {
     const since = bubbles.get(p.id);
     const pop = since ? easeBack(clamp01((now - since) / 300)) : 1;
-    bubble(ctx, x + 46, y - 150, p.called ? 'Shed!' : 'one card…', p.called ? '#ffd23f' : '#ff8c8c', pop);
+    lookBubble(ctx, x + PW / 2 - 70, y - PH / 2 - 6, p.called ? 'Shed!' : 'one card…', { k: pop, fill: p.called ? K_CREAM : '#3a3340', ink: p.called ? K_INK : K_CREAM });
   }
 }
 
-function bubble(ctx, x, y, str, color, k) {
+function crown(ctx, x, y) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(k, k);
-  ctx.font = `900 20px system-ui, -apple-system, sans-serif`;
-  const w = ctx.measureText(str).width + 26;
-  ctx.fillStyle = CREAM;
-  roundRect(ctx, -w / 2, -20, w, 40, 14);
-  ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(-w / 2 + 14, 16);
-  ctx.lineTo(-w / 2 + 4, 32);
-  ctx.lineTo(-w / 2 + 28, 18);
+  ctx.moveTo(-20, 8);
+  ctx.lineTo(-22, -12);
+  ctx.lineTo(-10, -2);
+  ctx.lineTo(0, -16);
+  ctx.lineTo(10, -2);
+  ctx.lineTo(22, -12);
+  ctx.lineTo(20, 8);
+  ctx.closePath();
+  ctx.fillStyle = SEMANTIC.gold.mid;
   ctx.fill();
-  ctx.strokeStyle = INK;
+  ctx.strokeStyle = K_INK;
   ctx.lineWidth = 3;
-  roundRect(ctx, -w / 2, -20, w, 40, 14);
   ctx.stroke();
-  ctx.fillStyle = darken(color, 0.45);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(str, 0, 1);
   ctx.restore();
 }
 
-// Top left: whose turn, and the clock as a bar that drains.
+// Top middle of the table: whose turn, with the clock ring, and the last move under it.
 function turnPanel(ctx, s, now) {
-  const x = 70;
-  const y = 40;
-  const w = 600;
-  const h = 72;
-  ctx.save();
-  ctx.fillStyle = 'rgba(8,20,15,.72)';
-  roundRect(ctx, x, y, w, h, 18);
-  ctx.fill();
   const p = s.players.find((q) => q.id === s.turn);
+  const last = s.log.at(-1);
   if (p) {
-    ctx.beginPath();
-    ctx.arc(x + 40, y + h / 2, 18, 0, Math.PI * 2);
-    ctx.fillStyle = p.color;
-    ctx.fill();
-    ctx.strokeStyle = CREAM;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    const msg = s.choosing ? `${p.name} is picking a colour…` : s.pending ? `${p.name}: stack it or draw ${s.pending}` : `${p.name}'s turn`;
-    outlined(ctx, msg, x + 72, y + h / 2 + 1, { size: 32, color: '#ffffff', stroke: 'rgba(0,0,0,.4)', align: 'left', weight: 900 });
-    const frac = clamp01(s.left / 30);
-    ctx.fillStyle = 'rgba(255,255,255,.12)';
-    roundRect(ctx, x + 18, y + h - 10, w - 36, 5, 3);
-    ctx.fill();
-    ctx.fillStyle = s.left <= 5 ? (Math.floor(now / 250) % 2 ? '#ff6b5e' : '#ffd23f') : p.color;
-    roundRect(ctx, x + 18, y + h - 10, (w - 36) * frac, 5, 3);
-    ctx.fill();
-    outlined(ctx, `${Math.max(0, s.left)}`, x + w - 24, y + h / 2 + 1, { size: 30, color: s.left <= 5 ? '#ff8c8c' : '#cfe8da', stroke: 'rgba(0,0,0,.4)', align: 'right', weight: 900 });
+    const P = seated(p);
+    const msg = s.choosing ? `${P.name} picks a suit` : s.choosingSwap ? `${P.name} picks a swap` : s.pending ? `${P.name}: stack or draw` : `${P.name}\u2019s turn`;
+    turnPill(ctx, TABLE.x, TABLE.y - TABLE.ry + 64, P, msg, { left: s.left, limit: 30, t: now / 1000, sub: last ? plainLine(last) : null });
   } else if (s.winner) {
-    outlined(ctx, 'Game over', x + 30, y + h / 2 + 1, { size: 32, color: '#ffd23f', stroke: 'rgba(0,0,0,.4)', align: 'left' });
+    const w = s.players.find((q) => q.id === s.winner);
+    if (last) turnPill(ctx, TABLE.x, TABLE.y - TABLE.ry + 64, seated(w ?? s.players[0]), 'Out of cards!', { t: now / 1000 });
   }
-  ctx.restore();
 }
 
-// Right: the title and what just happened.
+const plainLine = (line) => String(line).replace(/ \(bot\)/g, '');
+
+// Top corners: the title, and which way play goes.
 function sidePanel(ctx, s, now) {
-  const { x, y, w } = PANEL;
-  const lines = [...s.log].reverse().slice(0, 6);
+  slab(ctx, 80, 40, 200, 78, 18, 'rgba(22,16,26,.9)', { lip: 5 });
+  label(ctx, 'Shed!', 180, 80, { size: 46, font: 'display', color: K_CREAM });
+  slab(ctx, 1290, 40, 230, 78, 18, 'rgba(22,16,26,.9)', { lip: 5 });
   ctx.save();
-  ctx.fillStyle = 'rgba(8,20,15,.72)';
-  roundRect(ctx, x, y, w, 140 + Math.max(1, lines.length) * 36, 22);
-  ctx.fill();
+  ctx.translate(1336, 79);
+  ctx.rotate((now / 1600) * s.dir);
+  ctx.strokeStyle = K_CREAM;
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 0, 18, 0.4, Math.PI * 2 - 0.4);
+  ctx.stroke();
   ctx.restore();
-  ctx.save();
-  ctx.translate(x + 30, y + 52);
-  ctx.rotate(-0.04);
-  outlined(ctx, 'SHED!', 0, 0, { size: 50, color: '#f2c14e', stroke: INK, font: SERIF, align: 'left', line: 7 });
-  ctx.restore();
-  pinwheel(ctx, x + w - 46, y + 50, 24, now / 1400);
-  outlined(ctx, 'empty your hand first', x + 32, y + 96, { size: 18, color: '#9fc4b2', stroke: 'rgba(0,0,0,0)', align: 'left', weight: 700, line: 0 });
-  lines.forEach((line, i) => {
-    ctx.save();
-    ctx.font = `${i === 0 ? 800 : 600} ${i === 0 ? 21 : 18}px system-ui, -apple-system, sans-serif`;
-    ctx.fillStyle = i === 0 ? '#ffffff' : '#9fc4b2';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    let str = line;
-    while (ctx.measureText(str).width > w - 60 && str.length > 4) str = str.slice(0, -2);
-    ctx.fillText(str === line ? str : `${str.trimEnd()}…`, x + 32, y + 146 + i * 36);
-    ctx.restore();
-  });
+  label(ctx, 'Play goes', 1372, 64, { size: 22, color: K_CREAM, align: 'left' });
+  label(ctx, s.dir > 0 ? 'clockwise' : 'anticlockwise', 1372, 94, { size: 22, color: K_CREAM, align: 'left', maxW: 136 });
 }
 
 // ---- Shows ------------------------------------------------------------------------------------
@@ -597,7 +644,7 @@ function drawStamps(ctx, now) {
     ctx.fillStyle = CREAM;
     ctx.fill();
     ctx.lineWidth = 6;
-    ctx.strokeStyle = INK;
+    ctx.strokeStyle = K_INK;
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(0, 0, 46, 0, Math.PI * 2);
@@ -619,13 +666,14 @@ function drawBanner(ctx, W, now) {
   const pop = easeBack(clamp01((now - banner.at) / 260));
   ctx.save();
   ctx.globalAlpha = t > 0.85 ? (1 - t) / 0.15 : 1;
-  ctx.translate(730, 160);
+  ctx.translate(TABLE.x, TABLE.y - 40);
   ctx.scale(pop, pop);
-  ctx.font = `900 54px ${SERIF}`;
-  const w = Math.max(360, ctx.measureText(banner.text).width + 90);
-  ribbon(ctx, 0, 0, w, 84, banner.color);
-  outlined(ctx, banner.text, 0, 2, { size: 54, color: CREAM, stroke: INK, font: SERIF, line: 8 });
-  if (banner.sub) outlined(ctx, banner.sub, 0, 74, { size: 26, color: '#ffffff', stroke: INK, weight: 800, line: 6 });
+  ctx.rotate(-0.04);
+  ctx.font = canvasFont('display', 60);
+  const w = Math.max(340, ctx.measureText(banner.text).width + 90);
+  slab(ctx, -w / 2, -46, w, 92, 22, banner.color, { lip: 7, stroke: K_CREAM, lw: 4 });
+  label(ctx, banner.text, 0, 2, { size: 60, font: 'display', color: K_CREAM, maxW: w - 40 });
+  if (banner.sub) label(ctx, banner.sub.replace(/ \(bot\)/g, ''), 0, 78, { size: 28, color: K_CREAM, stroke: K_INK, lw: 6 });
   ctx.restore();
   void W;
 }
@@ -633,17 +681,19 @@ function drawBanner(ctx, W, now) {
 function winner(ctx, s, W, now) {
   const p = s.players.find((q) => q.id === s.winner);
   if (!p || now < winAt) return;
+  const P = seated(p);
   const t = (now - winAt) / 1000;
   const k = easeBack(clamp01(t / 0.4));
-  if (Math.random() < 0.3) fx.burst(rnd(100, 1500), -20, 6, { colors: [...WILD, CREAM], kind: 'confetti', speed: [40, 160], angle: Math.PI / 2, spread: 1, life: [2.5, 4], size: [5, 9], gravity: 120, drag: 0.97 });
+  if (Math.random() < 0.3) fx.burst(rnd(100, 1500), -20, 6, { colors: [...WILD, CREAM, SEMANTIC.gold.hi], kind: 'confetti', speed: [40, 160], angle: Math.PI / 2, spread: 1, life: [2.5, 4], size: [5, 9], gravity: 120, drag: 0.97 });
   ctx.save();
-  ctx.translate(730, 175);
+  ctx.translate(TABLE.x, TABLE.y - 30);
   ctx.scale(k, k);
-  ctx.font = `900 64px ${SERIF}`;
-  const w = Math.max(460, ctx.measureText(`${p.name} wins!`).width + 120);
-  ribbon(ctx, 0, 0, w, 100, '#b07a12');
-  outlined(ctx, `${p.name} wins!`, 0, 3, { size: 64, color: CREAM, stroke: INK, font: SERIF, line: 9 });
-  outlined(ctx, 'Out of cards!', 0, 88, { size: 28, color: '#ffffff', stroke: INK, weight: 800, line: 6 });
+  const text = `${P.name} wins!`;
+  ctx.font = canvasFont('display', 70);
+  const w = Math.max(460, ctx.measureText(text).width + 120);
+  slab(ctx, -w / 2, -56, w, 112, 26, P.flood || P.color, { lip: 8, stroke: K_INK, lw: 5 });
+  label(ctx, text, 0, 4, { size: 70, font: 'display', color: K_INK, maxW: w - 40 });
+  label(ctx, 'Out of cards!', 0, 94, { size: 30, color: K_CREAM, stroke: K_INK, lw: 6 });
   ctx.restore();
   void W;
 }

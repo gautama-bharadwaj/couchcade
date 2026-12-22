@@ -14,11 +14,11 @@
 // Bots (lobby "Add bot") play from the bot section below, with small human-like delays.
 
 const ZONES = [
-  { id: 'reef', label: 'Coral Reef', short: 'Reef', hex: '#ff6f61' },
-  { id: 'kelp', label: 'Kelp Forest', short: 'Kelp', hex: '#3fbf6f' },
-  { id: 'wreck', label: 'Shipwreck', short: 'Wreck', hex: '#e0a840' },
-  { id: 'ice', label: 'Ice Caves', short: 'Ice', hex: '#5cc8ec' },
-  { id: 'abyss', label: 'The Abyss', short: 'Abyss', hex: '#a06bff' },
+  { id: 'reef', label: 'Coral Reef', short: 'Reef', hex: '#8c2747' },
+  { id: 'kelp', label: 'Kelp Forest', short: 'Kelp', hex: '#1f5c49' },
+  { id: 'wreck', label: 'Shipwreck', short: 'Wreck', hex: '#7d6218' },
+  { id: 'ice', label: 'Ice Caves', short: 'Ice', hex: '#4a5770' },
+  { id: 'abyss', label: 'The Abyss', short: 'Abyss', hex: '#663585' },
 ];
 const zoneById = new Map(ZONES.map((z) => [z.id, z]));
 
@@ -472,7 +472,7 @@ export default {
           breakdown: st.breakdown,
           leader: st.phase === 'final' ? leader() : null,
           players: order.map((id) => ({
-            id, name: name(id), color: players.get(id)?.color ?? '#888', connected: players.get(id)?.connected ?? false,
+            id, name: name(id), color: players.get(id)?.color ?? '#888', seat: players.get(id)?.colorIndex, bot: !!players.get(id)?.bot, connected: players.get(id)?.connected ?? false,
             hand: hands.get(id).length, total: totals.get(id), history: history.get(id), ready: st.ready.has(id),
             dives: Object.fromEntries(ZONES.map((z) => [z.id, dives.get(id)[z.id]])),
             scores: Object.fromEntries(ZONES.map((z) => [z.id, scoreDive(dives.get(id)[z.id])])),
@@ -481,7 +481,10 @@ export default {
       },
 
       playerView(id) {
-        return { status: '', screen: screenFor(id) };
+        const screen = screenFor(id);
+        // The new look: your move floods the phone in your colour; the other merchant waits in night blue.
+        if (order.includes(id) && st.phase === 'playing') screen.mode = current() === id ? 'turn' : 'wait';
+        return { status: '', screen };
       },
 
       waitingOn: () => (st.phase === 'playing' ? [current()] : []),

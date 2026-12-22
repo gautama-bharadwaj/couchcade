@@ -667,7 +667,7 @@ export default {
           log: st.log,
           winner: st.winner,
           players: order.map((id) => ({
-            id, name: name(id), color: players.get(id)?.color ?? '#888', connected: players.get(id)?.connected ?? false,
+            id, name: name(id), color: players.get(id)?.color ?? '#888', seat: players.get(id)?.colorIndex, bot: !!players.get(id)?.bot, connected: players.get(id)?.connected ?? false,
             cards: hands.get(id).length, alive: st.alive.has(id),
             place: st.alive.has(id) ? 0 : n - st.outOrder.indexOf(id),
           })),
@@ -675,7 +675,17 @@ export default {
       },
 
       playerView(id) {
-        return { status: '', screen: screenFor(id) };
+        const screen = screenFor(id);
+        // The new look: your move floods the phone in your colour; otherwise night blue.
+        if (hands.has(id) && !st.winner) {
+          const mine = current() === id && st.alive.has(id);
+          screen.mode = mine ? 'turn' : 'wait';
+          if (mine) {
+            screen.timer = { left: st.left, limit: st.phase === 'play' ? TURN_SECONDS : CHOICE_SECONDS };
+            if (screen.footer === `${st.left}s`) delete screen.footer;
+          }
+        }
+        return { status: '', screen };
       },
 
       waitingOn: () => (st.winner ? [] : [current()]),

@@ -138,3 +138,10 @@ body.k-wait .k-steprow, body:not(.k-turn) .k-steprow { background: rgba(255, 255
 @media (prefers-reduced-motion: reduce) {
   .k-act, .k-fan .k-card { transition: none; }
 }
+
+/* Card hands sit on a dark neutral tray inside the turn flood (and on the night screen), so suit
+   colours never sink into a player's colour. */
+body.k-turn #screen .hand, body.k-wait #screen .hand { background: #231c26; border-radius: 16px; padding: 10px; box-shadow: inset 0 0 0 2px rgba(255, 246, 234, .16); }
+body.k-turn #screen .htitle { color: var(--ink); }
+body.k-turn #screen .pcard.drawn:not(:disabled):not(.dim) { box-shadow: 0 0 0 3px #e0b24a; }
+body.k-turn #screen .pcard.drawn.sel { box-shadow: 0 0 0 3px #fff6ea, 0 8px 18px rgba(0,0,0,.5); }

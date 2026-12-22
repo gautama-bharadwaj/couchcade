@@ -10,6 +10,12 @@
 
 import { drawBack, drawFace, drawSlot, siteIcon } from '../../art/deepdive.js';
 import { CREAM, INK, SERIF, clamp01, darken, ease, easeBack, lighten, outlined, particles, ribbon, rng, roundRect } from '../../art/cards.js';
+import { INK as K_INK, CREAM as K_CREAM } from '../../kit/palette.js';
+import { slab, label, ringArc } from '../../kit/fx.js';
+import { drawPawn, drawMark } from '../../kit/pawn.js';
+import { waveBand, seated, plain } from './look.js';
+
+let wave = null; // the turn wave in progress
 
 const LEFT = 80;
 const COL_W = 288;
@@ -178,6 +184,11 @@ export default {
     drawFlights(ctx, now);
     fx.draw(ctx, dt);
     drawBanner(ctx, now);
+    // The turn wave in the diver's colour, a band over the sea, when the turn passes to a person.
+    const tp = s.phase === 'playing' ? s.players.find((p) => p.id === s.turn) : null;
+    if (tp && wave?.turn !== s.turn) wave = { turn: s.turn, at: tp.bot ? null : now, p: seated(tp) };
+    if (!tp) wave = null;
+    if (wave && wave.at != null && !waveBand(ctx, arena.w, 330, 280, now / 1000, wave.at / 1000, wave.p, { dur: 1.3 })) wave.at = null;
     if (s.phase !== 'playing') roundEnd(ctx, s, now);
   },
 };
@@ -264,8 +275,10 @@ function column(ctx, s, z, i, now) {
   ctx.restore();
 
   // Name, with the emblem.
-  siteIcon(ctx, z.id, x + 34, 182, 34, lighten(hex, 0.2), { t: now / 1000 + i });
-  outlined(ctx, z.label.toUpperCase(), x + 58, 183, { size: 22, color: lighten(hex, 0.45), stroke: INK, weight: 900, align: 'left', line: 5 });
+  // The site's sign: its deep colour with the icon and name in cream.
+  slab(ctx, x + 14, 160, COL_W - 28, 46, 23, hex, { lip: 4, stroke: lighten(hex, 0.35), lw: 2, cast: false });
+  siteIcon(ctx, z.id, x + 40, 183, 30, K_CREAM, { t: now / 1000 + i });
+  label(ctx, z.label, x + 62, 184, { size: 24, font: 'display', color: K_CREAM, align: 'left', maxW: COL_W - 90 });
 
   // The discard pile.
   const pile = s.piles[z.id];
@@ -320,14 +333,17 @@ function column(ctx, s, z, i, now) {
       ctx.save();
       ctx.translate(lx, SCORE_Y);
       ctx.scale(k, k);
-      const col = sc > 0 ? '#5be08a' : sc < 0 ? '#ff7a6e' : '#d8e4ec';
-      ctx.fillStyle = 'rgba(3,12,22,.8)';
-      roundRect(ctx, -46, -19, 92, 38, 19);
+      // Gains on cream, losses on ink; the ring and mark say whose dive it is.
+      const P = seated(p);
+      const gain = sc >= 0;
+      ctx.fillStyle = gain ? K_CREAM : K_INK;
+      roundRect(ctx, -52, -21, 104, 42, 21);
       ctx.fill();
-      ctx.strokeStyle = p.color;
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = P.color;
+      ctx.lineWidth = 4;
       ctx.stroke();
-      outlined(ctx, signed(sc), 0, 1, { size: 26, color: col, stroke: INK, weight: 900, line: 5 });
+      drawMark(ctx, P.mark, -32, 0, 9, P.color, gain ? K_INK : K_CREAM);
+      label(ctx, signed(sc), 10, 2, { size: 28, font: 'display', color: gain ? K_INK : K_CREAM, maxW: 64 });
       ctx.restore();
     }
   });
@@ -335,51 +351,40 @@ function column(ctx, s, z, i, now) {
 
 // A diver's name plate: crest, name, total, their hand as a fan of backs, and the turn clock.
 function plate(ctx, s, p, pi, now) {
+  const P = seated(p);
   const x = pi === 0 ? LEFT : 1600 - LEFT - PLATE_W;
-  const y = 44;
-  const h = 96;
-  const turn = s.turn === p.id;
+  const y = 40;
+  const h = 100;
+  const turn = s.turn === p.id && s.phase === 'playing';
   const won = s.phase === 'final' && s.leader === p.id;
+  const lit = turn || won;
   ctx.save();
   ctx.globalAlpha = p.connected ? 1 : 0.55;
-  if (turn || won) {
-    ctx.save();
-    ctx.shadowColor = p.color;
-    ctx.shadowBlur = 24 + Math.sin(now / 300) * 8;
-    ctx.fillStyle = p.color + '55';
-    roundRect(ctx, x, y, PLATE_W, h, 22);
-    ctx.fill();
-    ctx.restore();
-  }
-  ctx.fillStyle = 'rgba(3,14,26,.82)';
-  roundRect(ctx, x, y, PLATE_W, h, 22);
-  ctx.fill();
-  ctx.strokeStyle = turn ? p.color : 'rgba(246,236,210,.25)';
-  ctx.lineWidth = turn ? 4 : 2;
-  ctx.stroke();
+  slab(ctx, x, y + (lit ? -6 : 0), PLATE_W, h, 24, lit ? P.flood || P.color : 'rgba(3,14,26,.86)', { lip: 6, stroke: lit ? K_INK : P.color, lw: lit ? 4 : 3 });
+  const yy = y + (lit ? -6 : 0);
   const mirror = pi === 1;
-  const cx = mirror ? x + PLATE_W - 50 : x + 50;
-  // The crest: a diving helmet in the player's colour.
-  helmet(ctx, cx, y + h / 2, 30, p.color);
-  const tx = mirror ? cx - 46 : cx + 46;
+  const ink = lit ? K_INK : K_CREAM;
+  const cx = mirror ? x + PLATE_W - 52 : x + 52;
+  drawPawn(ctx, cx, yy + h - 8, 80, P, { t: now / 1000 + pi, pose: won ? 'cheer' : turn ? 'thinking' : 'idle', plate: true, shadow: false });
+  const tx = mirror ? cx - 52 : cx + 52;
   const align = mirror ? 'right' : 'left';
-  outlined(ctx, p.name, tx, y + 32, { size: 30, color: '#ffffff', stroke: INK, weight: 900, align, line: 5 });
-  const status = s.phase !== 'playing' ? (p.ready ? 'Ready' : '') : turn ? (s.step === 'play' ? 'Playing a card…' : 'Drawing…') : `${p.hand} cards in hand`;
-  outlined(ctx, status, tx, y + 68, { size: 19, color: turn ? lighten(p.color, 0.4) : '#a9c4d6', stroke: 'rgba(0,0,0,0)', weight: 700, align, line: 0 });
-  // The total.
-  const sx = mirror ? x + 60 : x + PLATE_W - 60;
-  outlined(ctx, String(p.total), sx, y + 42, { size: 40, color: won ? '#ffd23f' : CREAM, stroke: INK, font: SERIF, line: 6 });
-  outlined(ctx, 'TOTAL', sx, y + 76, { size: 13, color: '#a9c4d6', stroke: 'rgba(0,0,0,0)', weight: 800, line: 0 });
-  // The turn clock.
-  if (turn) {
-    const frac = clamp01(s.left / Math.max(s.limit, s.left));
-    ctx.fillStyle = 'rgba(255,255,255,.12)';
-    roundRect(ctx, x + 20, y + h - 10, PLATE_W - 40, 5, 3);
-    ctx.fill();
-    ctx.fillStyle = s.left <= 5 ? (Math.floor(now / 250) % 2 ? '#ff6b5e' : '#ffd23f') : p.color;
-    roundRect(ctx, x + 20, y + h - 10, (PLATE_W - 40) * frac, 5, 3);
-    ctx.fill();
-  }
+  drawMark(ctx, P.mark, mirror ? tx - 9 : tx + 9, yy + 34, 9, lit ? K_INK : P.color, lit ? null : K_INK);
+  label(ctx, P.name, mirror ? tx - 24 : tx + 24, yy + 35, { size: 32, font: 'display', color: ink, align, maxW: 190 });
+  const status = s.phase !== 'playing' ? (p.ready ? 'Ready' : '') : turn ? (s.step === 'play' ? 'Playing a card…' : 'Drawing a card…') : `${p.hand} cards in hand`;
+  label(ctx, status, tx, yy + 72, { size: 21, color: ink, align, alpha: lit ? 1 : 0.8 });
+  // The total on a cream token, with the turn clock ring round it.
+  const sx = mirror ? x + 58 : x + PLATE_W - 58;
+  const sy = yy + h / 2;
+  ctx.beginPath();
+  ctx.arc(sx, sy, 38, 0, Math.PI * 2);
+  ctx.fillStyle = K_CREAM;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = K_INK;
+  ctx.stroke();
+  if (turn) ringArc(ctx, sx, sy, 44, s.left / Math.max(s.limit, s.left), s.left <= 5 ? K_CREAM : K_INK, { lw: 6, track: 'rgba(0,0,0,.2)' });
+  label(ctx, String(p.total), sx, sy - 4, { size: 32, font: 'display', color: K_INK, maxW: 64 });
+  label(ctx, turn ? `${Math.max(0, s.left)}s` : 'pts', sx, sy + 22, { size: 15, color: K_INK });
   ctx.restore();
 }
 
@@ -420,16 +425,23 @@ function centre(ctx, s, now) {
   ctx.save();
   ctx.translate(735, 76);
   ctx.rotate(-0.03);
-  outlined(ctx, 'DIVE LOG', 0, 0, { size: 46, color: '#ffe08a', stroke: INK, font: SERIF, line: 7 });
+  label(ctx, 'Dive Log', 0, 0, { size: 48, font: 'display', color: K_CREAM, stroke: K_INK, lw: 8 });
   ctx.restore();
-  outlined(ctx, s.phase === 'playing' ? `Round ${s.round} of ${s.rounds}` : s.phase === 'final' ? 'Final round' : `Round ${s.round} done`, 735, 120, { size: 20, color: '#bfe3f2', stroke: 'rgba(0,0,0,.5)', weight: 800, line: 4 });
+  label(ctx, s.phase === 'playing' ? `Round ${s.round} of ${s.rounds}` : s.phase === 'final' ? 'Final round' : `Round ${s.round} done`, 735, 120, { size: 22, color: K_CREAM, stroke: K_INK, lw: 5 });
   // The sea: a stack of backs that gets thinner.
   const layers = Math.min(6, Math.ceil(s.deck / 8));
   const low = s.deck <= 5 && s.phase === 'playing';
   const bob = Math.sin(now / 700) * 3;
   for (let i = layers; i >= 0; i--) drawBack(ctx, DECK.x + i * 2, DECK.y - i * 2 + bob, 60, 84, { shadow: i === layers });
-  outlined(ctx, `${s.deck}`, DECK.x + 72, DECK.y - 8, { size: 32, color: low ? (Math.floor(now / 400) % 2 ? '#ff8c7e' : '#ffd23f') : CREAM, stroke: INK, weight: 900, line: 5 });
-  outlined(ctx, 'in the sea', DECK.x + 72, DECK.y + 20, { size: 15, color: '#a9c4d6', stroke: 'rgba(0,0,0,0)', weight: 700, line: 0 });
+  if (low) {
+    const k = 1 + 0.08 * Math.abs(Math.sin(now / 300));
+    ctx.beginPath();
+    ctx.arc(DECK.x + 74, DECK.y - 8, 26 * k, 0, Math.PI * 2);
+    ctx.fillStyle = K_INK;
+    ctx.fill();
+  }
+  label(ctx, `${s.deck}`, DECK.x + 74, DECK.y - 6, { size: 36, font: 'display', color: K_CREAM, stroke: low ? null : K_INK, lw: 6 });
+  label(ctx, 'in the sea', DECK.x + 74, DECK.y + 26, { size: 17, color: K_CREAM, stroke: K_INK, lw: 4 });
 }
 
 // ---- Shows ----------------------------------------------------------------------------------

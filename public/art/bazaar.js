@@ -7,12 +7,13 @@
 import { CREAM, INK, SERIF, SANS, cardBody, darken, lighten, outlined, roundRect, star } from './cards.js';
 
 export const GOOD_COLORS = {
-  saffron: '#d9542b',
-  pearl: '#7f97bf',
-  indigo: '#3a46a8',
-  silk: '#c23a7c',
-  tea: '#3f8a3a',
-  pepper: '#7a5230',
+  // Deep tones (kit SEMANTIC suits), so no good looks like a player colour.
+  saffron: '#8c2747', // wine
+  pearl: '#4a5770', // slate
+  indigo: '#27498c', // tide
+  silk: '#663585', // plum
+  tea: '#1f5c49', // moss
+  pepper: '#7d6218', // brass
   cart: '#c99a52',
 };
 export const GOOD_LABELS = { saffron: 'Saffron', pearl: 'Pearls', indigo: 'Indigo', silk: 'Silk', tea: 'Tea', pepper: 'Pepper', cart: 'Cart' };
@@ -437,8 +438,8 @@ export function drawBonus(g, x, y, r, size, value = null) {
   oct(g, r * 0.06, r * 0.12, r);
   g.fill();
   const grd = g.createRadialGradient(-r * 0.3, -r * 0.4, r * 0.1, 0, 0, r);
-  grd.addColorStop(0, '#c79bf0');
-  grd.addColorStop(1, '#4b2378');
+  grd.addColorStop(0, '#9a6db0');
+  grd.addColorStop(1, '#3a1a4a');
   oct(g, 0, 0, r);
   g.fillStyle = grd;
   g.fill();

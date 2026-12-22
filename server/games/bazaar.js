@@ -564,7 +564,7 @@ export default {
           winner: st.winner,
           trophiesToWin: TROPHIES_TO_WIN,
           players: order.map((id) => ({
-            id, name: name(id), color: color(id), connected: players.get(id)?.connected ?? false,
+            id, name: name(id), color: color(id), seat: players.get(id)?.colorIndex, bot: !!players.get(id)?.bot, connected: players.get(id)?.connected ?? false,
             hand: R.hands.get(id).length, carts: R.carts.get(id).length, coins: coinsOf(id),
             bonus: R.earned.get(id).bonus.map((b) => b.size), trophies: trophies.get(id), ready: st.ready.has(id),
           })),
@@ -572,7 +572,10 @@ export default {
       },
 
       playerView(id) {
-        return { status: '', screen: screenFor(id) };
+        const screen = screenFor(id);
+        // The new look: your move floods the phone in your colour; the other merchant waits in night blue.
+        if (order.includes(id) && st.phase === 'play') screen.mode = current() === id ? 'turn' : 'wait';
+        return { status: '', screen };
       },
 
       waitingOn: () => (st.phase === 'play' ? [current()] : []),

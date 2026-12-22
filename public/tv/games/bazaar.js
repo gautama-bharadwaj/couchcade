@@ -10,6 +10,12 @@
 
 import { GOOD_COLORS, GOOD_LABELS, GOLD, drawBack, drawBonus, drawCart, drawCoin, drawFace, drawGood, drawTrophy } from '../../art/bazaar.js';
 import { CREAM, INK, SERIF, clamp01, darken, ease, easeBack, lighten, outlined, particles, ribbon, rng, roundRect } from '../../art/cards.js';
+import { INK as K_INK, CREAM as K_CREAM } from '../../kit/palette.js';
+import { slab, label } from '../../kit/fx.js';
+import { turnPill, waveBand, seated, panel } from './look.js';
+import { drawPawn, drawMark } from '../../kit/pawn.js';
+
+let wave = null; // the turn wave in progress
 
 const CW = 156;
 const CH = 222;
@@ -198,6 +204,11 @@ export default {
     drawFlights(ctx, now);
     fx.draw(ctx, dt);
     drawBanner(ctx, now);
+    // The turn wave in the merchant's colour, across the market, when the turn passes to a person.
+    const tp = s.phase === 'play' ? s.players.find((p) => p.id === s.turn) : null;
+    if (tp && wave?.turn !== s.turn) wave = { turn: s.turn, at: tp.bot ? null : now, p: seated(tp) };
+    if (!tp) wave = null;
+    if (wave && wave.at != null && !waveBand(ctx, W, 200, 300, now / 1000, wave.at / 1000, wave.p, { dur: 1.3 })) wave.at = null;
     if (s.phase !== 'play' && s.summary) ledger(ctx, s, now);
     if (s.phase === 'over') champion(ctx, s, now);
   },
@@ -242,7 +253,7 @@ function background(ctx, W, H) {
     // An awning along the very top.
     for (let i = 0; i < 17; i++) {
       const x = i * 100 - 20;
-      g.fillStyle = i % 2 ? '#e9dcc0' : '#b8323a';
+      g.fillStyle = i % 2 ? '#e9dcc0' : '#7a1f3d'; // wine, not a player colour
       g.beginPath();
       g.moveTo(x, 0);
       g.lineTo(x + 100, 0);
@@ -297,52 +308,22 @@ function rug(g, x, y, w, h) {
 
 // Top: whose turn (and the clock) on the left, the title and round on the right.
 function header(ctx, s, now) {
-  const x = 80;
-  const y = 50;
-  const w = 720;
-  const h = 86;
-  ctx.save();
-  ctx.fillStyle = 'rgba(26,10,8,.78)';
-  roundRect(ctx, x, y, w, h, 18);
-  ctx.fill();
   const p = s.players.find((q) => q.id === s.turn);
   if (p && s.phase === 'play') {
-    ctx.beginPath();
-    ctx.arc(x + 40, y + 34, 18, 0, Math.PI * 2);
-    ctx.fillStyle = p.color;
-    ctx.fill();
-    ctx.strokeStyle = CREAM;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    outlined(ctx, `${p.name}'s turn`, x + 72, y + 34, { size: 32, color: '#ffffff', stroke: 'rgba(0,0,0,.4)', align: 'left', weight: 900 });
-    const line = s.log.at(-1) ?? '';
-    ctx.font = '600 19px system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = '#e9c9a8';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(fit(ctx, line, w - 140), x + 72, y + 64);
-    const frac = clamp01(s.left / (s.limit || 60));
-    ctx.fillStyle = 'rgba(255,255,255,.12)';
-    roundRect(ctx, x + 18, y + h - 8, w - 36, 4, 2);
-    ctx.fill();
-    ctx.fillStyle = s.left <= 5 ? (Math.floor(now / 250) % 2 ? '#ff6b5e' : '#ffd23f') : p.color;
-    roundRect(ctx, x + 18, y + h - 8, (w - 36) * frac, 4, 2);
-    ctx.fill();
-    outlined(ctx, `${Math.max(0, s.left)}`, x + w - 24, y + 36, { size: 30, color: s.left <= 5 ? '#ff8c8c' : '#e9c9a8', stroke: 'rgba(0,0,0,.4)', align: 'right', weight: 900 });
+    const P = seated(p);
+    const line = (s.log.at(-1) ?? '').replace(/ \(bot\)/g, '');
+    // The clock shows only in the last 15 s, so the room isn't staring at it.
+    turnPill(ctx, 440, 84, P, `${P.name}\u2019s turn`, { left: s.left <= 15 ? s.left : null, limit: 15, t: now / 1000, sub: line || null, w: 520 });
   } else {
-    outlined(ctx, s.phase === 'over' ? 'The bazaar is closed' : `End of round ${s.summary?.round ?? s.round}`, x + 30, y + h / 2, { size: 32, color: GOLD, stroke: 'rgba(0,0,0,.4)', align: 'left' });
+    panel(ctx, 180, 50, 520, 70);
+    label(ctx, s.phase === 'over' ? 'The bazaar is closed' : `End of round ${s.summary?.round ?? s.round}`, 440, 86, { size: 34, font: 'display', color: K_CREAM });
   }
-  ctx.restore();
-
-  ctx.save();
-  ctx.translate(1520, 92);
-  ctx.rotate(-0.03);
-  outlined(ctx, 'BAZAAR', -96, -6, { size: 62, color: GOLD, stroke: INK, font: SERIF, align: 'right', line: 8 });
-  ctx.restore();
-  drawCart(ctx, 1470, 80, 70, { blink: Math.floor(now / 3000) % 4 === 0 && now % 3000 < 160 });
+  panel(ctx, 1150, 40, 370, 136);
+  label(ctx, 'Bazaar', 1300, 82, { size: 50, font: 'display', color: K_CREAM });
+  drawCart(ctx, 1460, 80, 62, { blink: Math.floor(now / 3000) % 4 === 0 && now % 3000 < 160 });
   const empty = Object.values(s.tokens).filter((t) => !t.length).length;
-  outlined(ctx, `Round ${s.round} · first to ${s.trophiesToWin} trophies`, 1520, 136, { size: 20, color: '#e9c9a8', stroke: 'rgba(0,0,0,.5)', align: 'right', weight: 700 });
-  outlined(ctx, `Sold out: ${empty} of 3 ends the round`, 1520, 162, { size: 18, color: empty >= 2 ? '#ffb38a' : '#c9a98a', stroke: 'rgba(0,0,0,.5)', align: 'right', weight: 700 });
+  label(ctx, `Round ${s.round} · first to ${s.trophiesToWin} trophies`, 1335, 126, { size: 20, color: K_CREAM, maxW: 340 });
+  label(ctx, `Sold out: ${empty} of 3 ends the round`, 1335, 154, { size: 20, color: empty >= 2 ? K_CREAM : 'rgba(255,246,234,.72)', weight: empty >= 2 ? 700 : 400, maxW: 340 });
 }
 
 function fit(ctx, str, w) {
@@ -417,7 +398,7 @@ function tray(ctx, s, now) {
       ctx.arc(x, STACK_Y, COIN_R, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-      outlined(ctx, 'sold out', x, STACK_Y + 46, { size: 16, color: '#ffb38a', stroke: 'rgba(0,0,0,.5)', weight: 800 });
+      outlined(ctx, 'sold out', x, STACK_Y + 46, { size: 16, color: K_CREAM, stroke: 'rgba(0,0,0,.5)', weight: 800 });
     }
     for (let k = coins.length - 1; k >= 0; k--) drawCoin(ctx, x, STACK_Y + k * COIN_STEP, k === 0 ? COIN_R : COIN_R * 0.86, coins[k], col);
     void now;
@@ -453,26 +434,17 @@ function seat(ctx, s, p, b, now, dt) {
   ctx.fillStyle = 'rgba(26,10,8,.88)';
   roundRect(ctx, b.x, b.y, b.w, b.h, 22);
   ctx.fill();
-  ctx.strokeStyle = isTurn ? p.color : 'rgba(233,220,192,.25)';
-  ctx.lineWidth = isTurn ? 4 : 2;
+  ctx.strokeStyle = isTurn || won ? p.color : 'rgba(233,220,192,.25)';
+  ctx.lineWidth = isTurn || won ? 6 : 2;
   ctx.stroke();
 
-  // Crest.
-  const cx = b.x + 56;
-  const cy = b.y + 52;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 32, 0, Math.PI * 2);
-  const grd = ctx.createRadialGradient(cx - 10, cy - 12, 4, cx, cy, 34);
-  grd.addColorStop(0, lighten(p.color, 0.3));
-  grd.addColorStop(1, darken(p.color, 0.2));
-  ctx.fillStyle = grd;
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = CREAM;
-  ctx.stroke();
-  outlined(ctx, (p.name[0] ?? '?').toUpperCase(), cx, cy + 2, { size: 30, color: CREAM, stroke: INK, font: SERIF });
-  ctx.font = '900 26px system-ui, -apple-system, sans-serif';
-  outlined(ctx, fit(ctx, p.name, 150), cx, b.y + 112, { size: 22, color: isTurn ? '#ffffff' : '#e9dcc0', stroke: 'rgba(0,0,0,.6)', weight: isTurn ? 900 : 700 });
+  // The merchant: pawn on a stand under a striped awning in their colour, with mark and name.
+  const P = seated(p);
+  const cx = b.x + 62;
+  awning(ctx, b.x + 6, b.y - 26, 112, P);
+  drawPawn(ctx, cx, b.y + 98, 78, P, { t: now / 1000 + b.x, pose: won || isTurn ? 'cheer' : 'idle', plate: true, shadow: false });
+  drawMark(ctx, P.mark, b.x + 22, b.y + 120, 8, P.color, K_INK);
+  label(ctx, P.name, b.x + 34, b.y + 121, { size: 22, font: 'display', color: K_CREAM, align: 'left', maxW: 100 });
 
   // Hand: a fan of card backs.
   const hx = b.x + 175;
@@ -485,7 +457,7 @@ function seat(ctx, s, p, b, now, dt) {
     drawBack(ctx, 0, -34, 42, 60, { shadow: i === 0 });
     ctx.restore();
   }
-  outlined(ctx, `${p.hand}/7`, hx, b.y + 124, { size: 20, color: p.hand >= 7 ? '#ffb38a' : '#e9dcc0', stroke: 'rgba(0,0,0,.6)', weight: 800 });
+  outlined(ctx, `${p.hand}/7`, hx, b.y + 124, { size: 20, color: p.hand >= 7 ? K_CREAM : '#e9dcc0', stroke: 'rgba(0,0,0,.6)', weight: 800 });
 
   // Carts.
   const kx = b.x + 280;
@@ -501,12 +473,35 @@ function seat(ctx, s, p, b, now, dt) {
   const bx = b.x + 470;
   if (p.bonus.length) {
     p.bonus.slice(0, 6).forEach((size, i) => drawBonus(ctx, bx + (i % 3) * 30, b.y + 52 + Math.floor(i / 3) * 34, 16, size));
-  } else outlined(ctx, '—', bx + 30, b.y + 60, { size: 22, color: '#7a6688', stroke: 'rgba(0,0,0,0)', line: 0 });
-  outlined(ctx, 'bonus', bx + 30, b.y + 124, { size: 18, color: '#e2c9f5', stroke: 'rgba(0,0,0,.6)', weight: 700 });
+  } else outlined(ctx, '—', bx + 30, b.y + 60, { size: 22, color: '#8c7f86', stroke: 'rgba(0,0,0,0)', line: 0 });
+  outlined(ctx, 'bonus', bx + 30, b.y + 124, { size: 18, color: '#e9c9a8', stroke: 'rgba(0,0,0,.6)', weight: 700 });
 
   // Trophies.
   for (let i = 0; i < (s.trophiesToWin ?? 2); i++) drawTrophy(ctx, b.x + b.w - 34, b.y + 40 + i * 52, 20, i < p.trophies);
   ctx.restore();
+}
+
+function awning(ctx, x, y, w, P) {
+  const h = 30;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  for (let i = 0; i < 8; i++) {
+    ctx.fillStyle = i % 2 ? K_CREAM : P.color;
+    ctx.fillRect(x + (i * w) / 8, y, w / 8 + 1, h);
+  }
+  ctx.restore();
+  // Scalloped edge.
+  for (let i = 0; i < 8; i++) {
+    ctx.beginPath();
+    ctx.arc(x + (i + 0.5) * (w / 8), y + h, w / 16, 0, Math.PI);
+    ctx.fillStyle = i % 2 ? K_CREAM : P.color;
+    ctx.fill();
+  }
+  ctx.strokeStyle = K_INK;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, h);
 }
 
 // ---- Shows ------------------------------------------------------------------------------------

@@ -17,10 +17,10 @@
 // numbers at face value, Skip / Reverse / +2 / Swap 10, Wild and Storm +4 25.
 
 const COLORS = [
-  { id: 'sun', label: 'Sun', hex: '#d9a21b' },
-  { id: 'leaf', label: 'Leaf', hex: '#1d9b8f' },
-  { id: 'ember', label: 'Ember', hex: '#e8694a' },
-  { id: 'moon', label: 'Moon', hex: '#8a4fb8' },
+  { id: 'sun', label: 'Sun', hex: '#8a6512' },
+  { id: 'leaf', label: 'Leaf', hex: '#1f5f4a' },
+  { id: 'ember', label: 'Ember', hex: '#8c2440' },
+  { id: 'moon', label: 'Moon', hex: '#5e2f7a' },
 ];
 const colorById = new Map(COLORS.map((c) => [c.id, c]));
 
@@ -471,14 +471,32 @@ export default {
           lastPlayed: st.lastPlayed,
           winner: st.winner,
           players: order.map((id) => ({
-            id, name: name(id), color: players.get(id)?.color ?? '#888', connected: players.get(id)?.connected ?? false,
+            id, name: name(id), color: players.get(id)?.color ?? '#888', seat: players.get(id)?.colorIndex, bot: !!players.get(id)?.bot, connected: players.get(id)?.connected ?? false,
             cards: hands.get(id).length, called: st.called.has(id),
           })),
         };
       },
 
       playerView(id) {
-        return { status: '', screen: screenFor(id) };
+        const screen = screenFor(id);
+        if (hands.has(id) && !st.winner) {
+          // The new look: your turn floods the phone in your colour, otherwise night blue with
+          // how many turns until yours.
+          const mine = current() === id;
+          screen.mode = mine ? 'turn' : 'wait';
+          if (mine) {
+            screen.timer = { left: st.left, limit: TURN_SECONDS };
+            if (screen.footer === `${st.left}s`) delete screen.footer;
+          }
+          else {
+            const n = order.length;
+            const i = order.indexOf(current());
+            const j = order.indexOf(id);
+            const steps = ((((j - i) * st.dir) % n) + n) % n;
+            screen.footer = steps === 1 ? 'You\u2019re up next: get ready' : `You\u2019re up in ${steps}`;
+          }
+        }
+        return { status: '', screen };
       },
 
       waitingOn: () => (st.winner ? [] : [current()]),

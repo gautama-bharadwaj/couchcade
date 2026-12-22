@@ -8,11 +8,11 @@ import { CREAM, INK, SERIF, cardBody, darken, lighten, outlined, rng, roundRect,
 
 /** The five dive sites. Keep in step with ZONES in server/games/deepdive.js. */
 export const SITES = {
-  reef: { label: 'Coral Reef', hex: '#ff6f61' },
-  kelp: { label: 'Kelp Forest', hex: '#3fbf6f' },
-  wreck: { label: 'Shipwreck', hex: '#e0a840' },
-  ice: { label: 'Ice Caves', hex: '#5cc8ec' },
-  abyss: { label: 'The Abyss', hex: '#a06bff' },
+  reef: { label: 'Coral Reef', hex: '#8c2747' },
+  kelp: { label: 'Kelp Forest', hex: '#1f5c49' },
+  wreck: { label: 'Shipwreck', hex: '#7d6218' },
+  ice: { label: 'Ice Caves', hex: '#4a5770' },
+  abyss: { label: 'The Abyss', hex: '#663585' },
 };
 const hexOf = (zone, hex) => hex ?? SITES[zone]?.hex ?? '#7a8aa0';
 
