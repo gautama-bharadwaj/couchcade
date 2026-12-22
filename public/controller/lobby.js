@@ -25,6 +25,8 @@ let browseTab = null; // a guest's own open tab (the host's follows the pick)
 let tilesFor = ''; // which tab the tile grid was built for
 const tiles = new Map();
 let lastStartKey = '';
+let sheetId = null; // the game whose details sheet is open (guests), or null
+let cur = null; // the latest { phase, me, cmd }, for the sheet's buttons
 
 function canvasOf(w, h, cls) {
   const c = el('canvas', cls);
@@ -77,6 +79,7 @@ function animatePawn() {
 
 // --- Lobby ---------------------------------------------------------------------------
 export function renderPhoneLobby({ phase, me, cmd }) {
+  cur = { phase, me, cmd };
   const isHost = phase.hostId === me.id;
   const mine = phase.players.find((p) => p.id === me.id) ?? me;
   const self = withSeat({ ...mine, host: isHost });
@@ -111,7 +114,7 @@ export function renderPhoneLobby({ phase, me, cmd }) {
     drawCover(ctx, sel.id, 64, 64, 0.6, { radius: 12, scene: false });
     const txt = el('div', 'txt');
     txt.append(el('small', '', isHost ? 'Your pick' : `${host?.name ?? 'The host'} is looking at`), el('b', '', sel.title), el('span', '', `${playerRange(sel)} players · ${fitText(sel, n)}`));
-    next.append(c, txt);
+    next.append(c, txt, el('p', 'desc', sel.description));
     if (!isHost) {
       const wanted = phase.wants?.[me.id] === sel.id;
       const b = el('button', `want${wanted ? ' on' : ''}`, wanted ? '✓ I want this' : 'I want this');
@@ -182,7 +185,7 @@ function renderShelf({ phase, cmd, isHost, me, n }) {
       const t = el('div', 't', g.title);
       const m = el('div', 'm');
       b.append(c, pins, t, m);
-      b.addEventListener('click', () => (b.dataset.host === '1' ? cmd({ t: 'select', gameId: g.id }) : cmd({ t: 'want', gameId: g.id })));
+      b.addEventListener('click', () => (b.dataset.host === '1' ? cur.cmd({ t: 'select', gameId: g.id }) : openSheet(g.id)));
       list.append(b);
       tiles.set(g.id, { b, pins, m });
     }
@@ -198,7 +201,62 @@ function renderShelf({ phase, cmd, isHost, me, n }) {
     tile.pins.textContent = '';
     for (const p of phase.players.filter((q) => phase.wants?.[q.id] === id)) tile.pins.append(pin(p));
   }
-  $('lbShelfHint').textContent = isHost ? 'Tap a game to show it on the TV.' : 'Tap a game you’d like to play. Your pin shows on the TV.';
+  $('lbShelfHint').textContent = isHost ? 'Tap a game to show it on the TV.' : 'Tap a game to read about it. “I want this” pins it on the TV.';
+  if (isHost) sheetId = null;
+  renderSheet();
+}
+
+// --- Game details sheet (guests): cover, players, description, I want this ----------------
+document.getElementById('gameSheet')?.addEventListener('click', (e) => {
+  if (e.target.id === 'gameSheet') {
+    sheetId = null; // a tap on the dimmed backdrop closes it
+    renderSheet();
+  }
+});
+
+function openSheet(id) {
+  sheetId = id;
+  renderSheet();
+}
+
+function renderSheet() {
+  const box = $('gameSheet');
+  const g = sheetId && cur?.phase.games.find((x) => x.id === sheetId);
+  if (!g) {
+    box.classList.remove('show');
+    return;
+  }
+  const { phase, me, cmd } = cur;
+  const n = here(phase).length;
+  box.classList.add('show');
+  const card = box.querySelector('.card');
+  if (card.dataset.game !== g.id) {
+    card.dataset.game = g.id;
+    card.textContent = '';
+    const [c, ctx] = canvasOf(300, 170, 'cover');
+    drawCover(ctx, g.id, 300, 170, 0.6, { radius: 16, scene: true });
+    card.append(c, el('h2', '', g.title), el('div', 'meta'), el('p', '', g.description), el('div', 'who'));
+    const row = el('div', 'row');
+    const close = el('button', 'close', 'Close');
+    close.addEventListener('click', () => {
+      sheetId = null;
+      renderSheet();
+    });
+    const want = el('button', 'want');
+    want.addEventListener('click', () => cur.cmd({ t: 'want', gameId: sheetId }));
+    row.append(close, want);
+    card.append(row);
+  }
+  card.querySelector('.meta').textContent = `${playerRange(g)} players · ${fitText(g, n)}${g.id === phase.gameId ? ' · on the TV now' : ''}`;
+  const who = card.querySelector('.who');
+  who.textContent = '';
+  const fans = phase.players.filter((p) => phase.wants?.[p.id] === g.id);
+  for (const p of fans) who.append(pin(p));
+  if (fans.length) who.append(el('span', '', ` ${fans.map((p) => p.name).join(', ')} ${fans.length === 1 ? 'wants' : 'want'} this`));
+  const wanted = phase.wants?.[me.id] === g.id;
+  const want = card.querySelector('.want');
+  want.textContent = wanted ? '✓ I want this' : 'I want this';
+  want.classList.toggle('on', wanted);
 }
 
 function renderWhoPlays({ phase, cmd, isHost, n, sel }) {

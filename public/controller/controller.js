@@ -216,6 +216,7 @@ function render() {
   if (phase.phase !== 'playing' || phase.intro) $('rulesSheet').classList.remove('show');
 
   renderCountdown({ phase, me, cmd });
+  if (phase.phase !== 'lobby') $('gameSheet').classList.remove('show');
   if (phase.phase === 'lobby') {
     show('lobby');
     renderPhoneLobby({ phase, me, cmd });
