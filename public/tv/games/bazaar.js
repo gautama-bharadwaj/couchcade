@@ -1,32 +1,34 @@
-// Bazaar TV: the market. Five cards on a rug in the middle with the deck beside them, the coin
-// stacks of each good on a brass tray below (top coin first, so everyone sees what a sale pays),
-// the bonus-coin pouches, and the two merchants along the bottom: their hand size, carts, coins,
-// bonus coins and trophies. Hands stay on the phones. Rules are in server/games/bazaar.js; the cards
+// Bazaar TV: a spice market at dusk. Each merchant has a stall down one side (awning in their
+// colour, pawn, coins, hand size, carts and trophies), and the market rug lies between them: the
+// deck and five cards, with the brass coin tray below (top coin first, so everyone sees what a sale
+// pays) and the bonus-coin pouches. A garland with lanterns hangs along the top; the active
+// merchant's lanterns burn brighter. Hands stay on the phones. Rules are in server/games/bazaar.js; the cards
 // and coins are drawn by public/art/bazaar.js.
 //
 // Moves get a little show: taken cards fly to the merchant, new cards deal in from the deck, swaps
 // fly both ways, sold cards fly off and their coins (and any bonus coin) fly to the seller, and
 // each round ends with a ledger of who earned what.
 
-import { GOOD_COLORS, GOOD_LABELS, GOLD, drawBack, drawBonus, drawCart, drawCoin, drawFace, drawGood, drawTrophy } from '../../art/bazaar.js';
+import { GOOD_COLORS, GOOD_LABELS, GOLD, drawBack, drawBonus, drawCart, drawCoin, drawFace, drawTrophy } from '../../art/bazaar.js';
 import { CREAM, INK, SERIF, clamp01, darken, ease, easeBack, lighten, outlined, particles, ribbon, rng, roundRect } from '../../art/cards.js';
 import { INK as K_INK, CREAM as K_CREAM } from '../../kit/palette.js';
-import { slab, label } from '../../kit/fx.js';
+import { slab, label, textW } from '../../kit/fx.js';
 import { turnPill, waveBand, seated, panel } from './look.js';
 import { drawPawn, drawMark } from '../../kit/pawn.js';
 
 let wave = null; // the turn wave in progress
 
-const CW = 156;
-const CH = 222;
-const DECK = { x: 330, y: 320 };
-const slotPos = (i) => ({ x: 600 + i * 184, y: 320 });
-const STACK_X = (i) => 250 + i * 140;
-const STACK_Y = 532;
-const COIN_R = 26;
-const COIN_STEP = 15;
-const POUCH = { 3: { x: 1110, y: 590 }, 4: { x: 1250, y: 590 }, 5: { x: 1390, y: 590 } };
-const SEATS = [{ x: 80, y: 712, w: 610, h: 140 }, { x: 910, y: 712, w: 610, h: 140 }];
+const CW = 128;
+const CH = 182;
+const RUG = { x: 342, y: 150, w: 916, h: 372 };
+const DECK = { x: 440, y: 346 };
+const slotPos = (i) => ({ x: 594 + i * 144, y: 346 });
+const STACK_X = (i) => 420 + i * 108;
+const STACK_Y = 628;
+const COIN_R = 30;
+const COIN_STEP = 5;
+const POUCH = { 3: { x: 1052, y: 618 }, 4: { x: 1124, y: 618 }, 5: { x: 1196, y: 618 } };
+const SEATS = [{ x: 46, y: 160, w: 260, h: 690 }, { x: 1294, y: 160, w: 260, h: 690 }];
 const GOOD_ORDER = ['saffron', 'pearl', 'indigo', 'silk', 'tea', 'pepper'];
 
 // ---- Effects state (TV-local) -------------------------------------------------------------
@@ -46,11 +48,11 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const seatOf = (s, id) => SEATS[Math.max(0, s.players.findIndex((p) => p.id === id))];
 const seatCard = (s, id) => {
   const b = seatOf(s, id);
-  return { x: b.x + 175, y: b.y + 90 };
+  return { x: b.x + b.w / 2, y: b.y + 420 };
 };
 const seatCoin = (s, id) => {
   const b = seatOf(s, id);
-  return { x: b.x + 395, y: b.y + 96 };
+  return { x: b.x + 92, y: b.y + 300 };
 };
 
 function say(text, color, sub, dur = 2200) {
@@ -118,7 +120,7 @@ function onChange(prev, s, now) {
   placeMarket(s, now, origins);
 }
 
-const nameIn = (s, id) => s.players.find((p) => p.id === id)?.name ?? '?';
+const nameIn = (s, id) => (s.players.find((p) => p.id === id)?.name ?? '?').replace(/ \(bot\)$/, '');
 
 export default {
   onSnapshot(prev, s, audio) {
@@ -199,7 +201,7 @@ export default {
     header(ctx, s, now);
     deck(ctx, s);
     market(ctx, s, now);
-    tray(ctx, s, now);
+    tray(ctx, s);
     s.players.forEach((p, i) => seat(ctx, s, p, SEATS[i], now, dt));
     drawFlights(ctx, now);
     fx.draw(ctx, dt);
@@ -208,7 +210,7 @@ export default {
     const tp = s.phase === 'play' ? s.players.find((p) => p.id === s.turn) : null;
     if (tp && wave?.turn !== s.turn) wave = { turn: s.turn, at: tp.bot ? null : now, p: seated(tp) };
     if (!tp) wave = null;
-    if (wave && wave.at != null && !waveBand(ctx, W, 200, 300, now / 1000, wave.at / 1000, wave.p, { dur: 1.3 })) wave.at = null;
+    if (wave && wave.at != null && !waveBand(ctx, W, 220, 260, now / 1000, wave.at / 1000, wave.p, { dur: 1.3 })) wave.at = null;
     if (s.phase !== 'play' && s.summary) ledger(ctx, s, now);
     if (s.phase === 'over') champion(ctx, s, now);
   },
@@ -222,51 +224,101 @@ function background(ctx, W, H) {
     c.width = W;
     c.height = H;
     const g = c.getContext('2d');
-    const grd = g.createRadialGradient(W * 0.5, H * 0.42, 100, W * 0.5, H * 0.45, W * 0.78);
-    grd.addColorStop(0, '#7c3226');
-    grd.addColorStop(0.6, '#55201b');
-    grd.addColorStop(1, '#260c0b');
+    // Dusk sky fading into the market's stone wall.
+    const grd = g.createLinearGradient(0, 0, 0, H);
+    grd.addColorStop(0, '#3a1730');
+    grd.addColorStop(0.5, '#4a2028');
+    grd.addColorStop(1, '#2a1216');
     g.fillStyle = grd;
     g.fillRect(0, 0, W, H);
+    // Irregular flagstones, with a few petals and spice specks.
     const R = rng(11);
-    for (let i = 0; i < 3500; i++) {
-      g.fillStyle = R() < 0.5 ? `rgba(0,0,0,${0.04 + R() * 0.05})` : `rgba(255,220,180,${0.02 + R() * 0.03})`;
-      g.fillRect(R() * W, R() * H, 1 + R() * 2, 1 + R() * 2);
+    g.strokeStyle = 'rgba(0,0,0,.22)';
+    g.lineWidth = 3;
+    for (let row = 0, y = 60; y < H; row++, y += 46 + R() * 10) {
+      for (let x = (row % 2) * -40; x < W; x += 70 + R() * 50) {
+        g.fillStyle = `rgba(255,220,190,${0.02 + R() * 0.04})`;
+        roundRect(g, x + 3, y + 3, 60 + R() * 40, 38, 8);
+        g.fill();
+        g.stroke();
+      }
     }
-    // The rug under the market: a dark field with a gold border and little diamonds.
-    rug(g, 200, 180, 1260, 290);
-    // The brass tray for the coins.
-    const ty = 478;
-    const tg = g.createLinearGradient(0, ty, 0, ty + 222);
-    tg.addColorStop(0, '#5a3a1c');
-    tg.addColorStop(1, '#2e1c0c');
-    g.fillStyle = tg;
-    roundRect(g, 170, ty, 1290, 222, 26);
-    g.fill();
-    g.strokeStyle = '#b8863a';
-    g.lineWidth = 4;
-    g.stroke();
-    g.strokeStyle = 'rgba(242,193,78,.25)';
-    g.lineWidth = 2;
-    roundRect(g, 182, ty + 12, 1266, 198, 20);
-    g.stroke();
-    // An awning along the very top.
-    for (let i = 0; i < 17; i++) {
-      const x = i * 100 - 20;
-      g.fillStyle = i % 2 ? '#e9dcc0' : '#7a1f3d'; // wine, not a player colour
+    for (let i = 0; i < 160; i++) {
+      g.fillStyle = R() < 0.5 ? 'rgba(200,120,40,.25)' : 'rgba(150,40,40,.22)';
       g.beginPath();
-      g.moveTo(x, 0);
-      g.lineTo(x + 100, 0);
-      g.lineTo(x + 100, 22);
-      g.arc(x + 50, 22, 50, 0, Math.PI);
-      g.closePath();
+      g.ellipse(R() * W, 140 + R() * (H - 140), 2 + R() * 3, 1 + R() * 2, R() * 3, 0, Math.PI * 2);
       g.fill();
     }
-    g.fillStyle = 'rgba(0,0,0,.25)';
-    g.fillRect(0, 22, W, 6);
+    // The rug under the market, and the brass tray for the coins.
+    rug(g, RUG.x, RUG.y, RUG.w, RUG.h);
+    const ty = 560;
+    const tg = g.createLinearGradient(0, ty, 0, ty + 150);
+    tg.addColorStop(0, '#c8963e');
+    tg.addColorStop(1, '#7a5420');
+    g.fillStyle = 'rgba(0,0,0,.35)';
+    roundRect(g, RUG.x + 6, ty + 10, RUG.w, 150, 75);
+    g.fill();
+    g.fillStyle = tg;
+    roundRect(g, RUG.x, ty, RUG.w, 150, 75);
+    g.fill();
+    g.strokeStyle = K_INK;
+    g.lineWidth = 4;
+    g.stroke();
+    g.strokeStyle = 'rgba(255,240,200,.35)';
+    g.lineWidth = 2;
+    roundRect(g, RUG.x + 12, ty + 10, RUG.w - 24, 130, 65);
+    g.stroke();
+    // The garland along the very top: a rope with marigold-like flowers.
+    g.strokeStyle = '#6b3a12';
+    g.lineWidth = 4;
+    g.beginPath();
+    for (let x = 0; x <= W; x += 10) g.lineTo(x, 14 + Math.abs(Math.sin((x / W) * Math.PI * 4)) * 22);
+    g.stroke();
+    for (let x = 8; x <= W; x += 22) {
+      const y = 14 + Math.abs(Math.sin((x / W) * Math.PI * 4)) * 22;
+      g.fillStyle = (x / 22) % 2 < 1 ? '#d98a1c' : '#e6b23a';
+      g.beginPath();
+      g.arc(x, y, 8, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = 'rgba(120,50,0,.5)';
+      g.beginPath();
+      g.arc(x, y, 3, 0, Math.PI * 2);
+      g.fill();
+    }
     bgCache = c;
   }
   ctx.drawImage(bgCache, 0, 0);
+}
+
+// A hanging lantern: brighter (with a warm pool of light) for the merchant whose turn it is.
+function lantern(ctx, x, y, lit, now) {
+  const sway = Math.sin(now / 900 + x) * 0.06;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(sway);
+  if (lit) {
+    const g = ctx.createRadialGradient(0, 30, 4, 0, 30, 120);
+    g.addColorStop(0, 'rgba(255,214,120,.45)');
+    g.addColorStop(1, 'rgba(255,214,120,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-120, -90, 240, 240);
+  }
+  ctx.strokeStyle = K_INK;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -24);
+  ctx.lineTo(0, 0);
+  ctx.stroke();
+  ctx.fillStyle = lit ? '#ffd27a' : '#a8743a';
+  ctx.beginPath();
+  ctx.ellipse(0, 22, 13, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = '#6b3a12';
+  ctx.fillRect(-9, -2, 18, 6);
+  ctx.fillRect(-7, 40, 14, 5);
+  ctx.restore();
 }
 
 function rug(g, x, y, w, h) {
@@ -306,31 +358,48 @@ function rug(g, x, y, w, h) {
   }
 }
 
-// Top: whose turn (and the clock) on the left, the title and round on the right.
+// Top: the title and round on the left, whose turn (and the clock) in the middle, how close the
+// round is to ending on the right, and the last move along the bottom.
 function header(ctx, s, now) {
   const p = s.players.find((q) => q.id === s.turn);
+  panel(ctx, 46, 52, 260, 92);
+  label(ctx, 'Bazaar', 176, 86, { size: 40, font: 'display', color: K_CREAM });
+  label(ctx, `Round ${s.round} \u00b7 ${s.trophiesToWin} trophies win`, 176, 124, { size: 19, color: K_CREAM, maxW: 236 });
   if (p && s.phase === 'play') {
     const P = seated(p);
-    const line = (s.log.at(-1) ?? '').replace(/ \(bot\)/g, '');
     // The clock shows only in the last 15 s, so the room isn't staring at it.
-    turnPill(ctx, 440, 84, P, `${P.name}\u2019s turn`, { left: s.left <= 15 ? s.left : null, limit: 15, t: now / 1000, sub: line || null, w: 520 });
+    turnPill(ctx, 800, 92, P, `${P.name}\u2019s turn`, { left: s.left <= 15 ? s.left : null, limit: 15, t: now / 1000 });
   } else {
-    panel(ctx, 180, 50, 520, 70);
-    label(ctx, s.phase === 'over' ? 'The bazaar is closed' : `End of round ${s.summary?.round ?? s.round}`, 440, 86, { size: 34, font: 'display', color: K_CREAM });
+    panel(ctx, 560, 60, 480, 64);
+    label(ctx, s.phase === 'over' ? 'The bazaar is closed' : `End of round ${s.summary?.round ?? s.round}`, 800, 94, { size: 32, font: 'display', color: K_CREAM });
   }
-  panel(ctx, 1150, 40, 370, 136);
-  label(ctx, 'Bazaar', 1300, 82, { size: 50, font: 'display', color: K_CREAM });
-  drawCart(ctx, 1460, 80, 62, { blink: Math.floor(now / 3000) % 4 === 0 && now % 3000 < 160 });
+  // Empty stacks: three rings that fill as goods sell out.
   const empty = Object.values(s.tokens).filter((t) => !t.length).length;
-  label(ctx, `Round ${s.round} · first to ${s.trophiesToWin} trophies`, 1335, 126, { size: 20, color: K_CREAM, maxW: 340 });
-  label(ctx, `Sold out: ${empty} of 3 ends the round`, 1335, 154, { size: 20, color: empty >= 2 ? K_CREAM : 'rgba(255,246,234,.72)', weight: empty >= 2 ? 700 : 400, maxW: 340 });
-}
-
-function fit(ctx, str, w) {
-  if (ctx.measureText(str).width <= w) return str;
-  let t = str;
-  while (t.length > 4 && ctx.measureText(`${t}…`).width > w) t = t.slice(0, -1);
-  return `${t.trimEnd()}…`;
+  panel(ctx, 1294, 52, 260, 92);
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.arc(1330 + i * 40, 86, 14, 0, Math.PI * 2);
+    ctx.fillStyle = i < empty ? K_CREAM : 'rgba(255,246,234,.08)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255,246,234,.6)';
+    ctx.stroke();
+  }
+  label(ctx, `${empty}/3`, 1488, 88, { size: 34, font: 'display', color: K_CREAM });
+  label(ctx, 'empty stacks end it', 1424, 124, { size: 19, color: empty >= 2 ? K_CREAM : 'rgba(255,246,234,.75)', weight: empty >= 2 ? 700 : 400 });
+  // The last move, on a dark pill under the tray.
+  const line = s.phase === 'play' ? (s.log.at(-1) ?? '').replace(/ \(bot\)/g, '') : '';
+  if (line) {
+    const w = Math.min(880, textW(ctx, line, 24) + 48);
+    panel(ctx, 800 - w / 2, 748, w, 48, { r: 24 });
+    label(ctx, line, 800, 773, { size: 24, color: K_CREAM, maxW: w - 30 });
+  }
+  const carts = s.market.filter((c) => c.type === 'cart').length;
+  if (carts >= 3 && s.phase === 'play') {
+    // A convoy waiting in the market: a little nudge so nobody misses it.
+    const bob = Math.sin(now / 300) * 3;
+    label(ctx, `${carts} carts waiting`, 850, 484 + bob, { size: 20, font: 'display', color: '#f6d79a', stroke: K_INK, lw: 5 });
+  }
 }
 
 function deck(ctx, s) {
@@ -359,7 +428,6 @@ function deck(ctx, s) {
 }
 
 function market(ctx, s, now) {
-  const carts = s.market.filter((c) => c.type === 'cart').length;
   // Draw the cards that have arrived, then the ones still flying, so those sit on top.
   const entries = s.market.map((c) => ({ c, m: movers.get(c.id) }));
   entries.sort((a, b) => (a.m ? moverPos(a.m, now).t : 1) - (b.m ? moverPos(b.m, now).t : 1)).reverse();
@@ -373,111 +441,108 @@ function market(ctx, s, now) {
     if (flying && m.from === DECK && pos.t < 0.5) drawBack(ctx, pos.x, pos.y, CW * k, CH * k, { rot: (1 - pos.t) * 0.3 });
     else drawFace(ctx, c.type, pos.x, pos.y, CW * k, CH * k, { coin: c.type === 'cart' ? null : s.tokens[c.type]?.[0] ?? null, rot: flying ? (1 - pos.t) * 0.2 : 0 });
   }
-  if (carts >= 3 && s.phase === 'play') {
-    // A convoy waiting in the market: a little nudge so nobody misses it.
-    const bob = Math.sin(now / 300) * 3;
-    outlined(ctx, `${carts} carts waiting`, 970, 162 + bob, { size: 20, color: '#f6d79a', stroke: 'rgba(0,0,0,.6)', weight: 800 });
-  }
 }
 
-// The coin stacks, one per good: the top coin (what the next sale pays) at the top, the rest
-// tucked under it. Empty stacks show a dashed ring; the round ends when three are empty.
-function tray(ctx, s, now) {
-  const empty = GOOD_ORDER.filter((g) => !s.tokens[g]?.length).length;
+// The coin stacks on the brass tray, one per good: the top coin (what the next sale pays) in
+// front, the rest peeking out behind it, and the good's name under it. Empty stacks show a dashed
+// ring; the round ends when three are empty. Then the bonus pouches, with how many are left.
+function tray(ctx, s) {
   GOOD_ORDER.forEach((type, i) => {
     const x = STACK_X(i);
     const coins = s.tokens[type] ?? [];
-    drawGood(ctx, type, x - 52, STACK_Y - 8, 50);
     const col = GOOD_COLORS[type];
     if (!coins.length) {
       ctx.save();
       ctx.setLineDash([6, 6]);
-      ctx.strokeStyle = 'rgba(233,220,192,.4)';
+      ctx.strokeStyle = 'rgba(29,16,32,.6)';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(x, STACK_Y, COIN_R, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-      outlined(ctx, 'sold out', x, STACK_Y + 46, { size: 16, color: K_CREAM, stroke: 'rgba(0,0,0,.5)', weight: 800 });
     }
-    for (let k = coins.length - 1; k >= 0; k--) drawCoin(ctx, x, STACK_Y + k * COIN_STEP, k === 0 ? COIN_R : COIN_R * 0.86, coins[k], col);
-    void now;
+    for (let k = Math.min(coins.length, 8) - 1; k >= 0; k--) drawCoin(ctx, x, STACK_Y - k * COIN_STEP, k === 0 ? COIN_R : COIN_R * 0.92, k === 0 ? coins[0] : null, col);
+    const name = coins.length ? GOOD_LABELS[type] : 'sold out';
+    const w = textW(ctx, name, 18) + 18;
+    slab(ctx, x - w / 2, STACK_Y + 30, w, 26, 13, col, { lip: 0, cast: false, stroke: K_INK, lw: 2 });
+    label(ctx, name, x, STACK_Y + 44, { size: 18, color: K_CREAM, maxW: 100 });
   });
   for (const size of [3, 4, 5]) {
     const { x, y } = POUCH[size];
     const n = s.bonusLeft?.[size] ?? 0;
-    for (let k = Math.min(4, n) - 1; k >= 0; k--) drawBonus(ctx, x + k * 3, y - k * 5, 38, size);
-    if (!n) drawBonus(ctx, x, y, 38, size);
-    outlined(ctx, `sell ${size}${size === 5 ? '+' : ''}`, x, y + 62, { size: 18, color: n ? '#e2c9f5' : '#7a6688', stroke: 'rgba(0,0,0,.5)', weight: 800 });
+    ctx.save();
+    if (!n) ctx.globalAlpha = 0.4;
+    for (let k = Math.min(3, Math.max(1, n)) - 1; k >= 0; k--) drawBonus(ctx, x, y - k * 5, 26, size);
+    ctx.restore();
+    label(ctx, `sell ${size}${size === 5 ? '+' : ''}`, x, y + 38, { size: 15, color: K_INK, weight: 800, maxW: 68 });
+    label(ctx, `${n} left`, x, y + 56, { size: 15, color: K_INK, maxW: 68 });
   }
-  outlined(ctx, 'BONUS COINS', POUCH[4].x, 516, { size: 18, color: '#e2c9f5', stroke: 'rgba(0,0,0,.5)', weight: 900 });
 }
 
-// A merchant: crest and name, hand size, carts, coins, bonus coins and trophies.
+// A merchant's stall down one side: awning in their colour with a lantern each side, the pawn and
+// name, their coins (counting up as they land), hand size, carts, bonus coins and trophies.
 function seat(ctx, s, p, b, now, dt) {
-  const isTurn = s.turn === p.id;
+  const isTurn = s.turn === p.id && s.phase === 'play';
   const won = s.winner === p.id;
   const shown = shownCoins.get(p.id) ?? p.coins;
   const next = shown + (p.coins - shown) * Math.min(1, dt * 4);
   shownCoins.set(p.id, Math.abs(p.coins - next) < 0.5 ? p.coins : next);
+  const P = seated(p);
+  const cx = b.x + b.w / 2;
   ctx.save();
   ctx.globalAlpha = p.connected ? 1 : 0.55;
+  // The stall: a dark wooden booth, tinted with the merchant's colour when it's their turn.
+  slab(ctx, b.x, b.y + 40, b.w, b.h - 40, 22, 'rgba(30,14,16,.9)', { lip: 6, stroke: isTurn || won ? P.color : 'rgba(255,246,234,.18)', lw: isTurn || won ? 5 : 2 });
   if (isTurn || won) {
     ctx.save();
-    ctx.shadowColor = p.color;
-    ctx.shadowBlur = 30 + 10 * Math.sin(now / 300);
-    ctx.fillStyle = p.color;
-    roundRect(ctx, b.x, b.y, b.w, b.h, 22);
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = P.color;
+    roundRect(ctx, b.x + 4, b.y + 44, b.w - 8, b.h - 48, 20);
     ctx.fill();
     ctx.restore();
   }
-  ctx.fillStyle = 'rgba(26,10,8,.88)';
-  roundRect(ctx, b.x, b.y, b.w, b.h, 22);
-  ctx.fill();
-  ctx.strokeStyle = isTurn || won ? p.color : 'rgba(233,220,192,.25)';
-  ctx.lineWidth = isTurn || won ? 6 : 2;
-  ctx.stroke();
+  awning(ctx, b.x - 6, b.y, b.w + 12, P);
+  lantern(ctx, b.x + 30, b.y + 66, isTurn || won, now);
+  lantern(ctx, b.x + b.w - 30, b.y + 66, isTurn || won, now);
+  // Pawn and name.
+  drawPawn(ctx, cx, b.y + 178, 96, P, { t: now / 1000 + b.x, pose: won || isTurn ? 'cheer' : 'idle', plate: true, shadow: false });
+  const nw = Math.min(b.w - 30, textW(ctx, P.name, 28, 'display') + 30);
+  drawMark(ctx, P.mark, cx - nw / 2 + 4, b.y + 212, 8, P.color, K_INK);
+  label(ctx, P.name, cx + 10, b.y + 212, { size: 28, font: 'display', color: K_CREAM, maxW: b.w - 60 });
 
-  // The merchant: pawn on a stand under a striped awning in their colour, with mark and name.
-  const P = seated(p);
-  const cx = b.x + 62;
-  awning(ctx, b.x + 6, b.y - 26, 112, P);
-  drawPawn(ctx, cx, b.y + 98, 78, P, { t: now / 1000 + b.x, pose: won || isTurn ? 'cheer' : 'idle', plate: true, shadow: false });
-  drawMark(ctx, P.mark, b.x + 22, b.y + 120, 8, P.color, K_INK);
-  label(ctx, P.name, b.x + 34, b.y + 121, { size: 22, font: 'display', color: K_CREAM, align: 'left', maxW: 100 });
+  // Coins, counting up as they land.
+  const coin = seatCoin(s, p.id);
+  panel(ctx, b.x + 16, b.y + 250, b.w - 32, 100, { fill: 'rgba(0,0,0,.3)', r: 16 });
+  drawCoin(ctx, coin.x - 10, coin.y, 34, null);
+  drawCoin(ctx, coin.x + 2, coin.y - 6, 34, null);
+  label(ctx, String(Math.round(shownCoins.get(p.id))), b.x + 176, coin.y - 10, { size: 40, font: 'display', color: K_CREAM });
+  label(ctx, 'coins', b.x + 176, coin.y + 26, { size: 18, color: 'rgba(255,246,234,.8)' });
 
-  // Hand: a fan of card backs.
-  const hx = b.x + 175;
-  const hy = b.y + 78;
+  // Hand: a fan of card backs and n/7.
+  const hand = seatCard(s, p.id);
   const n = Math.min(p.hand, 7);
   for (let i = 0; i < n; i++) {
     ctx.save();
-    ctx.translate(hx, hy + 30);
+    ctx.translate(hand.x - 50, hand.y + 30);
     ctx.rotate((i - (n - 1) / 2) * 0.14);
     drawBack(ctx, 0, -34, 42, 60, { shadow: i === 0 });
     ctx.restore();
   }
-  outlined(ctx, `${p.hand}/7`, hx, b.y + 124, { size: 20, color: p.hand >= 7 ? K_CREAM : '#e9dcc0', stroke: 'rgba(0,0,0,.6)', weight: 800 });
+  label(ctx, `${p.hand}/7`, hand.x + 58, hand.y - 8, { size: 34, font: 'display', color: K_CREAM });
+  label(ctx, 'in hand', hand.x + 58, hand.y + 22, { size: 18, color: p.hand >= 7 ? K_CREAM : 'rgba(255,246,234,.8)', weight: p.hand >= 7 ? 800 : 700 });
 
-  // Carts.
-  const kx = b.x + 280;
-  drawCart(ctx, kx, b.y + 64, 74);
-  outlined(ctx, `×${p.carts}`, kx, b.y + 124, { size: 22, color: '#f6d79a', stroke: 'rgba(0,0,0,.6)', weight: 900 });
-
-  // Coins, counting up as they land.
-  const coin = seatCoin(s, p.id);
-  drawCoin(ctx, coin.x, coin.y - 20, 34, Math.round(shownCoins.get(p.id)));
-  outlined(ctx, 'coins', coin.x, b.y + 124, { size: 18, color: '#e9c9a8', stroke: 'rgba(0,0,0,.6)', weight: 700 });
+  // Carts: a little convoy, and how many.
+  const shownCarts = Math.min(p.carts, 3);
+  for (let i = 0; i < shownCarts; i++) drawCart(ctx, cx - (shownCarts - 1) * 36 + i * 72, b.y + 516, 70);
+  if (!p.carts) label(ctx, '\u2014', cx, b.y + 520, { size: 24, color: 'rgba(255,246,234,.5)' });
+  label(ctx, p.carts === 1 ? '1 cart' : `${p.carts} carts`, cx, b.y + 562, { size: 22, color: K_CREAM });
 
   // Bonus coins (face down until the round ends).
-  const bx = b.x + 470;
-  if (p.bonus.length) {
-    p.bonus.slice(0, 6).forEach((size, i) => drawBonus(ctx, bx + (i % 3) * 30, b.y + 52 + Math.floor(i / 3) * 34, 16, size));
-  } else outlined(ctx, '—', bx + 30, b.y + 60, { size: 22, color: '#8c7f86', stroke: 'rgba(0,0,0,0)', line: 0 });
-  outlined(ctx, 'bonus', bx + 30, b.y + 124, { size: 18, color: '#e9c9a8', stroke: 'rgba(0,0,0,.6)', weight: 700 });
+  if (p.bonus.length) p.bonus.slice(0, 7).forEach((size, i) => drawBonus(ctx, cx - (Math.min(7, p.bonus.length) - 1) * 14 + i * 28, b.y + 600, 13, size));
 
   // Trophies.
-  for (let i = 0; i < (s.trophiesToWin ?? 2); i++) drawTrophy(ctx, b.x + b.w - 34, b.y + 40 + i * 52, 20, i < p.trophies);
+  const tn = s.trophiesToWin ?? 2;
+  for (let i = 0; i < tn; i++) drawTrophy(ctx, cx - (tn - 1) * 30 + i * 60, b.y + 648, 22, i < p.trophies);
   ctx.restore();
 }
 
@@ -543,7 +608,7 @@ function drawBanner(ctx, now) {
   const pop = easeBack(clamp01((now - banner.at) / 260));
   ctx.save();
   ctx.globalAlpha = t > 0.85 ? (1 - t) / 0.15 : 1;
-  ctx.translate(900, 200);
+  ctx.translate(800, 440);
   ctx.scale(pop, pop);
   ctx.font = `900 50px ${SERIF}`;
   const w = Math.max(320, ctx.measureText(banner.text).width + 90);

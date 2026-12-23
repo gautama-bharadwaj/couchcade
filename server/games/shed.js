@@ -286,7 +286,8 @@ export default {
       s.title = myTurn ? 'Your turn!' : `${name(current())}\u2019s turn`;
       s.hand = {
         key: 'play',
-        title: `Your hand \u00b7 ${hand.length}${myTurn ? ` \u00b7 ${fits} ${fits === 1 ? 'card fits' : 'cards fit'}` : ' \u00b7 plan your next move'}`,
+        title: `Your hand \u00b7 ${hand.length}`,
+        note: myTurn ? `${fits} ${fits === 1 ? 'card fits' : 'cards fit'}` : 'plan your next move',
         cards: hand.map((c) => cardView(c, canPlay(c))),
         ...(myTurn ? { lift: true } : { locked: true }),
       };
