@@ -1,18 +1,26 @@
-// Tall Tales TV: a newsroom corkboard. The fact is a newspaper clipping pinned at the top; the
-// answers go up as typed paper slips; players stand on the shelf along the bottom. Rules are in
+// Tall Tales TV: the night desk of a small paper, seen from above: walnut boards under a warm lamp.
+// The fact is a torn clipping from The Tall Tales Gazette; answers are pinned newsprint slips;
+// the players stand in a pawn row along the bottom with their scores. Rules are in
 // server/games/tales.js; the pieces are drawn by public/art/tales.js.
 //
 // Things that happen get a little show: slips pin up face down as fakes come in, then turn into the
 // answers for the pick. In the reveal each fake people fell for flies to the middle, the players who
-// picked it gather round, and a red FAKE stamp slams down with whose fake it was. The truth comes
-// last: a green TRUE stamp, the answer inked into the clipping, and confetti for whoever found it.
+// picked it fly in from their seats, and an ink FAKE stamp slams down with whose fake it was. The truth
+// comes last: a gold TRUE stamp, the answer inked into the clipping, and confetti for whoever found it.
 
 import { pawn, phone } from './rules/kit.js';
 import { CREAM, INK, SANS, SERIF, clamp01, ease, easeBack, outlined, particles, ribbon, roundRect } from '../../art/cards.js';
 import { GREEN_INK, RED_INK, TYPE, drawClipping, drawCork, drawMagnifier, drawPencil, drawPin, drawSlip, drawStamp, paperSheet, wrap } from '../../art/tales.js';
+import { CREAM as KCREAM, INK as KINK, SEMANTIC, canvasFont } from '../../kit/palette.js';
+import { drawBadge } from '../../kit/pawn.js';
+import { label as klabel, ringArc } from '../../kit/fx.js';
+import { seated, pawnRow, seatX } from './look.js';
+const BRASS = '#b0923e';
+const TRUE_INK = SEMANTIC.gold.lo;
 
-const CLIP = { x: 800, y: 262, w: 1140, h: 300 };
-const FOCUS = { x: 800, y: 570, w: 660, h: 138 };
+const CLIP = { x: 700, y: 150, w: 1160, h: 220 };
+const FOCUS = { x: 800, y: 500, w: 620, h: 150 };
+const SEAT_Y = 858;
 const SHELF_Y = 742;
 const PAWN_Y = 752;
 const STAMP_AT = 1.5; // s into a reveal step when the stamp comes down
@@ -115,9 +123,10 @@ export default {
       const drop = s.phase === 'write' ? easeBack(clamp01(pt / 0.6)) : 1;
       ctx.save();
       ctx.translate(0, (1 - drop) * -420);
-      drawClipping(ctx, CLIP.x, CLIP.y, CLIP.w, CLIP.h, s.fact, { answer: truthShown ? s.answer : null, fill: s.phase === 'scores' ? 1 : (rt - STAMP_AT) / 0.6, kicker: s.mult === 1 ? 'STRANGE BUT TRUE' : s.mult === 2 ? 'STRANGE BUT TRUE · DOUBLE POINTS' : 'THE FINAL FACT · TRIPLE POINTS' });
-      drawPin(ctx, CLIP.x - CLIP.w / 2 + 40, CLIP.y - CLIP.h / 2 + 18, 13, '#2f6fb3');
-      drawPin(ctx, CLIP.x + CLIP.w / 2 - 40, CLIP.y - CLIP.h / 2 + 18, 13, '#2f6fb3');
+      const where = s.mult === 3 ? 'THE FINAL FACT · ×3' : `FACT ${s.q} OF ${s.qs} · ROUND ${s.round}${s.mult > 1 ? ` · ×${s.mult}` : ''}`;
+      drawClipping(ctx, CLIP.x, CLIP.y, CLIP.w, CLIP.h, s.fact, { answer: truthShown ? s.answer : null, fill: s.phase === 'scores' ? 1 : (rt - STAMP_AT) / 0.6, kicker: `THE TALL TALES GAZETTE  ·  ${where}` });
+      drawPin(ctx, CLIP.x - CLIP.w / 2 + 40, CLIP.y - CLIP.h / 2 + 18, 13, BRASS);
+      drawPin(ctx, CLIP.x + CLIP.w / 2 - 40, CLIP.y - CLIP.h / 2 + 18, 13, BRASS);
       ctx.restore();
     }
 
@@ -140,27 +149,30 @@ function background(W, H) {
     c.width = W;
     c.height = H;
     const g = c.getContext('2d');
-    g.fillStyle = '#3b2414';
+    // walnut boards
+    g.fillStyle = '#3a2416';
     g.fillRect(0, 0, W, H);
-    drawCork(g, 24, 24, W - 48, SHELF_Y - 24, 9);
-    // Wooden frame
-    g.strokeStyle = '#5b3518';
-    g.lineWidth = 24;
-    g.strokeRect(12, 12, W - 24, H - 24);
-    g.strokeStyle = 'rgba(255,220,170,.15)';
-    g.lineWidth = 2;
-    g.strokeRect(24, 24, W - 48, H - 48);
-    // The shelf the players stand on.
-    const sg = g.createLinearGradient(0, SHELF_Y, 0, H);
-    sg.addColorStop(0, '#7a4a24');
-    sg.addColorStop(0.12, '#5f3819');
-    sg.addColorStop(1, '#2c180a');
-    g.fillStyle = sg;
-    g.fillRect(24, SHELF_Y, W - 48, H - SHELF_Y - 24);
-    g.fillStyle = 'rgba(255,220,170,.25)';
-    g.fillRect(24, SHELF_Y, W - 48, 3);
-    g.fillStyle = 'rgba(0,0,0,.35)';
-    g.fillRect(24, SHELF_Y - 8, W - 48, 8);
+    for (let x = 0; x < W; x += 200) {
+      const wg = g.createLinearGradient(x, 0, x + 200, 0);
+      wg.addColorStop(0, '#4a2e1b'); wg.addColorStop(0.5, '#563621'); wg.addColorStop(1, '#45291a');
+      g.fillStyle = wg; g.fillRect(x, 0, 198, H);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + 198, 0, 2, H);
+      g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = 1.5;
+      for (let k = 0; k < 6; k++) { const xx = x + 18 + k * 30; g.beginPath(); g.moveTo(xx, 0); g.bezierCurveTo(xx + 10, H * 0.3, xx - 10, H * 0.6, xx + 4, H); g.stroke(); }
+    }
+    // the warm lamp pool
+    const lg = g.createRadialGradient(800, 420, 80, 800, 420, 900);
+    lg.addColorStop(0, 'rgba(255,214,150,.28)'); lg.addColorStop(0.5, 'rgba(255,190,120,.08)'); lg.addColorStop(1, 'rgba(0,0,0,.55)');
+    g.fillStyle = lg; g.fillRect(0, 0, W, H);
+    // a coffee ring, a paper clip and a pencil
+    g.strokeStyle = 'rgba(40,20,8,.35)'; g.lineWidth = 6;
+    g.beginPath(); g.arc(1460, 640, 46, 0.3, Math.PI * 1.9); g.stroke();
+    g.save(); g.translate(1490, 300); g.rotate(0.5); g.strokeStyle = '#b8b2a8'; g.lineWidth = 4; g.beginPath(); g.roundRect(-12, -36, 24, 72, 12); g.moveTo(-5, -26); g.lineTo(-5, 22); g.stroke(); g.restore();
+    drawPencil(g, 150, 700, 150, -0.5);
+    // the shadow under the seat row
+    const sg = g.createLinearGradient(0, 760, 0, H);
+    sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(1, 'rgba(0,0,0,.45)');
+    g.fillStyle = sg; g.fillRect(0, 760, W, H - 760);
     bgCache = c;
   }
   return bgCache;
@@ -169,25 +181,21 @@ function background(W, H) {
 // ---- Header ---------------------------------------------------------------------------------------
 
 function header(ctx, s, now) {
-  // The game's name on a strip of paper, top left.
-  ctx.save();
-  ctx.translate(250, 62);
-  ctx.rotate(-0.025);
-  paperSheet(ctx, 330, 66, { color: '#f6ecd2', seed: 4 });
-  ctx.fillStyle = INK;
-  ctx.font = `italic 900 44px ${SERIF}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('Tall Tales', 0, 3);
-  ctx.restore();
-  drawPin(ctx, 250, 36, 10, RED_INK);
-
-  if (s.q > 0 && s.phase !== 'round') {
-    const label = s.mult === 3 ? 'Final fact' : `Fact ${s.q} of ${s.qs}`;
-    outlined(ctx, label, 1268, 64, { size: 30, color: CREAM, font: SERIF, line: 6, align: 'right' });
-    if (s.mult > 1) outlined(ctx, `×${s.mult} points`, 1268, 98, { size: 24, color: '#ffd166', line: 5, align: 'right' });
+  if ((s.phase === 'write' || s.phase === 'pick') && s.limit) {
+    const x = 1440, y = 112, r = 46, left = s.left, low = left <= 5;
+    ctx.fillStyle = low ? KCREAM : 'rgba(20,12,8,.88)';
+    ctx.beginPath(); ctx.arc(x, y, r + 8, 0, Math.PI * 2); ctx.fill();
+    ringArc(ctx, x, y, r, clamp01(left / s.limit), low ? KINK : KCREAM, { lw: 7, track: 'rgba(255,246,234,.18)' });
+    klabel(ctx, String(left), x, y + 2, { size: 42, font: 'display', color: low ? KINK : KCREAM });
+    const n = s.players.length;
+    const got = s.phase === 'write' ? s.written.length : s.picked.length;
+    const str = s.phase === 'write' ? `${got} of ${n} in` : `${got} of ${n} picked`;
+    ctx.font = canvasFont('text', 22, 700);
+    const w = ctx.measureText(str).width + 32;
+    ctx.fillStyle = 'rgba(20,12,8,.88)';
+    ctx.beginPath(); ctx.roundRect(x - w / 2, y + r + 18, w, 36, 18); ctx.fill();
+    klabel(ctx, str, x, y + r + 37, { size: 22, color: KCREAM, weight: 700 });
   }
-  if ((s.phase === 'write' || s.phase === 'pick') && s.limit) clock(ctx, 1440, 74, 44, s.left, s.limit, now);
 }
 
 function clock(ctx, x, y, r, left, limit, now) {
@@ -234,14 +242,14 @@ function clock(ctx, x, y, r, left, limit, now) {
 
 /** Where each answer slip sits on the board. */
 function grid(n) {
-  // Up to 9 slips in 3 columns; 10 or 11 (9–10 players) in 4, so three rows still fit.
-  const cols = n <= 4 ? 2 : n <= 9 ? 3 : 4;
+  // Five slips to a row (two rows for up to 10, three for 11), pinned under the clipping.
+  const cols = n <= 4 ? n : n <= 10 ? Math.ceil(n / 2) : 4;
   const rows = Math.ceil(n / cols);
-  const w = cols === 2 ? 560 : cols === 3 ? 440 : 330;
-  const h = rows <= 2 ? 96 : 78;
-  const gx = 36;
-  const gy = rows <= 2 ? 30 : 14;
-  const y0 = 446 + (282 - (rows * h + (rows - 1) * gy)) / 2 + h / 2;
+  const w = cols <= 3 ? 340 : cols === 4 ? 290 : 250;
+  const h = rows <= 2 ? 118 : 88;
+  const gx = 26;
+  const gy = rows <= 2 ? 34 : 16;
+  const y0 = 300 + (410 - (rows * h + (rows - 1) * gy)) / 2 + h / 2;
   return Array.from({ length: n }, (_, i) => {
     const r = Math.floor(i / cols);
     const inRow = Math.min(cols, n - r * cols);
@@ -249,6 +257,23 @@ function grid(n) {
     const x = 800 + (c - (inRow - 1) / 2) * (w + gx);
     return { x, y: y0 + r * (h + gy), w, h, rot: (((i * 37) % 7) - 3) * 0.006 };
   });
+}
+
+/** A slip face down: a navy back with the paper's name. */
+function slipBack(ctx, x, y, w, h, rot, seed) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  ctx.fillRect(-w / 2 + 5, -h / 2 + 7, w, h);
+  ctx.fillStyle = SEMANTIC.suits[0].color;
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.strokeStyle = 'rgba(255,246,234,.12)'; ctx.lineWidth = 2;
+  for (let k = -h; k < w; k += 14) { ctx.beginPath(); ctx.moveTo(-w / 2 + k, -h / 2); ctx.lineTo(-w / 2 + k + h, h / 2); ctx.stroke(); }
+  klabel(ctx, 'Tall Tales', 0, 6, { size: Math.min(30, h * 0.3), font: 'display', color: KCREAM });
+  drawPin(ctx, 0, -h / 2 + 12, 9, BRASS);
+  ctx.restore();
+  void seed;
 }
 
 function writing(ctx, s, now, pt) {
@@ -262,14 +287,14 @@ function writing(ctx, s, now, pt) {
     ctx.globalAlpha = clamp01(k * 2);
     ctx.translate(p.x, p.y);
     ctx.scale(lerp(1.4, 1, k), lerp(1.4, 1, k));
-    drawSlip(ctx, 0, 0, p.w, p.h, '?  ?  ?', { rot: p.rot * 3, pin: PIN_COLORS[i % PIN_COLORS.length], size: 36, ink: '#8a7a66', seed: i + 3 });
+    slipBack(ctx, 0, 0, p.w, p.h, p.rot * 3, i);
     ctx.restore();
   }
   if (!n) {
     const bob = Math.sin(now / 260) * 6;
-    drawPencil(ctx, 610, 590 + bob, 120, -0.5);
-    outlined(ctx, 'Write a fake answer on your phone', 840, 590, { size: 40, color: CREAM, font: SERIF, line: 7 });
-    outlined(ctx, 'Make it sound true!', 840, 640, { size: 28, color: '#ffd166', line: 5 });
+    drawPencil(ctx, 560, 500 + bob, 120, -0.5);
+    klabel(ctx, 'Write a fake answer on your phone', 840, 490, { size: 40, font: 'display', color: KCREAM, stroke: KINK, lw: 7 });
+    klabel(ctx, 'Make it sound true!', 840, 544, { size: 28, color: KCREAM, weight: 700 });
   }
 }
 const slipIn = new Map();
@@ -283,7 +308,7 @@ function picking(ctx, s, now, pt) {
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.scale(k, k);
-    drawSlip(ctx, 0, 0, p.w, p.h, o.text, { rot: p.rot, pin: PIN_COLORS[i % PIN_COLORS.length], size: p.h > 90 ? 40 : 34, seed: i + 11 });
+    drawSlip(ctx, 0, 0, p.w, p.h, o.text, { rot: p.rot, pin: BRASS, size: p.h > 90 ? 38 : 32, seed: i + 11 });
     ctx.restore();
   });
 }
@@ -299,7 +324,7 @@ function revealing(ctx, s, now, rt) {
     s.options.forEach((o, i) => {
       if (o.id === cur?.id) return;
       const p = spots[i];
-      drawSlip(ctx, p.x, p.y, p.w, p.h, o.text, { rot: p.rot, pin: PIN_COLORS[i % PIN_COLORS.length], size: p.h > 90 ? 40 : 34, seed: i + 11 });
+      drawSlip(ctx, p.x, p.y, p.w, p.h, o.text, { rot: p.rot, pin: BRASS, size: p.h > 90 ? 38 : 32, seed: i + 11 });
     });
     ctx.restore();
   }
@@ -314,44 +339,41 @@ function revealing(ctx, s, now, rt) {
   const h = lerp(from.h, FOCUS.h, k);
   // Who fell for it (or found it), gathered round the slip.
   const who = cur.pickers.map((id) => s.players.find((p) => p.id === id)).filter(Boolean);
-  who.forEach((p, j) => {
-    const side = j % 2 ? 1 : -1;
-    const row = Math.floor(j / 2);
-    const px = FOCUS.x + side * (FOCUS.w / 2 + 70 + (row % 2) * 120);
-    const py = FOCUS.y - 40 + Math.floor(row / 2) * 90 + (row % 2) * 40;
-    const a = easeBack(clamp01((rt - 0.5 - j * 0.12) / 0.3));
-    if (a <= 0) return;
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.scale(a, a);
-    pawn(ctx, 0, 0, p.color, { r: 28, sad: !cur.truth && rt > STAMP_AT });
-    outlined(ctx, p.name, 0, 46, { size: 20, color: CREAM, line: 4 });
-    ctx.restore();
-  });
   const stamped = rt > STAMP_AT;
-  drawSlip(ctx, x, y, w, h, cur.text, { rot: -0.01, pin: cur.truth ? GREEN_INK : RED_INK, size: 56, seed: 41, glow: stamped ? (cur.truth ? 'rgba(90,220,130,.8)' : 'rgba(230,70,70,.55)') : null });
+  drawSlip(ctx, x, y, w, h, cur.text, { rot: -0.01, pin: BRASS, size: 56, seed: 41, glow: stamped && cur.truth ? 'rgba(255,214,120,.8)' : null });
+  who.forEach((p, j) => {
+    // their badges fly in from their seats and settle on the slip's lower edge
+    const tx = FOCUS.x - ((who.length - 1) * 46) / 2 + j * 46;
+    const ty = FOCUS.y + FOCUS.h / 2 + 4;
+    const si = s.players.findIndex((q) => q.id === p.id);
+    const sx = seatX(s.players.length, si);
+    const a = ease(clamp01((rt - 0.5 - j * 0.12) / 0.45));
+    if (a <= 0) return;
+    drawBadge(ctx, lerp(sx, tx, a), lerp(SEAT_Y - 40, ty, a) - Math.sin(a * Math.PI) * 140, 42, seated(p));
+  });
+  if (who.length && rt > 1) klabel(ctx, cur.truth ? `${who.length} found it` : `${who.length} fell for it`, FOCUS.x, FOCUS.y + FOCUS.h / 2 + 46, { size: 22, color: KCREAM, weight: 700, stroke: KINK, lw: 5 });
   const sk = clamp01((rt - STAMP_AT) / 0.18);
   if (cur.truth) {
-    drawStamp(ctx, FOCUS.x + FOCUS.w / 2 - 60, FOCUS.y - FOCUS.h / 2 + 4, 'TRUE', GREEN_INK, { size: 48, rot: 0.18, k: sk });
+    drawStamp(ctx, FOCUS.x + FOCUS.w / 2 - 60, FOCUS.y - FOCUS.h / 2 + 4, '✓ TRUE', TRUE_INK, { size: 48, rot: 0.18, k: sk });
     const key = `${s.q}:truth`;
     if (stamped && burstDone !== key) {
       burstDone = key;
-      fx.burst(FOCUS.x, FOCUS.y, 90, { kind: 'confetti', colors: ['#4cd97b', '#ffd166', '#3fa7ff', '#ff5a5f', '#f6ecd2'], speed: [250, 750], life: [1.2, 2.4], size: [5, 10], angle: -Math.PI / 2, spread: Math.PI * 1.2, gravity: 500 });
+      fx.burst(FOCUS.x, FOCUS.y, 90, { kind: 'confetti', colors: [SEMANTIC.gold.hi, SEMANTIC.gold.mid, '#fff6ea', '#e9dcc8'], speed: [250, 750], life: [1.2, 2.4], size: [5, 10], angle: -Math.PI / 2, spread: Math.PI * 1.2, gravity: 500 });
     }
     if (stamped) {
       const line = who.length ? `${who.length === 1 ? who[0].name : `${who.length} players`} found it · +${fmt(cur.pts)}` : 'Nobody found it!';
-      outlined(ctx, line, FOCUS.x, FOCUS.y + FOCUS.h / 2 + 44, { size: 32, color: who.length ? '#9ff0b8' : '#ffd166', line: 6 });
+      klabel(ctx, line, FOCUS.x, FOCUS.y - FOCUS.h / 2 - 34, { size: 34, font: 'display', color: KCREAM, stroke: KINK, lw: 7 });
     }
   } else {
-    drawStamp(ctx, FOCUS.x + FOCUS.w / 2 - 60, FOCUS.y - FOCUS.h / 2 + 4, 'FAKE', RED_INK, { size: 48, rot: 0.18, k: sk });
+    drawStamp(ctx, FOCUS.x + FOCUS.w / 2 - 60, FOCUS.y - FOCUS.h / 2 + 4, '✗ FAKE', KINK, { size: 48, rot: 0.18, k: sk });
     if (stamped) {
-      const authors = cur.authors.map((id) => s.players.find((p) => p.id === id)).filter(Boolean);
+      const authors = cur.authors.map((id) => s.players.find((p) => p.id === id)).filter(Boolean).map(seated);
       const line = cur.house || !authors.length ? 'Our own fake! No points for anyone.' : `${authors.map((a) => a.name).join(' & ')} wrote it · +${fmt(cur.pts)}${authors.length > 1 ? ' each' : ''}`;
       const a = easeBack(clamp01((rt - STAMP_AT - 0.15) / 0.3));
       ctx.save();
-      ctx.translate(FOCUS.x, FOCUS.y + FOCUS.h / 2 + 44);
+      ctx.translate(FOCUS.x, FOCUS.y - FOCUS.h / 2 - 34);
       ctx.scale(a, a);
-      outlined(ctx, line, 0, 0, { size: 32, color: authors[0]?.color ?? '#ffd166', line: 7 });
+      klabel(ctx, line, 0, 0, { size: 34, font: 'display', color: KCREAM, stroke: KINK, lw: 7 });
       ctx.restore();
     }
   }
@@ -370,21 +392,15 @@ function scores(ctx, s, now, pt) {
     const k = ease(clamp01((pt - i * 0.1) / 0.4));
     const y = -h / 2 + 15 + rh * i + rh / 2;
     ctx.globalAlpha = k;
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(-330, y, rh * 0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    drawBadge(ctx, -330, y, rh * 0.8, seated(p));
     ctx.fillStyle = INK;
     ctx.font = `800 ${rh * 0.66}px ${TYPE}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`${i + 1}. ${p.name}`, -300, y + 1);
+    ctx.fillText(`${i + 1}. ${seated(p).name}`, -300, y + 1);
     const g = s.gained[p.id] ?? 0;
     if (g) {
-      ctx.fillStyle = GREEN_INK;
+      ctx.fillStyle = TRUE_INK;
       ctx.textAlign = 'right';
       ctx.fillText(`+${fmt(g)}`, 170, y + 1);
     }
@@ -411,30 +427,14 @@ function shownScore(s, p, rt) {
 }
 
 function shelf(ctx, s, now, cur, rt) {
-  const n = s.players.length;
-  const gap = Math.min(190, 1400 / Math.max(1, n));
-  s.players.forEach((p, i) => {
-    const x = 800 + (i - (n - 1) / 2) * gap;
+  pawnRow(ctx, s.players, now / 1000, (p) => {
     const done = s.phase === 'write' ? s.written.includes(p.id) : s.phase === 'pick' ? s.picked.includes(p.id) : false;
     const busy = (s.phase === 'write' || s.phase === 'pick') && !done && p.connected;
-    const hop = done ? Math.max(0, Math.sin(((now - (doneAt.get(p.id + s.phase + s.q) ?? (doneAt.set(p.id + s.phase + s.q, now), now))) / 1000) * 10)) * 10 * (1 - clamp01((now - doneAt.get(p.id + s.phase + s.q)) / 600)) : 0;
     const wrote = cur && !cur.truth && cur.authors.includes(p.id) && rt > STAMP_AT;
     const found = cur?.truth && cur.pickers.includes(p.id) && rt > STAMP_AT;
-    pawn(ctx, x, PAWN_Y + 20 - hop, p.color, { r: 30, out: !p.connected, crown: false, ring: wrote || found ? '#ffd166' : null });
-    outlined(ctx, clipName(ctx, p.name, gap - 14), x, PAWN_Y + 64, { size: 22, color: CREAM, line: 5 });
-    outlined(ctx, fmt(shownScore(s, p, rt)), x, PAWN_Y + 88, { size: 20, color: '#ffd166', line: 4 });
-    if (busy) {
-      if (s.phase === 'write') drawPencil(ctx, x + 18, PAWN_Y - 12 + Math.sin(now / 120 + i) * 4, 44, -0.9 + Math.sin(now / 160 + i) * 0.15);
-      else drawMagnifier(ctx, x + 22 + Math.sin(now / 300 + i) * 6, PAWN_Y - 22, 11);
-    } else if (done) {
-      ctx.save();
-      ctx.translate(x + 30, PAWN_Y - 16);
-      ctx.rotate(0.12);
-      paperSheet(ctx, 34, 24, { seed: i + 2, shadow: false });
-      ctx.restore();
-      drawPin(ctx, x + 30, PAWN_Y - 24, 5, PIN_COLORS[i % PIN_COLORS.length]);
-    }
-  });
+    const fooled = cur && !cur.truth && cur.pickers.includes(p.id) && rt > STAMP_AT;
+    return { score: fmt(shownScore(s, p, rt)), tick: done ? '✓' : busy ? (s.phase === 'write' ? '✎' : '?') : null, done, pose: wrote || found ? 'cheer' : fooled ? 'sad' : busy ? 'thinking' : 'idle', ring: wrote || found ? SEMANTIC.gold.hi : null };
+  }, { y: SEAT_Y });
 }
 const doneAt = new Map();
 
@@ -458,7 +458,7 @@ function drawBanner(ctx, now) {
   ctx.scale(pop, pop);
   ctx.font = `900 64px ${SERIF}`;
   const w = Math.max(380, ctx.measureText(banner.text).width + 100);
-  ribbon(ctx, 0, 0, w, 96, RED_INK);
+  ribbon(ctx, 0, 0, w, 96, '#7a1f3d');
   outlined(ctx, banner.text, 0, 2, { size: 64, color: CREAM, stroke: INK, font: SERIF, line: 9 });
   if (banner.sub) {
     ctx.font = '800 30px system-ui, -apple-system, sans-serif';

@@ -520,7 +520,7 @@ function playerStrip(ctx, s, t) {
     ctx.beginPath(); ctx.ellipse(x, SEAT_Y + 4, 58, 13, 0, 0, Math.PI * 2); ctx.fill();
     const done = writing && s.done.includes(p.id);
     const voted = voting && s.voted.includes(p.id);
-    drawPawn(ctx, x, SEAT_Y + 2, 58, p, { t: T, pose: writing && !done ? 'think' : 'idle', dim: !p.connected });
+    drawPawn(ctx, x, SEAT_Y + 2, 58, p, { t: T, pose: writing && !done ? 'thinking' : 'idle', dim: !p.connected });
     // score badge above the head
     const str = String(p.score);
     ctx.font = canvasFont('display', 22);
