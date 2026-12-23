@@ -510,6 +510,24 @@ function renderScreen(screen) {
   }
   if (screen.hero && art?.drawHero) wrap.append(buildHero(screen.hero, el, art)); // after tag/swatch
   for (const line of screen.lines ?? []) wrap.append(el('p', '', line));
+  if (screen.strip?.length) {
+    // A row of small read-only tiles: purses, or your dives by site.
+    const strip = el('div', 'strip');
+    strip.style.gridTemplateColumns = `repeat(${screen.strip.length}, 1fr)`;
+    for (const it of screen.strip) {
+      const tile = el('div', `stile${it.color ? ' tinted' : ''}${it.dim ? ' dim' : ''}`);
+      if (it.color) tile.style.setProperty('--tile', it.color);
+      const top = el('div', 'st');
+      if (it.seat != null) top.append(artCanvas(20, 20, (g) => drawBadge(g, 10, 10, 19, withSeat({ seat: it.seat, color: it.seatColor }))));
+      else if (it.art && art?.drawNamed) top.append(artCanvas(20, 20, (g) => art.drawNamed(g, it.art, 10, 10, 18, it.artColor)));
+      top.append(el('span', '', it.label));
+      tile.append(top);
+      if (it.value != null) tile.append(el('div', 'sv', String(it.value)));
+      if (it.sub) tile.append(el('div', 'ss', it.sub));
+      strip.append(tile);
+    }
+    wrap.append(strip);
+  }
   const parts = { act, art, artCanvas, width: (body.clientWidth || 340) + 32 };
   if (screen.tally) wrap.append(screen.tally.look === 'steppers' ? buildSteppers(screen.tally, parts) : buildTally(screen.tally, el, art));
   if (screen.tray) wrap.append(buildTray(screen.tray, parts));
@@ -567,15 +585,28 @@ function renderScreen(screen) {
   // One hand, or several titled rows of them (a market and your own cards, say).
   for (const h of screen.hands ?? (screen.hand ? [screen.hand] : [])) {
     const { key, cards = [] } = h;
-    if (h.title) wrap.append(el('div', 'htitle', h.title));
-    const hand = el('div', 'hand');
+    if (h.title) {
+      const t = el('div', 'htitle', h.title);
+      if (h.note) t.append(el('span', '', h.note));
+      wrap.append(t);
+    }
+    const hand = el('div', `hand${h.cols ? ' cols' : ''}`);
+    // cols = a fixed grid: the cards grow to fill the width (up to 96 px wide).
+    let cw = 64;
+    let ch = 92;
+    if (h.cols) {
+      hand.style.gridTemplateColumns = `repeat(${h.cols}, 1fr)`;
+      cw = Math.min(96, Math.floor(((body.clientWidth || 340) - 20 - 8 * (h.cols - 1)) / h.cols));
+      ch = Math.round(cw * 1.44);
+    }
     for (const c of cards) {
       const drawn = !!(art?.drawHandCard && c.art);
       const b = el('button', `pcard${drawn ? ' drawn' : c.color ? '' : ' wild'}${c.dim ? ' dim' : ''}${c.selected ? ' sel' : ''}`);
       if (drawn) {
         // An illustrated card from the art module; the label stays for screen readers.
         b.setAttribute('aria-label', c.small ? `${c.label} ${c.small}` : c.label);
-        b.append(artCanvas(64, 92, (g) => art.drawHandCard(g, c, 64, 92)));
+        if (h.cols) b.style.cssText = `width:${cw}px;height:${ch}px`;
+        b.append(artCanvas(cw, ch, (g) => art.drawHandCard(g, c, cw, ch)));
       } else {
         if (c.color) b.style.setProperty('--card', c.color);
         b.append(document.createTextNode(c.label));
@@ -665,8 +696,9 @@ function renderScreen(screen) {
   if (screen.wheel) wrap.append(buildWheel(screen.wheel, el, art));
   else wheelNudge = null;
 
+  if (screen.hint) wrap.append(el('div', 'hint', screen.hint));
   if (screen.actions?.length) {
-    const acts = el('div', 'acts');
+    const acts = el('div', `acts${screen.actionsRow && screen.actions.length > 1 ? ' row2' : ''}`);
     for (const a of screen.actions) {
       if (a.hold) {
         const seconds = typeof a.hold === 'number' ? a.hold : 0.8;

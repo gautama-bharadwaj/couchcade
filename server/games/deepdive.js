@@ -209,14 +209,16 @@ export default {
       };
     }
 
-    function diveTiles(id) {
-      return ZONES.filter((z) => dives.get(id)[z.id].length).map((z) => {
+    /** Your five dives as a strip of small tiles (the new look): site, score so far, the number to beat. */
+    function diveStrip(id) {
+      return ZONES.map((z) => {
         const cards = dives.get(id)[z.id];
-        const score = scoreDive(cards);
+        if (!cards.length) return { label: z.short, art: `site:${z.id}`, artColor: '#fff6ea', color: z.hex, value: '—', sub: 'no dive', dim: true };
         const top = topOf(cards);
+        const maps = cards.filter((c) => !c.value).length;
         return {
-          label: `${z.label}: ${signed(score)}${cards.length >= BONUS_CARDS ? ' (bonus!)' : ''} · ${top ? `next above ${top}` : 'any number'}`,
-          color: z.hex, icons: cards.map((c) => `${c.zone}:${c.value}`), art: `site:${z.id}`, artColor: z.hex,
+          label: z.short, art: `site:${z.id}`, artColor: '#fff6ea', color: z.hex, value: signed(scoreDive(cards)),
+          sub: `${top ? `at ${top}` : 'maps'}${maps ? ` ×${maps + 1}` : ''}${cards.length >= BONUS_CARDS ? ' +20' : ''}`,
         };
       });
     }
@@ -249,26 +251,24 @@ export default {
 
       const myTurn = current() === id;
       const timer = { left: Math.max(0, st.left), limit: st.step === 'draw' ? Math.max(DRAW_SECONDS, st.left) : TURN_SECONDS };
-      s.cards = diveTiles(id);
+      s.strip = diveStrip(id);
       const sea = `${deck.length} card${deck.length === 1 ? '' : 's'} left in the sea · round ${st.round} of ${ROUNDS}`;
+      s.footer = sea;
 
       if (myTurn && st.step === 'play') {
         s.timer = timer;
         const card = hands.get(id).find((c) => c.id === st.selected);
-        s.hand = { key: 'card', cards: hand.map((c) => cardView(c, id)) };
+        s.hand = { key: 'card', title: 'Your hand', note: 'tap a card', cols: 4, cards: hand.map((c) => cardView(c, id)) };
         if (!card) {
           s.title = 'Your turn';
-          s.lines = ['Tap a card to play it on your dive or discard it. Dimmed cards are too low for your dive.', sea];
+          s.hint = 'Tap a card to play it on your dive or discard it. Dimmed cards are too low for your dive.';
           return s;
         }
         const z = zoneById.get(card.zone);
         const ok = canDive(id, card);
         const fresh = !dives.get(id)[card.zone].length;
         s.title = 'Your turn';
-        s.lines = [
-          `${cardName(card)}: ` + (ok ? (fresh ? `Starting a ${z.label} dive costs ${COST}: you'll want to add up to more than that.` : `Adds to your ${z.label} dive.`) : card.value ? `Too low for your ${z.label} dive (it's at ${topOf(dives.get(id)[card.zone])}). You can still discard it.` : `Your ${z.label} dive already has numbers, so maps can't go on it now.`),
-          sea,
-        ];
+        s.hint = `${cardName(card)}: ` + (ok ? (fresh ? `Starting a ${z.label} dive costs ${COST}: you'll want to add up to more than that.` : `Adds to your ${z.label} dive.`) : card.value ? `Too low for your ${z.label} dive (it's at ${topOf(dives.get(id)[card.zone])}). You can still discard it.` : `Your ${z.label} dive already has numbers, so maps can't go on it now.`);
         s.actions = [
           { key: 'dive', label: fresh ? `Start a ${z.label} dive` : `Dive: add to ${z.label}`, style: 'primary', disabled: !ok },
           { key: 'discard', label: `Discard on the ${z.short} pile`, style: 'secondary' },
@@ -279,7 +279,6 @@ export default {
       if (myTurn && st.step === 'draw') {
         s.timer = timer;
         s.title = 'Now draw a card';
-        s.lines = [sea];
         s.choose = {
           key: 'take',
           options: [
@@ -292,13 +291,13 @@ export default {
             }),
           ],
         };
-        s.hand = { key: 'card', cards: hand.map((c) => cardView(c, id, { selectable: false })) };
+        s.hand = { key: 'card', title: 'Your hand', note: 'after you draw', cols: 8, cards: hand.map((c) => cardView(c, id, { selectable: false })) };
         return s;
       }
 
       s.title = `${name(current())}'s turn`;
-      s.lines = [st.step === 'play' ? `${name(current())} is choosing a card. Plan your next move!` : `${name(current())} is drawing.`, sea];
-      s.hand = { key: 'card', cards: hand.map((c) => cardView(c, id, { selectable: false })) };
+      s.lines = [st.step === 'play' ? `${name(current())} is choosing a card. Plan your next move!` : `${name(current())} is drawing.`];
+      s.hand = { key: 'card', title: 'Your hand', note: 'plan your next move', cols: 4, cards: hand.map((c) => cardView(c, id, { selectable: false })) };
       return s;
     }
 
