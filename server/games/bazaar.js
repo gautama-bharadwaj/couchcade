@@ -350,8 +350,25 @@ export default {
       return null;
     }
 
+    /** Each merchant's purse as a strip tile: coins, bonus coins and trophies. */
+    const purseTile = (who, viewer) => {
+      const bonus = R.earned.get(who).bonus.length;
+      const t = trophies.get(who);
+      return {
+        seat: players.get(who)?.colorIndex, seatColor: color(who), label: who === viewer ? 'You' : name(who), value: coinsOf(who),
+        sub: `coins${bonus ? ` · +${bonus} bonus` : ''} · ${plural(t, 'trophy', 'trophies')}`,
+      };
+    };
+
     function screenFor(id) {
-      if (!order.includes(id)) return { title: 'Watching', lines: ['Bazaar is for two merchants. Watch the TV, and join the next game!'] };
+      if (!order.includes(id)) {
+        const w = { title: 'Watching', art: 'bazaar', lines: ['Bazaar is for two merchants. Watch the TV, and join the next game!'] };
+        if (st.phase === 'play') {
+          w.strip = order.map((who) => purseTile(who, id));
+          w.hands = [{ title: 'Market', note: `${plural(R.deck.length, 'card')} in the deck`, key: 'm', cols: 5, cards: R.market.map((c) => cardView(c, { playable: false, dim: false })) }];
+        }
+        return w;
+      }
       const opp = other(id);
       const s = { art: 'bazaar', lines: [] };
       const score = `Trophies: you ${trophies.get(id)}, ${name(opp)} ${trophies.get(opp)}`;
@@ -382,19 +399,26 @@ export default {
       s.title = myTurn ? 'Your turn' : `${name(opp)}'s turn`;
       if (myTurn) s.timer = { left: Math.max(0, st.left), limit: TURN_SECONDS };
       const move = myTurn ? selectionMove(id) : null;
-      if (!myTurn) s.lines.push('Plan your next move while you wait.');
-      else if (!move) s.lines.push('Tap a good to take it, a cart to take them all, or cards in your hand to sell. Pick goods and your own cards to swap.');
-      else if (move.why) s.lines.push(move.why);
+      // The new look: purses on one line, the market as one row, your hand 4 wide, a hint at the thumb.
+      s.strip = [purseTile(id, id), purseTile(opp, id)];
+      if (!myTurn) s.hint = 'Plan your next move while you wait.';
+      else if (!move) s.hint = 'Tap a good to take it, a cart to take them all, or cards in your hand to sell. Pick goods and your own cards to swap.';
+      else if (move.why) s.hint = move.why;
+      s.actionsRow = true;
 
       s.hands = [
         {
-          title: `Market · ${plural(R.deck.length, 'card')} left in the deck`,
+          title: 'Market',
+          note: `${plural(R.deck.length, 'card')} in the deck`,
           key: 'm',
+          cols: 5,
           cards: R.market.map((c) => cardView(c, { selected: myTurn && sel.market.has(c.id), playable: myTurn, dim: false })),
         },
         {
           title: `Your hand · ${hand.length}/${HAND_LIMIT}`,
+          note: "carts don't count",
           key: 'h',
+          cols: 4,
           cards: [
             ...hand.map((c) => cardView(c, { selected: myTurn && sel.hand.has(c.id), playable: myTurn })),
             { id: 'carts', label: plural(ownCarts, 'cart'), art: 'carts', count: ownCarts, give: myTurn ? sel.carts : 0, selected: myTurn && sel.carts > 0, playable: myTurn && ownCarts > 0 },
@@ -406,8 +430,6 @@ export default {
         if (move) s.actions.push({ key: move.key, label: move.label, style: 'primary', disabled: !!move.disabled });
         if (sel.market.size || sel.hand.size || sel.carts) s.actions.push({ key: 'clear', label: 'Clear', style: 'secondary' });
       }
-      const purse = (who) => `${coinsOf(who)} coins${R.earned.get(who).bonus.length ? ` + ${plural(R.earned.get(who).bonus.length, 'bonus coin')}` : ''}`;
-      s.footer = `You: ${purse(id)} · ${name(opp)}: ${purse(opp)} · ${score}`;
       return s;
     }
 

@@ -57,6 +57,14 @@
 //     },
 //     hands: [{ title?, key, cards }],     // instead of `hand`: several rows of cards, each with an
 //                                          //   optional caption (a market row above your own hand, say)
+//                                          //   (hand or each row: note? = small text at the caption's right;
+//                                          //   cols? = a fixed grid that many wide, cards grow to fill it)
+//     strip: [{ label, value?, sub?,       // a row of small read-only tiles under the lines (purses, your
+//               seat?, seatColor?,         //   dives by site): seat = that player's pawn badge, art = an
+//               art?, artColor?,           //   art.drawNamed icon, color = a deep tile colour (cream text),
+//               color?, dim? }],           //   dim = faded value
+//     hint: 'Silk goes into your hand',    // one line on a dark strip, right above the actions
+//     actionsRow: true,                    // two actions side by side (the first twice as wide)
 //     input: { key: 'msg', placeholder, maxLength, submitLabel },  // text box; sends { key, value: text }
 //     wheel: {                             // tappable color wheel; sends { key, value: String(cell) }
 //       key: 'cell', hues: 24, rings: 6,   // cell = ring * hues + hue; ring 0 is the middle, hue 0 at the top
