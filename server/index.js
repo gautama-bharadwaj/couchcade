@@ -63,6 +63,8 @@ const limiter = new RateLimiter();
 // HTTP: static files + a tiny join-info API
 //   /        -> phone controller (this is what the QR code points to)
 //   /tv      -> TV screen
+//   With rooms on (couchcade.app), / with no ?room= is the landing page (public/landing/): host on
+//   this screen or type a room code. QR codes and shared links carry ?room=, so they skip it.
 // ---------------------------------------------------------------------------
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -141,7 +143,8 @@ const server = http.createServer(async (req, res) => {
       return res.end(`${statsLine()}\n\nLog level: ${log.level} · file: ${log.file ?? 'off'}\n\n${log.recent()}`);
     }
 
-    const rel = ROUTES[url.pathname] ?? url.pathname;
+    const landing = rooms.multi && url.pathname === '/' && !url.searchParams.has('room');
+    const rel = landing ? '/landing/index.html' : ROUTES[url.pathname] ?? url.pathname;
     const body = SEA ? embeddedFile(rel) : await diskFile(rel);
     if (!body) return notFound(res);
 
