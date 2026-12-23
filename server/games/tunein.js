@@ -1,4 +1,4 @@
-// Tune In: a co-op radio-dial party game for 2–10. The TV shows an old radio tuner. Each card is a
+// Tune In: a co-op radio-dial party game for 3–10. The TV shows an old radio tuner. Each card is a
 // band between two opposite ideas (Bland ↔ Spicy). Somewhere on it is a secret station.
 //
 // Each turn one player is the DJ. Their phone shows where the station is; they pick one of two
@@ -43,7 +43,7 @@ export default {
   tab: 'board',
   icon: '📻',
   description: 'The DJ clues a secret station between two ideas. Tune the dial together.',
-  minPlayers: 2,
+  minPlayers: 3,
   maxPlayers: 10,
   controller: { type: 'screens' },
   // How to play, shown on the TV at the start (host can skip). Drawn by drawRules in public/tv/games/tunein.js.
@@ -57,7 +57,7 @@ export default {
   create({ players }) {
     const roster = shuffle([...players.values()].filter((p) => p.connected).map((p) => p.id));
     const n = roster.length;
-    const rounds = n === 2 ? 3 : n <= 4 ? 2 : 1;
+    const rounds = n <= 4 ? 2 : 1;
     const djs = Array.from({ length: rounds }, () => roster).flat();
     const score = new Map(roster.map((id) => [id, 0]));
     const name = (id) => players.get(id)?.name ?? '?';
