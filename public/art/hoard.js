@@ -4,7 +4,9 @@
 // loads it for `art` fields; see "Drawn art" in server/games/index.js). Everything takes a canvas
 // context and a centre + size (or a box), and leaves the context as it found it.
 
-export const TEAM_COLOR = { ember: '#ff8a3d', frost: '#4cb8ff' };
+export const TEAM_COLOR = { ember: '#8e2a3a', frost: '#2c5aa0' }; // deep garnet / sapphire, never a seat colour
+import { drawStone } from './cave.js';
+
 export const INK = '#2b2418';
 const OUT = '#140d0a';
 
@@ -927,9 +929,9 @@ export function drawNamed(g, name, x, y, s) {
  */
 export function drawCell(g, art, w, h, cell) {
   const [a, b] = String(art).split(':');
-  const seed = Number(cell?.id ?? 0) + 1;
-  // Words sit in the middle on the phone, so turned-over tiles keep their picture small.
-  if (a === 'key') drawTile(g, 'hidden', w / 2, h / 2, w - 2, h - 4, { key: b, seed });
-  else if (a === 'hidden') drawTile(g, 'hidden', w / 2, h / 2, w - 2, h - 4, { seed });
-  else drawTile(g, a, w / 2, h / 2, w - 2, h - 4, { seed, compact: true });
+  const i = Number(cell?.id ?? 0);
+  // The same carved stones as the TV (public/art/cave.js); the phone writes the word on top,
+  // so a turned-over stone shows its find small in the corner.
+  const tile = { i, word: '', owner: a === 'key' || a === 'hidden' ? null : a, revealed: a !== 'key' && a !== 'hidden' };
+  drawStone(g, 1, 1, w - 2, h - 9, tile, performance.now() / 1000, { key: a === 'key' ? b : null, compact: true });
 }
