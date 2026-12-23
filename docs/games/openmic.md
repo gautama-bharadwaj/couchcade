@@ -1,6 +1,6 @@
 # Open Mic
 
-**Board & Card** · 3–10 players · [All games](../../README.md#games)
+**Board & Card** · 4–10 players · [All games](../../README.md#games)
 
 A comedy club of funny answers. Everyone gets two prompts on their phone ("A terrible name for a hair salon") and types the funniest answer they can. Each prompt goes to two players, and their answers face off on the TV with no names on them while everyone else votes. Every vote scores; take every vote for a Mic Drop. Round 2 is worth double, and the final round, The Encore, has everyone answer the same prompt for triple points. 580 prompts, never repeated until they've all been played.
 

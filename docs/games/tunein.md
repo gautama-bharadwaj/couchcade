@@ -1,6 +1,6 @@
 # Tune In
 
-**Board & Card** · 2–10 players, co-op · [All games](../../README.md#games)
+**Board & Card** · 3–10 players, co-op · [All games](../../README.md#games)
 
 A radio-dial guessing game. Each card is a band between two opposites (Bland ↔ Spicy) with a secret station on it. The DJ gives a clue; everyone drags their own needle, and the cream Crowd needle on the TV shows everyone's average, so talk it out. 423 original cards.
 
