@@ -39,6 +39,17 @@
     #lbHead .who { display: grid; }
     #lbHead b { font: 400 26px/1.1 var(--font-display); }
     #lbHead small { color: var(--plum-300); font-size: 15px; font-weight: 700; }
+    #lbHead .rename { margin-left: auto; flex: none; font-size: 16px; font-weight: 700; padding: 10px 14px; border-radius: 999px; border: 2px solid var(--plum-500); background: transparent; color: var(--card); }
+    /* Change your name (public/controller/lobby.js) */
+    #nameSheet { position: fixed; inset: 0; z-index: 31; display: none; align-items: flex-end; background: rgba(21, 8, 24, .6); }
+    #nameSheet.show { display: flex; }
+    #nameSheet .card { width: 100%; padding: 18px 16px max(18px, env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--plum-800); display: grid; gap: 10px; }
+    #nameSheet h2 { margin: 0; font: 400 28px/1.1 var(--font-display); }
+    #nameInput { font-size: 1.3rem; padding: 14px 16px; border-radius: 12px; border: 2px solid var(--plum-500); background: var(--plum-900); color: var(--card); user-select: text; -webkit-user-select: text; }
+    #nameMsg { min-height: 1.2em; color: var(--card); font-weight: 700; }
+    #nameSheet .row { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+    #nameSheet button { font-size: 18px; font-weight: 700; padding: 14px; border-radius: 14px; border: 2px solid var(--card); background: transparent; color: var(--card); }
+    #nameSheet #nameSave { background: var(--card); color: var(--ink); }
     #lbPawn { display: grid; justify-items: center; gap: 2px; color: var(--plum-300); font-size: 15px; font-weight: 700; }
     #lbPawn canvas { cursor: pointer; }
     #lbNext { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 18px; background: var(--plum-800); flex-wrap: wrap; }
@@ -324,6 +335,12 @@
   </section>
 
   <div id="gameSheet"><div class="card"></div></div>
+  <div id="nameSheet"><div class="card">
+    <h2>Your name</h2>
+    <input id="nameInput" maxlength="16" placeholder="Your name" autocomplete="nickname" enterkeyhint="done" />
+    <div id="nameMsg"></div>
+    <div class="row"><button id="nameCancel">Cancel</button><button id="nameSave">Save</button></div>
+  </div></div>
   <div id="countdown"><div id="cdTitle"></div><div id="cdNum"></div><div>Get your phone ready</div><button id="cdCancel">Cancel</button></div>
 
   <section id="pad" class="screen">

@@ -77,6 +77,38 @@ function animatePawn() {
   pawnRaf = requestAnimationFrame(animatePawn);
 }
 
+// --- Change your name: a sheet over the lobby (the header is rebuilt on every update) --------
+export const nameSheetOpen = () => $('nameSheet').classList.contains('show');
+
+function openNameSheet(name) {
+  $('nameInput').value = name;
+  $('nameMsg').textContent = '';
+  $('nameSheet').classList.add('show');
+  $('nameInput').focus();
+  $('nameInput').select();
+}
+
+export function closeNameSheet() {
+  $('nameSheet').classList.remove('show');
+  $('nameInput').blur();
+}
+
+function saveName() {
+  const name = $('nameInput').value.trim();
+  if (!name) return void ($('nameMsg').textContent = 'Type a name first');
+  if (name === cur?.me.name) return closeNameSheet();
+  $('nameMsg').textContent = '';
+  cur?.cmd({ t: 'rename', name });
+}
+
+$('nameSave').addEventListener('click', saveName);
+$('nameCancel').addEventListener('click', closeNameSheet);
+$('nameInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') saveName();
+  if (e.key === 'Escape') closeNameSheet();
+});
+$('nameSheet').addEventListener('click', (e) => e.target === $('nameSheet') && closeNameSheet());
+
 // --- Lobby ---------------------------------------------------------------------------
 export function renderPhoneLobby({ phase, me, cmd }) {
   cur = { phase, me, cmd };
@@ -92,7 +124,10 @@ export function renderPhoneLobby({ phase, me, cmd }) {
   head.textContent = '';
   const who = el('div', 'who');
   who.append(el('b', '', mine.name), el('small', '', isHost ? 'You’re the host' : 'On the couch'));
-  head.append(badge(self, 48), who);
+  const rename = el('button', 'rename', '✎ Name');
+  rename.setAttribute('aria-label', 'Change your name');
+  rename.addEventListener('click', () => openNameSheet(mine.name));
+  head.append(badge(self, 48), who, rename);
   if (!pawnCanvas) {
     [pawnCanvas, pawnCtx] = canvasOf(150, 150, 'bigPawn');
     pawnCanvas.addEventListener('click', () => {

@@ -55,6 +55,16 @@ export class Lobby {
     return { player, rejoined: false };
   }
 
+  /** A player changes their name (lobby only; see 'rename' in server/index.js). Returns { player } or { error }. */
+  rename(id, name) {
+    const p = this.players.get(id);
+    if (!p || p.bot) return { error: 'No such player' };
+    const clean = cleanName(name);
+    if (!clean) return { error: 'Type a name first' };
+    p.name = clean;
+    return { player: p };
+  }
+
   /**
    * Computer player for solo testing. Bots are always "connected", never host, and have no
    * socket; each game decides their moves (look for player.bot in server/games/*.js).
