@@ -286,7 +286,11 @@ export default {
     function screenFor(id) {
       if (!score.has(id)) return { title: 'Game in progress', lines: ['You can join the next game. Watch the TV!'] };
       const timer = st.left > 0 ? { left: st.left, limit: T[st.phase] } : undefined;
-      const footer = `${headOf()}${multNote()} · Your score ${score.get(id).toLocaleString('en-US')}`;
+      // Points are added when picking ends, but the TV stamps them in during the reveal: until the
+      // truth comes up, show the score from before this fact so the phone can't spoil it.
+      const spoiler = st.phase === 'reveal' && !st.reveal[st.step]?.truth;
+      const shown = score.get(id) - (spoiler ? (st.gained.get(id) ?? 0) : 0);
+      const footer = `${headOf()}${multNote()} · Your score ${shown.toLocaleString('en-US')}`;
 
       if (st.phase === 'round') {
         return {

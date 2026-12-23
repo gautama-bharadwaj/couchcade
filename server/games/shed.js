@@ -108,6 +108,9 @@ export default {
             st.dry++; // every card is in someone's hand
             break;
           }
+          // Only one card came back: whoever draws it can end up playing and redrawing the same
+          // two cards forever (with 2 players, Skip and Reverse give the turn straight back).
+          if (drawPile.length === 1) st.dry++;
         }
         const c = drawPile.pop();
         hands.get(id).push(c);
@@ -154,7 +157,8 @@ export default {
       const hand = hands.get(id);
       hand.splice(hand.indexOf(card), 1);
       discard.push(card);
-      st.dry = 0;
+      // Playing the card you just drew doesn't count as progress: it may be the only card left to draw.
+      if (card.id !== st.drewThisTurn) st.dry = 0;
       st.color = card.color ?? chosenColor;
       st.lastPlayed = { by: id, card, seq: ++st.seq };
       trackOne(id);

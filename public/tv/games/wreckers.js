@@ -106,7 +106,9 @@ export default {
         setTimeout(() => {
           if (reveal.safe) {
             sfx.fanfare();
-            say(pick(['Every lamp is lit. The ship comes home safe!', 'Safe in harbor!']), { interrupt: true });
+            // Night 4 with 7+ players takes two douses, so a single douse can still be safe.
+            if (reveal.douses) say(`${reveal.douses === 1 ? 'One douse' : `${reveal.douses} douses`}, but it held. The ship comes home safe!`, { interrupt: true });
+            else say(pick(['Every lamp is lit. The ship comes home safe!', 'Safe in harbor!']), { interrupt: true });
           } else {
             sfx.boom();
             say(`${reveal.douses === 1 ? 'One douse' : `${reveal.douses} douses`}. The ship is on the rocks!`, { interrupt: true });
@@ -330,7 +332,7 @@ function track(ctx, s, T) {
     klabel(ctx, `Night ${i + 1}`, cx, y + 20, { size: 18, color: ink });
     if (x.result) {
       klabel(ctx, x.result === 'safe' ? '✓ Safe' : '✗ Wreck', cx, y + 56, { size: 28, font: 'display', color: ink });
-      if (x.result === 'wreck') klabel(ctx, x.douses === 1 ? '1 douse' : `${x.douses} douses`, cx, y + 80, { size: 14, color: CREAM });
+      if (x.douses) klabel(ctx, x.douses === 1 ? '1 douse' : `${x.douses} douses`, cx, y + 80, { size: 14, color: ink });
     } else {
       drawLantern(ctx, cx, y + 48, 24, current ? 'lit' : 'dark', T);
       klabel(ctx, `Crew ${x.size}`, cx, y + 84, { size: 24, font: 'display', color: ink });
@@ -554,7 +556,7 @@ function status(ctx, s, rv, rt, times, pt) {
     case 'reveal': {
       const done = rt > times.shipTo;
       title = !done ? 'The ship comes in' : rv.safe ? 'Safe in harbour!' : 'On the rocks!';
-      sub = !done ? 'The cards turn over…' : rv.safe ? 'Every lamp was lit' : rv.douses === 1 ? '1 douse in the tower' : `${rv.douses} douses in the tower`;
+      sub = !done ? 'The cards turn over…' : rv.safe ? (rv.douses ? `Safe: ${rv.douses === 1 ? '1 douse' : `${rv.douses} douses`}, it held` : 'Every lamp was lit') : rv.douses === 1 ? '1 douse in the tower' : `${rv.douses} douses in the tower`;
       if (done) stamp(ctx, rv.safe ? 'Safe!' : 'On the rocks!', rv.safe ? 1340 : 330, 330, rt, times.shipTo, { size: 48, dark: !rv.safe });
       break;
     }

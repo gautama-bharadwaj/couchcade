@@ -50,7 +50,7 @@ let shown = new Map(); // player id -> points as drawn (counts up)
 
 const X = (x) => x + OX;
 const Y = (y) => y + OY;
-const nameIn = (s, id) => s.players.find((p) => p.id === id)?.name ?? '?';
+const nameIn = (s, id) => plainName(s.players.find((p) => p.id === id)?.name ?? '?');
 const colorIn = (s, id) => s.players.find((p) => p.id === id)?.color ?? '#888';
 const rowIndex = (s, id) => Math.max(0, s.players.findIndex((p) => p.id === id));
 const rowCenter = (s, id) => ({ x: PANEL_X + 60, y: ROWS_TOP + rowIndex(s, id) * rowH(s.players.length) + rowH(s.players.length) / 2 });
@@ -98,7 +98,7 @@ function onChange(prev, s, now) {
   if (move.kind === 'tripsDraw') {
     for (let k = 0; k < move.n; k++) flights.push({ kind: 'ticket', from: { x: DECK_POS.x, y: DECK_POS.y }, to: rowCenter(s, by), at: now + k * 120, dur: 640 });
   }
-  if (move.lastRound) setTimeout(() => say('Last round!', INK, `${nameIn(s, by)} has ${s.players.find((p) => p.id === by)?.cars} coaches left. One more turn each.`, 3600), 900);
+  if (move.lastRound) setTimeout(() => say('Last round!', INK, `${nameIn(s, by)} has ${coaches(s.players.find((p) => p.id === by)?.cars ?? 0)} left. One more turn each.`, 3600), 900);
   if (move.kind === 'over') overAt = now + 1200;
 }
 
@@ -137,7 +137,7 @@ export default {
     }
     if (move.lastRound) {
       setTimeout(() => sfx.alarm(), 900);
-      speak(`${who} is down to ${s.players.find((p) => p.id === move.by)?.cars} coaches. Last round, everyone!`, { delay: 1.5 });
+      speak(`${who} is down to ${coaches(s.players.find((p) => p.id === move.by)?.cars ?? 0)}. Last round, everyone!`, { delay: 1.5 });
     }
     if (move.kind === 'over') {
       sfx.fanfare();
@@ -274,6 +274,19 @@ function compass(ctx, x, y) {
 // ---- The desk, the tray and the station board ------------------------------------------------
 
 const plainName = (n) => String(n ?? '').replace(/ \(bot\)$/, '');
+const coaches = (n) => `${n} ${n === 1 ? 'coach' : 'coaches'}`;
+
+/**
+ * In the last round, where a seat stands: 'now' (playing their last turn), 'next' (still to
+ * play) or 'done'. `lastTurns` counts the current turn, so the current seat and the next
+ * lastTurns - 1 seats in order are still to play.
+ */
+function lastTurnState(s, i) {
+  const cur = s.players.findIndex((p) => p.id === s.turn);
+  if (cur < 0) return 'done';
+  const ahead = (i - cur + s.players.length) % s.players.length;
+  return ahead === 0 ? 'now' : ahead < s.lastTurns ? 'next' : 'done';
+}
 
 function desk(ctx, W, H) {
   const g = ctx.createLinearGradient(0, 0, W, H);
@@ -297,8 +310,9 @@ function desk(ctx, W, H) {
 function hazardFrame(ctx, now) {
   ctx.save();
   ctx.beginPath();
-  roundRect(ctx, MAP.x - 12, MAP.y - 12, MAP.w + 24, MAP.h + 24, 34);
-  roundRect(ctx, MAP.x + 2, MAP.y + 2, MAP.w - 4, MAP.h - 4, 24);
+  // Both outlines in one path (the roundRect helper starts a new path), so only the rim is striped.
+  ctx.roundRect(MAP.x - 12, MAP.y - 12, MAP.w + 24, MAP.h + 24, 34);
+  ctx.roundRect(MAP.x + 2, MAP.y + 2, MAP.w - 4, MAP.h - 4, 24);
   ctx.clip('evenodd');
   const off = (now / 40) % 40;
   for (let x = -MAP.h - 40; x < MAP.w + MAP.h + 80; x += 40) {
@@ -388,7 +402,7 @@ function panel(ctx, s, now, dt) {
     kitLabel(ctx, `${plainName(p.name)}'s turn`, PANEL_X + 80, 74, { size: 28, font: 'display', color: INK, align: 'left', maxW: W - 170 });
     const what = s.step === 'second' ? 'Take one more card' : s.step === 'trips' ? 'Choosing new trips' : s.lastTurns != null ? 'Last turn · make it count' : 'Take 2 cards, build or draw trips';
     kitLabel(ctx, what, PANEL_X + 80, 106, { size: 17, color: INK, align: 'left', maxW: W - 170 });
-    kitLabel(ctx, `${p.cars} coaches left`, PANEL_X + 80, 136, { size: 15, color: INK, align: 'left', alpha: 0.8 });
+    kitLabel(ctx, `${coaches(p.cars)} left`, PANEL_X + 80, 136, { size: 15, color: INK, align: 'left', alpha: 0.8 });
     clockRing(ctx, PANEL_R - 50, 99, 28, Math.max(0, s.left), 75);
   } else {
     kitLabel(ctx, 'Rajdhani', PANEL_X + (W - 8) / 2, 80, { size: 40, font: 'display', color: CREAM });
@@ -416,7 +430,7 @@ function panel(ctx, s, now, dt) {
     const tx = PANEL_X + 24 + bs;
     drawMark(ctx, p.mark, tx + 8, y + 4 + ch * 0.36, 8, CREAM, null);
     kitLabel(ctx, plainName(p.name), tx + 22, y + 4 + ch * 0.36, { size: ch > 70 ? 24 : 20, color: p.connected ? CREAM : '#9a8f86', align: 'left', maxW: W - bs - 120 });
-    const info = p.picking ? 'picking trips…' : `${p.cars} coaches · ${p.cards} cards · trips ${p.trips ? `${p.done}/${p.trips}` : '–'}`;
+    const info = p.picking ? 'picking trips…' : `${coaches(p.cars)} · ${p.cards} cards · trips ${p.trips ? `${p.done}/${p.trips}` : '–'}`;
     kitLabel(ctx, info, tx, y + 4 + ch * 0.7, { size: 15, color: p.cars <= 5 && !p.picking ? CREAM : '#cdbfae', align: 'left', maxW: W - bs - 110 });
     // Points token.
     const px = PANEL_R - 48, py = y + 4 + ch / 2;
@@ -425,7 +439,7 @@ function panel(ctx, s, now, dt) {
     kitLabel(ctx, String(Math.round(shown.get(p.id))), px, py + 2, { size: 24, font: 'display', color: INK });
     if (s.lastTurns != null && s.phase === 'play') {
       ctx.font = canvasFont('text', 13, 700);
-      const flag = mine ? 'last turn' : '1 more turn';
+      const flag = { now: 'last turn', next: '1 more turn', done: '✓ done' }[lastTurnState(s, i)];
       const fw = ctx.measureText(flag).width + 14;
       ctx.fillStyle = INK;
       roundRect(ctx, PANEL_X + W - 92 - fw, y - 2, fw, 20, 6);

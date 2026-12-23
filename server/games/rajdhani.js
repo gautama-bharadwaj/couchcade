@@ -597,7 +597,12 @@ export default {
       const myTurn = current() === id;
       const s = { art: 'rajdhani', lines: [] };
       s.title = myTurn ? (st.step === 'second' ? 'Take one more card' : 'Your turn') : `${name(current())}'s turn`;
-      if (st.lastTurns != null) s.tag = { label: myTurn ? 'Your last turn!' : 'Last round', color: '#e0512b' };
+      if (st.lastTurns != null) {
+        // lastTurns counts this turn, so the next lastTurns - 1 seats still play; the rest are done.
+        const ahead = (order.indexOf(id) - st.turn + order.length) % order.length;
+        const label = myTurn ? 'Your last turn!' : ahead >= st.lastTurns ? 'Last round: you\'re done' : ahead === 1 ? 'Your last turn is next' : 'Last round: 1 more turn';
+        s.tag = { label, color: '#e0512b' };
+      }
       if (myTurn) s.timer = { left: Math.max(0, st.left), limit: TURN_SECONDS };
       const pick = sel.get(id);
       const r = pick.route && routeById.get(pick.route);

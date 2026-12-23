@@ -115,3 +115,30 @@ test('a dropped Captain is waited for, then moved along once gone', () => {
   assert.equal(g.snapshot().phase, 'vote');
   assert.deepEqual(g.waitingOn(), []); // votes never hold the table up
 });
+
+test('night 4 with 7+ players: one douse holds, and the log still shows it', () => {
+  const t = setup(7);
+  const keepers = t.ids.filter((id) => ['Keeper', 'Lookout'].includes(t.role(id)));
+  const wrecker = t.ids.find((id) => t.role(id) === 'Wrecker' || t.role(id) === 'Ringleader');
+  const crewOf = (withWrecker) => {
+    const size = t.snap().nights[t.snap().night].size;
+    return withWrecker ? [wrecker, ...keepers.slice(0, size - 1)] : keepers.slice(0, size);
+  };
+  // Safe, wreck, safe: the game goes on to night 4, which takes two douses.
+  for (const wreck of [false, true, false]) {
+    assert.equal(propose(t, crewOf(wreck)), true);
+    voyage(t, (id) => (id === wrecker ? 'douse' : 'light'));
+  }
+  assert.equal(t.snap().night, 3);
+  assert.equal(t.snap().nights[3].needs, 2);
+  assert.equal(propose(t, crewOf(true)), true);
+  const crew = t.snap().crew;
+  for (const id of crew) t.g.onAction(id, { key: 'play', value: id === wrecker ? 'douse' : 'light' });
+  const r = t.snap().reveal;
+  assert.deepEqual([r.safe, r.douses], [true, 1]);
+  const screen = t.g.playerView(keepers[0]).screen;
+  assert.match(screen.lines[0], /1 douse/);
+  const log = screen.cards.map((c) => c.label);
+  assert.ok(log.includes('Night 4: safe (1 douse, it held)'), log.join(' | '));
+  assert.ok(log.includes('Night 1: safe'), log.join(' | '));
+});

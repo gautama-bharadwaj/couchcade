@@ -455,6 +455,8 @@ export default {
             break;
           case 'guess':
             if (st.left <= 0 || (!voters(t).length && clock - st.phaseAt > AWAY_S)) endTurn();
+            // A Seeker's phone dropped: fewer votes may now be enough to turn a word over.
+            else tally();
             break;
           case 'end':
             if (st.left <= 0) st.over = true;

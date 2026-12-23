@@ -631,7 +631,8 @@ function ledger(ctx, s, now) {
   const sum = s.summary;
   const t = (now - roundAt) / 1000;
   const k = easeBack(clamp01(t / 0.45));
-  const gone = clamp01((now - winAt) / 400); // the ledger makes way for the champion
+  // Between rounds the ledger stays up; after the last round it makes way for the champion.
+  const gone = s.phase === 'over' ? clamp01((now - winAt) / 400) : 0;
   if (gone >= 1) return;
   ctx.save();
   ctx.globalAlpha = 1 - gone;

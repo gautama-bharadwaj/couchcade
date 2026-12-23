@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FACTS } from '../server/games/tales-facts.js';
-import { normalize, isTruth } from '../server/games/tales.js';
+import tales, { normalize, isTruth } from '../server/games/tales.js';
 
 test('every fact has one blank, an answer and at least four house fakes', () => {
   assert.ok(FACTS.length >= 300, `only ${FACTS.length} facts`);
@@ -47,4 +47,25 @@ test('the truth is caught in its common disguises', () => {
   assert.ok(!isTruth('fig', fact('pig')));
   assert.ok(!isTruth('parade', fact('flamboyance')));
   assert.ok(!isTruth('', fact('flamboyance')));
+});
+
+test("phones don't show this fact's points until the TV reveals the truth", () => {
+  const players = new Map(['a', 'b', 'c'].map((id) => [id, { id, name: id, color: '#fff', connected: true }]));
+  const g = tales.create({ players });
+  const footer = (id) => g.playerView(id).screen.footer;
+  for (let k = 0; k < 20 && g.snapshot().phase !== 'write'; k++) g.update(1);
+  for (const id of players.keys()) g.onAction(id, { key: 'auto' });
+  g.update(0.01);
+  assert.equal(g.snapshot().phase, 'pick');
+  g.onAction('a', { key: 'pick', value: 'truth' });
+  // b and c each fall for a fake that isn't their own.
+  for (const id of ['b', 'c']) g.onAction(id, { key: 'pick', value: g.playerView(id).screen.choose.options.find((o) => o.id !== 'truth' && !o.disabled).id });
+  g.update(0.01);
+  assert.equal(g.snapshot().phase, 'reveal');
+  assert.match(footer('a'), /Your score 0$/);
+  for (let k = 0; k < 200 && !g.snapshot().reveal[g.snapshot().step]?.truth; k++) g.update(0.5);
+  assert.ok(g.snapshot().reveal[g.snapshot().step]?.truth);
+  const total = g.snapshot().players.find((p) => p.id === 'a').score;
+  assert.ok(total >= 1000);
+  assert.ok(footer('a').endsWith(`Your score ${total.toLocaleString('en-US')}`));
 });

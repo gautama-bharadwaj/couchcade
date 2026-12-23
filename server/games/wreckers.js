@@ -393,7 +393,7 @@ export default {
     const historyCards = () =>
       st.nights
         .filter((x) => x.result)
-        .map((x, i) => ({ art: x.result, label: `Night ${i + 1}: ${x.result === 'safe' ? 'safe' : `wrecked (${s(x.douses, 'douse')})`}`, sub: list(x.crew) }));
+        .map((x, i) => ({ art: x.result, label: `Night ${i + 1}: ${x.result === 'wreck' ? `wrecked (${s(x.douses, 'douse')})` : x.douses ? `safe (${s(x.douses, 'douse')}, it held)` : 'safe'}`, sub: list(x.crew) }));
 
     // Your letter (role), what you know, behind hold-to-peek. The closed letter looks the same on
     // every phone, and the open parts of each screen read the same whatever your role, so a glance
@@ -548,7 +548,7 @@ export default {
       return {
         title: rv.safe ? 'Safe in harbor!' : 'On the rocks!',
         secret,
-        lines: [rv.douses ? `${s(rv.douses, 'douse')} in the tower.` : 'Every lamp was lit.', `${s(ships(), 'ship')} safe, ${s(wrecks(), 'wreck')}.`],
+        lines: [!rv.douses ? 'Every lamp was lit.' : rv.safe ? `${s(rv.douses, 'douse')} in the tower, but it took ${night().needs} tonight.` : `${s(rv.douses, 'douse')} in the tower.`, `${s(ships(), 'ship')} safe, ${s(wrecks(), 'wreck')}.`],
         cards: historyCards(),
       };
     }

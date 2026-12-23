@@ -1,4 +1,4 @@
-// Open Mic: a party game of funny answers for 3–10, set in a little comedy club.
+// Open Mic: a party game of funny answers for 4–10, set in a little comedy club.
 //
 // Rounds 1 and 2: every player gets two prompts on their phone ("A terrible name for a hair
 // salon") and types the funniest answer they can. Each prompt goes to exactly two players. Then, one
@@ -74,7 +74,7 @@ export default {
   tab: 'board',
   icon: '🎤',
   description: 'Write the funniest answer to a prompt. Two answers go head to head, and the room votes.',
-  minPlayers: 3,
+  minPlayers: 4,
   maxPlayers: 10,
   controller: { type: 'screens' },
   // How to play, shown on the TV at the start (host can skip). Drawn by drawRules in public/tv/games/openmic.js.

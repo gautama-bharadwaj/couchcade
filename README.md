@@ -45,7 +45,7 @@ Hidden roles in a mansion. Secret Thieves steal gems at night; everyone picks a 
   <img src="docs/screenshots/gala-phone.webp" alt="Voting on a phone in Midnight Gala" height="315">
 </p>
 
-#### [Tint & Tell](docs/games/tint.md) · 2–10 players
+#### [Tint & Tell](docs/games/tint.md) · 3–10 players
 A color-clue game around a big color wheel. The Teller picks a secret swatch and gives a one-word clue (no color names); everyone pins a guess on their phone's wheel. Then a two-word clue, and a chance to move. Closer pins score more, and the Teller scores the best guess. [Watch it and see how to play →](docs/games/tint.md)
 
 <p>
@@ -61,7 +61,7 @@ A team word-clue game. 25 words on the TV each hide an Ember gem, a Frost gem, d
   <img src="docs/screenshots/hoard-phone.webp" alt="Voting for a word on a phone in Dragon Hoard" height="315">
 </p>
 
-#### [Tune In](docs/games/tunein.md) · 2–10 players, co-op
+#### [Tune In](docs/games/tunein.md) · 3–10 players, co-op
 A radio-dial guessing game. Each card is a band between two opposites (Bland ↔ Spicy) with a secret station on it. The DJ gives a clue; everyone drags their own needle, and the cream Crowd needle on the TV shows everyone's average, so talk it out. 423 original cards. [Watch it and see how to play →](docs/games/tunein.md)
 
 <p>
@@ -109,7 +109,7 @@ Hidden loyalties at a lighthouse. Most of you are Keepers; two or three are secr
   <img src="docs/screenshots/wreckers-phone.webp" alt="Choosing to light or douse the lamp on a phone in Wreckers" height="315">
 </p>
 
-#### [Open Mic](docs/games/openmic.md) · 3–10 players
+#### [Open Mic](docs/games/openmic.md) · 4–10 players
 A comedy club of funny answers. Everyone gets two prompts on their phone ("A terrible name for a hair salon") and types the funniest answer they can. Each prompt goes to two players, and their answers face off on the TV with no names on them while everyone else votes. Every vote scores; take every vote for a Mic Drop. Round 2 is worth double, and the final round, The Encore, has everyone answer the same prompt for triple points. 580 prompts, never repeated until they've all been played. [Watch it and see how to play →](docs/games/openmic.md)
 
 <p>

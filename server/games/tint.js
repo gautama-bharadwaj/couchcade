@@ -1,4 +1,4 @@
-// Tint & Tell: a color-clue party game for 2–10. The TV shows a big color wheel: 24 hue spokes
+// Tint & Tell: a color-clue party game for 3–10. The TV shows a big color wheel: 24 hue spokes
 // by 6 rings, palest in the middle and darkest at the rim (144 swatches).
 //
 // Each turn one player is the Teller. Their phone offers three secret swatches; they pick one and
@@ -11,7 +11,7 @@
 //   0 steps (Bullseye) 4 · 1 step 3 · 2 steps 2 · 3 steps 1
 //   Called it: +1 for keeping your first pin through the two-word clue and landing within 1 step.
 //   The Teller scores as much as the best guess that turn (without bonuses).
-// Everyone is Teller once (twice with 2–3 players). Most points wins.
+// Everyone is Teller once (twice with 3 players). Most points wins.
 // Bots (lobby "Add bot") give clues from a small word list and guess by looking words up in it.
 
 export const HUES = 24;
@@ -79,7 +79,7 @@ export default {
   tab: 'board',
   icon: '🎨',
   description: 'Clue a secret color in one word, then two. Pin it on the wheel.',
-  minPlayers: 2,
+  minPlayers: 3,
   maxPlayers: 10,
   controller: { type: 'screens' },
   // How to play, shown on the TV at the start (host can skip). Drawn by drawRules in public/tv/games/tint.js.

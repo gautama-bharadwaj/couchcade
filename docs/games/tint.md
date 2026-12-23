@@ -1,6 +1,6 @@
 # Tint & Tell
 
-**Board & Card** · 2–10 players · [All games](../../README.md#games)
+**Board & Card** · 3–10 players · [All games](../../README.md#games)
 
 A color-clue game around a big color wheel. The Teller picks a secret swatch and gives a one-word clue (no color names); everyone pins a guess on their phone's wheel. Then a two-word clue, and a chance to move. Closer pins score more, and the Teller scores the best guess.
 
