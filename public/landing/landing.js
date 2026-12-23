@@ -37,6 +37,29 @@ $('joinForm').addEventListener('submit', (e) => {
   location.href = `/?room=${c}`;
 });
 
+// ---- Host on this screen, from a phone ----------------------------------------------------------
+// The host page is a 1600x900 board scaled to fit, made for a screen everyone watches. On a phone it is
+// tiny, so a phone gets asked first: join instead, or host anyway. Phones are told apart by the shorter
+// side of the screen (not the window, so a small laptop window still hosts straight away): the biggest
+// phones are about 440 CSS px across, the smallest iPad 744.
+const isPhone = () => Math.min(screen.width, screen.height) < 600;
+const dlg = $('phoneHost');
+$('hostBtn').addEventListener('click', (e) => {
+  if (!isPhone() || typeof dlg.showModal !== 'function') return;
+  e.preventDefault();
+  dlg.showModal();
+});
+$('phoneJoin').addEventListener('click', () => {
+  dlg.close();
+  code.focus();
+  code.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+});
+// A tap on the backdrop closes it (the dialog's own padding is the dialog too, so check where it landed).
+dlg.addEventListener('click', (e) => {
+  const r = dlg.getBoundingClientRect();
+  if (e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dlg.close();
+});
+
 // ---- The shelf: a few game boxes, idling ---------------------------------------------------
 // Ids and titles from server/games/. One of each kind of evening: board, cards, words, drawing, hidden roles.
 const SHELF = [['tidewake', 'Tidewake'], ['shed', 'Shed!'], ['tunein', 'Tune In'], ['doodle', 'Doodle Post'], ['henhouse', 'Fox in the Henhouse'], ['bazaar', 'Bazaar']];
