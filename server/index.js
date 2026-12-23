@@ -207,6 +207,7 @@ function notFound(res) {
 //                     {t:'seat', id, play}                  host phone or TV: who plays when the game seats fewer than are here
 //                     {t:'want', gameId|null}               any player, lobby: pin "I want this" on a game (TV shelf)
 //                     {t:'wave'}                            any player, lobby: their pawn waves on the TV
+//                     {t:'rename', name}                    any player, lobby: change their own name
 //                     {t:'addBot'} {t:'removeBot'}                 host phone or TV, lobby only
 //                     {t:'rules', do}                       host phone or TV: show | next | back | skip
 //                     {t:'skipWait'}                        host phone or TV: stop waiting for a dropped phone
@@ -214,6 +215,7 @@ function notFound(res) {
 //                     {t:'clientError', message}            TV or phone script error, for the server log
 //   server -> tv      {t:'room', code, pin} | {t:'needPin', wrong}   code null on a LAN (one room)
 //   server -> player  {t:'welcome', id, token, name, color, seat, room} | {t:'full', max} | {t:'noRoom', room}
+//                     {t:'renamed', name}                   their new name, cleaned (after 'rename')
 //                     {t:'you', data}                       game's playerView, ~10/s, only when it changed
 //   server -> all     {t:'phase', phase, gameId, games, controller, hostId, players, results, rules, intro, waiting}
 //   server -> tv      {t:'state', gameId, data, pads}       game snapshot, up to TICK_HZ (unchanged ones are skipped,
@@ -319,6 +321,21 @@ function onMessage(ws, msg, addr) {
         room.broadcastTv({ t: 'wave', id: ws.playerId });
       }
       break;
+
+    case 'rename': {
+      // Only on the couch, so a game never sees a name change mid-round.
+      if (ws.role !== 'player' || !room) return;
+      if (room.session.phase !== 'lobby') return send(ws, { t: 'error', message: 'Change your name back in the lobby' });
+      if (Date.now() - (ws.lastRename ?? 0) < 1000) return send(ws, { t: 'error', message: 'One moment, then try again' });
+      ws.lastRename = Date.now();
+      const old = room.lobby.players.get(ws.playerId)?.name;
+      const r = room.lobby.rename(ws.playerId, typeof msg.name === 'string' ? msg.name : '');
+      if (r.error) return send(ws, { t: 'error', message: r.error });
+      send(ws, { t: 'renamed', name: r.player.name });
+      room.session.changed();
+      log.info('lobby', `${room.tag}Renamed: ${old} -> ${r.player.name} (#${ws.playerId})`);
+      break;
+    }
 
     case 'select':
     case 'start':

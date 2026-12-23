@@ -14,7 +14,7 @@ import { buildSketch, sketchBusy } from './sketch.js';
 import { holdButton, buildTray, buildFan, buildSteppers } from './parts.js';
 import { drawBadge } from '../kit/pawn.js';
 import { withSeat } from '../kit/palette.js';
-import { renderPhoneLobby, renderCountdown, renderWatching } from './lobby.js';
+import { renderPhoneLobby, renderCountdown, renderWatching, closeNameSheet, nameSheetOpen } from './lobby.js';
 
 const $ = (id) => document.getElementById(id);
 const HEARTBEAT_HZ = 30; // resend the current input at least this often (keeps Wi-Fi awake too)
@@ -92,6 +92,12 @@ function connect() {
         $('who').textContent = msg.name;
         if (phase) render();
         break;
+      case 'renamed':
+        me.name = msg.name;
+        localStorage.setItem('cc.name', msg.name);
+        $('who').textContent = msg.name;
+        closeNameSheet();
+        break;
       case 'phase':
         phase = msg;
         if (msg.phase === 'lobby') keepAwake.stop();
@@ -132,6 +138,7 @@ function connect() {
           $('joinMsg').textContent = msg.message;
           break;
         }
+        if (nameSheetOpen()) return void ($('nameMsg').textContent = msg.message);
         $('lobbyMsg').textContent = msg.message;
         setTimeout(() => ($('lobbyMsg').textContent = ''), 3000);
         break;
@@ -222,7 +229,12 @@ function render() {
   if (phase.phase !== 'playing' || phase.intro) $('rulesSheet').classList.remove('show');
 
   renderCountdown({ phase, me, cmd });
-  if (phase.phase !== 'lobby') $('gameSheet').classList.remove('show');
+  if (phase.phase !== 'lobby') {
+    $('gameSheet').classList.remove('show');
+    closeNameSheet();
+  }
+  const mine = phase.players.find((p) => p.id === me.id);
+  if (mine) $('who').textContent = mine.name;
   if (phase.phase === 'lobby') {
     show('lobby');
     renderPhoneLobby({ phase, me, cmd });
