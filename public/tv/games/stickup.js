@@ -4,13 +4,15 @@ import { lerpById, circle, text } from './util.js';
 // Hit sparks, damage numbers, screen shake and death ragdolls are client-side decoration
 // driven by the snapshot's fx events; the server decides everything that matters.
 
+import { tag, countdown, roster, banner, board, say, seated, plain, rgba, clamp, INK, CREAM, GOLD, TAU, drawPawn } from './arcade.js';
+
 const H = 72; // must match server body height
 const HEAD_R = 11;
 
 const THEMES = {
-  rooftops: { sky: ['#141a33', '#2a2448'], solid: '#262c40', solidTop: '#3d4663', ledge: '#5b6788' },
-  factory: { sky: ['#15171c', '#23262e'], solid: '#2c2f36', solidTop: '#555b66', ledge: '#7a808c' },
-  lava: { sky: ['#1a0d0d', '#36130e'], solid: '#2e2020', solidTop: '#5a3a30', ledge: '#7a5446' },
+  rooftops: { sky: ['#191440', '#3a2a66'], solid: '#2c2752', solidTop: '#4a4380', ledge: '#8f86c8' },
+  factory: { sky: ['#23262e', '#3a3e48'], solid: '#30343c', solidTop: '#5d636e', ledge: '#9aa0ab' },
+  lava: { sky: ['#2a120c', '#5a2614'], solid: '#33221e', solidTop: '#6a4434', ledge: '#9a6a52' },
 };
 
 let lastCur = null;
@@ -188,6 +190,9 @@ function drawBackground(ctx, s, theme, arena, now) {
       const w = 70 + ((i * 37) % 60);
       const h = 160 + ((i * 53) % 200);
       ctx.fillRect(i * 105 - 20, arena.h - h - 260, w, h + 260);
+      ctx.fillStyle = 'rgba(255,226,170,.22)';
+      for (let wy = arena.h - h - 240; wy < arena.h - 120; wy += 34) for (let wx = i * 105 - 8; wx < i * 105 - 20 + w - 14; wx += 22) if (((wx * 7 + wy * 3) % 5) < 2) ctx.fillRect(wx, wy, 9, 14);
+      ctx.fillStyle = '#1b2036';
     }
   } else if (s.arena.id === 'factory') {
     ctx.strokeStyle = '#2b2f38';
@@ -197,6 +202,15 @@ function drawBackground(ctx, s, theme, arena, now) {
       ctx.moveTo(x, 0);
       ctx.lineTo(x, arena.h);
       ctx.stroke();
+    }
+    // Hanging lamps with soft light cones.
+    for (let x = 200; x < arena.w; x += 300) {
+      const cone = ctx.createLinearGradient(0, 30, 0, 700);
+      cone.addColorStop(0, 'rgba(255,240,200,.16)');
+      cone.addColorStop(1, 'rgba(255,240,200,0)');
+      ctx.fillStyle = cone;
+      ctx.beginPath(); ctx.moveTo(x - 24, 40); ctx.lineTo(x + 24, 40); ctx.lineTo(x + 140, 700); ctx.lineTo(x - 140, 700); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e9dcc8'; ctx.fillRect(x - 28, 26, 56, 14);
     }
     // Pit glow
     const pg = ctx.createLinearGradient(0, 760, 0, 900);
@@ -384,79 +398,70 @@ function drawProjectiles(ctx, prev, cur, alpha, now) {
 // ---- Fighters ---------------------------------------------------------------------------
 function drawFighter(ctx, p, s, now) {
   const { x, y } = p;
-  const fade = p.connected ? 1 : 0.5;
-  ctx.globalAlpha = fade;
-  const color = p.hurt ? '#ffffff' : p.color;
+  const t = now / 1000;
+  ctx.save();
+  ctx.globalAlpha = p.connected ? 1 : 0.5;
+  const hipY = y - 24;
   const shoulderY = y - H + 30;
-  const hipY = y - 30;
-
-  if (p.shield) circle(ctx, x, y - H / 2, 52, `rgba(140, 200, 255, ${0.12 + 0.08 * Math.sin(now / 80)})`);
-
-  ctx.strokeStyle = color;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 7;
-
-  // Legs: run cycle when moving on the ground, tucked in the air.
+  // Glow in the fighter's own colour.
+  const g = ctx.createRadialGradient(x, y - 40, 4, x, y - 40, 62);
+  g.addColorStop(0, rgba(p.color, 0.32));
+  g.addColorStop(1, rgba(p.color, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y - 40, 62, 0, TAU); ctx.fill();
+  if (p.shield) {
+    ctx.save(); ctx.setLineDash([8, 8]); ctx.lineDashOffset = -t * 30; ctx.lineWidth = 3; ctx.strokeStyle = rgba(CREAM, 0.85);
+    ctx.beginPath(); ctx.arc(x, y - 38, 50, 0, TAU); ctx.stroke(); ctx.restore();
+  }
+  // Stick legs: a run cycle on the ground, tucked in the air.
   const running = p.grounded && Math.abs(p.vx) > 40;
   const ph = running ? now / 70 : 0;
-  const legs = p.grounded
-    ? [Math.sin(ph) * (running ? 16 : 7), -Math.sin(ph) * (running ? 16 : 7)]
-    : [10 * p.facing, -6 * p.facing];
+  const legs = p.grounded ? [Math.sin(ph) * (running ? 14 : 6), -Math.sin(ph) * (running ? 14 : 6)] : [10 * p.facing, -6 * p.facing];
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 7;
   ctx.beginPath();
   for (const off of legs) {
-    const kneeX = x + off * 0.6 + (p.grounded ? 0 : 6 * p.facing);
-    const kneeY = p.grounded ? hipY + 16 : hipY + 12;
-    ctx.moveTo(x, hipY);
-    ctx.lineTo(kneeX, kneeY);
+    ctx.moveTo(x + off * 0.2, hipY);
+    ctx.lineTo(x + off * 0.6 + (p.grounded ? 0 : 6 * p.facing), p.grounded ? hipY + 12 : hipY + 9);
     ctx.lineTo(x + off, p.grounded ? y - 2 : y - 8);
   }
-  // Body
-  ctx.moveTo(x, hipY);
-  ctx.lineTo(x, y - H + 2 * HEAD_R);
   ctx.stroke();
-
-  // Head
-  circle(ctx, x, y - H + HEAD_R, HEAD_R, color);
-  // Eye shows facing
-  circle(ctx, x + p.facing * 5, y - H + HEAD_R - 2, 2.5, '#0b0d12');
-
-  // Arms: front arm reaches to the hand along the aim (matches the server's hand position).
+  // The pawn body (white flash when hurt).
+  const body = p.hurt ? { ...p, color: '#ffffff' } : p;
+  drawPawn(ctx, x, hipY + 6, 54, body, { t: t + (p.seat || 0) * 0.37, face: p.hurt ? 'oh' : p.charging > 0 ? 'focus' : 'smile', shadow: false, mark: true });
+  // Arm to the hand along the aim (matches the server's hand position), weapon in hand.
   let aim = p.aim;
   if (p.swing) aim += -p.facing * 0.9 * Math.sin(now / 30);
-  const handX = x + Math.cos(aim) * 26;
-  const handY = shoulderY + Math.sin(aim) * 26;
-  ctx.beginPath();
-  ctx.moveTo(x, shoulderY);
-  ctx.lineTo(handX, handY);
-  // Back arm
-  ctx.moveTo(x, shoulderY);
-  ctx.lineTo(x - p.facing * 12 + (running ? Math.sin(ph) * 8 : 0), shoulderY + 22);
-  ctx.stroke();
-
-  // Weapon in hand
+  const handX = x + Math.cos(aim) * 28;
+  const handY = shoulderY + Math.sin(aim) * 28;
+  ctx.strokeStyle = INK; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(x + Math.cos(aim) * 10, shoulderY + 4); ctx.lineTo(handX, handY); ctx.stroke();
+  ctx.beginPath(); ctx.arc(handX, handY, 5, 0, TAU); ctx.fillStyle = CREAM; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
   ctx.save();
   ctx.translate(handX, handY);
   ctx.rotate(aim);
   if (Math.cos(aim) < 0) ctx.scale(1, -1);
   drawWeapon(ctx, p.weapon, 1, p.swing);
   if (p.charging > 0) {
-    circle(ctx, 30, 0, 4 + p.charging * 12, `rgba(127, 232, 255, ${0.4 + 0.5 * p.charging})`);
+    ctx.beginPath(); ctx.arc(30, 0, 4 + p.charging * 12, 0, TAU); ctx.fillStyle = rgba(CREAM, 0.4 + 0.5 * p.charging); ctx.fill();
   }
   ctx.restore();
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 function drawTag(ctx, p) {
-  const y = p.y - H - 26;
-  // Health bar
-  const w = 64;
-  ctx.fillStyle = 'rgba(0,0,0,.55)';
-  ctx.fillRect(p.x - w / 2 - 2, y - 2, w + 4, 11);
-  ctx.fillStyle = p.hp > 50 ? '#46d17a' : p.hp > 25 ? '#ffc93c' : '#ff5a5f';
-  ctx.fillRect(p.x - w / 2, y, (w * p.hp) / 100, 7);
-  text(ctx, p.name, p.x, y - 10, { size: 20, weight: 700, color: p.color });
-  if (p.weapon !== 'fists' && p.ammo != null) text(ctx, String(p.ammo), p.x + w / 2 + 14, y + 8, { size: 16, color: '#cfd5e0' });
+  const y = p.y - H - 22;
+  // Health bar: cream on ink, thick enough to read from the couch.
+  const w = 70;
+  ctx.fillStyle = INK;
+  ctx.beginPath(); ctx.roundRect(p.x - w / 2 - 3, y - 3, w + 6, 14, 7); ctx.fill();
+  ctx.fillStyle = p.hp > 30 ? CREAM : '#c9b9a6';
+  ctx.beginPath(); ctx.roundRect(p.x - w / 2, y, Math.max(4, (w * p.hp) / 100), 8, 4); ctx.fill();
+  if (p.hp <= 30) { ctx.strokeStyle = INK; ctx.lineWidth = 2; for (let k = 6; k < (w * p.hp) / 100; k += 8) { ctx.beginPath(); ctx.moveTo(p.x - w / 2 + k, y); ctx.lineTo(p.x - w / 2 + k - 4, y + 8); ctx.stroke(); } }
+  tag(ctx, p.x, y - 6, seated(p), { size: 18 });
+  if (p.weapon !== 'fists' && p.ammo != null) say(ctx, String(p.ammo), p.x + w / 2 + 16, y + 4, { size: 16, color: CREAM, stroke: INK, lw: 4 });
 }
 
 function drawDead(ctx, p, now) {
@@ -549,44 +554,37 @@ function drawWeapon(ctx, weapon, scale = 1, swing = false) {
 
 // ---- HUD ------------------------------------------------------------------------------------
 function drawHud(ctx, s, arena) {
-  // Top bar, inside the TV's safe margin.
-  const x = 80;
-  const y = 64;
-  text(ctx, `${s.arena.title} · Round ${s.round} · first to ${s.winScore}`, x, y, { size: 24, weight: 700, color: '#aab3c8', align: 'left' });
-  if (s.suddenDeath && s.phase === 'play') text(ctx, 'SUDDEN DEATH', arena.w - 80, y, { size: 26, weight: 900, color: '#ff5a5f', align: 'right' });
-
-  // Score chips along the bottom.
-  const chips = s.scores.filter((p) => s.players.some((q) => q.id === p.id));
-  const chipW = 200;
-  let cx = arena.w / 2 - (chips.length * chipW) / 2;
-  const by = arena.h - 50;
-  for (const p of chips) {
-    const f = s.players.find((q) => q.id === p.id);
-    ctx.globalAlpha = f?.alive ? 1 : 0.4;
-    ctx.fillStyle = 'rgba(11, 13, 18, .65)';
-    ctx.fillRect(cx + 4, by - 26, chipW - 8, 40);
-    circle(ctx, cx + 22, by - 6, 9, p.color);
-    text(ctx, p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name, cx + 38, by + 1, { size: 20, weight: 700, align: 'left' });
-    text(ctx, String(p.score), cx + chipW - 18, by + 2, { size: 24, weight: 900, color: '#ffc93c', align: 'right' });
-    ctx.globalAlpha = 1;
-    cx += chipW;
-  }
+  // Round + arena chip bottom left, everyone's chips along the bottom with five pips.
+  ctx.fillStyle = 'rgba(14,10,22,.88)';
+  ctx.beginPath(); ctx.roundRect(70, 818, 170, 56, 16); ctx.fill();
+  say(ctx, `Round ${s.round}`, 88, 836, { size: 22, font: 'display', align: 'left' });
+  say(ctx, s.arena.title, 88, 860, { size: 17, color: rgba(CREAM, 0.8), align: 'left' });
+  const byId = new Map(s.players.map((p) => [p.id, p]));
+  const chips = s.scores.filter((p) => byId.has(p.id)).map((r) => seated({ ...r, seat: r.seat ?? byId.get(r.id)?.seat }));
+  roster(ctx, chips, {
+    layout: 'row', x0: 254, x1: 1530, y: 818, h: 56, w: 200, gap: 8,
+    each: (p) => ({ pips: p.score, of: s.winScore, out: !byId.get(p.id)?.alive && s.phase === 'play', place: !byId.get(p.id)?.alive && s.phase === 'play' ? 'out' : null }),
+  });
+  if (s.suddenDeath && s.phase === 'play') banner(ctx, 'SUDDEN DEATH', 'everyone loses health slowly', { x: 800, y: 70, size: 40, age: 1 });
 }
 
+let cd = { word: '', at: 0 };
+let overAt = 0;
 function drawBanner(ctx, s, arena) {
-  const cx = arena.w / 2;
-  const cy = arena.h / 2;
-  if (s.phase === 'countdown') {
-    ctx.fillStyle = 'rgba(11, 13, 18, .45)';
-    ctx.fillRect(0, cy - 150, arena.w, 220);
-    text(ctx, s.arena.title, cx, cy - 80, { size: 44, weight: 800, color: '#aab3c8' });
-    text(ctx, String(s.timer || 'FIGHT'), cx, cy + 40, { size: 140, weight: 900, color: '#ffc93c' });
-  } else if (s.phase === 'roundover') {
-    const line = s.matchWinner ? `${s.matchWinner} wins the match!` : s.roundWinner ? `${s.roundWinner} wins the round` : 'Draw!';
-    ctx.fillStyle = 'rgba(11, 13, 18, .7)';
-    ctx.fillRect(0, cy - 70, arena.w, 120);
-    text(ctx, line, cx, cy + 14, { size: 64, weight: 900 });
-  }
+  const now = performance.now();
+  const word = s.phase === 'countdown' ? String(s.timer || 'FIGHT!') : /^\d/.test(cd.word) ? 'FIGHT!' : cd.word;
+  if (word !== cd.word) cd = { word, at: now };
+  if (s.phase === 'countdown') banner(ctx, s.arena.title, `Round ${s.round} · first to ${s.winScore}`, { x: 800, y: 200, size: 44, age: 1 });
+  if (s.phase === 'countdown' || (cd.word === 'FIGHT!' && now - cd.at < 900)) countdown(ctx, cd.word, (now - cd.at) / 1000, { x: 800, y: 430, size: 180 });
+  if (s.phase !== 'roundover') { overAt = 0; return; }
+  if (!overAt) overAt = now;
+  const byId = new Map(s.players.map((p) => [p.id, p]));
+  const rows = s.scores.filter((r) => byId.has(r.id) || r.score > 0).map((r) => {
+    const won = s.roundWinner && r.name === s.roundWinner;
+    return { p: seated({ ...r, seat: r.seat ?? byId.get(r.id)?.seat }), n: r.score, plus: won ? '+1' : null, sub: won ? 'last one standing' : null };
+  });
+  const title = s.matchWinner ? `${plain(s.matchWinner)} wins the match!` : s.roundWinner ? `${plain(s.roundWinner)} takes round ${s.round}` : 'Nobody left: a draw';
+  board(ctx, { kicker: `First to ${s.winScore}`, title, sub: s.matchWinner ? 'results next' : 'next round soon', rows, of: s.winScore, age: (now - overAt) / 1000, skin: { fill: '#232a30', edge: '#8a6a3a' } });
 }
 
 function pickC(a) {

@@ -427,7 +427,7 @@ export default {
 
     function standings() {
       return [...bodies.entries()]
-        .map(([id, b]) => ({ id, name: players.get(id)?.name ?? '?', color: players.get(id)?.color ?? '#888', score: b.score }))
+        .map(([id, b]) => ({ id, name: players.get(id)?.name ?? '?', color: players.get(id)?.color ?? '#888', seat: players.get(id)?.colorIndex, bot: !!players.get(id)?.bot, score: b.score }))
         .sort((x, y) => y.score - x.score);
     }
 
@@ -466,6 +466,8 @@ export default {
                 id,
                 name: p?.name ?? '?',
                 color: p?.color ?? '#888',
+                seat: p?.colorIndex,
+                bot: !!p?.bot,
                 connected: !!p?.connected,
                 x: Math.round(b.x),
                 y: Math.round(b.y),
@@ -495,7 +497,7 @@ export default {
         else if (clock < b.counterUntil) status = 'Perfect dodge! Full charge ready';
         else if (b.charging) status = b.charge >= 1 ? 'Full power! Let go to lunge' : 'Charging…';
         else status = clock >= b.dodgeReadyAt ? 'Hold Charge, let go to lunge' : 'Dodge recharging…';
-        return { status, score: b.score, dashReady: b.alive && clock >= b.lungeReadyAt };
+        return { status, score: b.score, dashReady: b.alive && clock >= b.lungeReadyAt, out: b.inRound && !b.alive && phase === 'play' };
       },
 
       isOver: () => matchDone,

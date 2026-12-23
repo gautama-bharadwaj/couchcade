@@ -4,6 +4,8 @@ import { lerpById, circle, text } from './util.js';
 // pajama kids, flying pillows and lots of feathers. Feathers, squish and shake are decoration
 // driven by the snapshot's fx events; the server decides everything that matters.
 
+import { tag, countdown, banner, board, say, seated, plain, rgba, clamp, star as starShape, INK, CREAM, GOLD, TAU, drawPawn, drawBadge } from './arcade.js';
+
 const H = 64; // must match the server body height
 
 let lastCur = null;
@@ -218,6 +220,9 @@ function drawZones(ctx, s) {
 }
 
 // ---- Things --------------------------------------------------------------------------
+const WINE = '#7a1f3d';
+// Team fabric: Moon is a navy quilt with cream stars, Sun is cream ticking with wine stripes.
+const isSun = (color) => color === '#efe2c8';
 function drawCushion(ctx, x, y, size, color, hp, sinceHit) {
   // A quick squash when hit, and a dent once it's been hit once.
   const t = sinceHit / 220;
@@ -228,21 +233,30 @@ function drawCushion(ctx, x, y, size, color, hp, sinceHit) {
   const by = y + size;
   const left = cx - w / 2;
   const top = by - h;
-  ctx.fillStyle = hp < 2 ? shade(color, -0.25) : color;
+  ctx.save();
   ctx.beginPath();
-  ctx.roundRect(left + 1, top + 1, w - 2, h - 2, 10);
+  ctx.roundRect(left + 1, top + 1, w - 2, h - 2, 9);
+  ctx.fillStyle = hp < 2 ? shade(color, -0.22) : color;
   ctx.fill();
-  // Puffy highlight and center button
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.clip();
+  if (isSun(color)) {
+    ctx.fillStyle = hp < 2 ? '#5a1830' : WINE;
+    for (let k = left + 5; k < left + w; k += 9) ctx.fillRect(k, top, 3, h);
+  } else if (color === '#27306a') {
+    ctx.fillStyle = 'rgba(233,220,200,.8)';
+    for (const [dx, dy] of [[0.28, 0.3], [0.7, 0.55], [0.35, 0.78]]) { ctx.beginPath(); ctx.arc(left + w * dx, top + h * dy, 2.2, 0, TAU); ctx.fill(); }
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
   ctx.beginPath();
-  ctx.roundRect(left + 6, top + 5, w - 18, h * 0.3, 6);
+  ctx.roundRect(left + 5, top + 4, w - 16, h * 0.26, 6);
   ctx.fill();
-  circle(ctx, cx, top + h / 2 + 2, 3, 'rgba(0, 0, 0, 0.25)');
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
-  ctx.lineWidth = 2;
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.roundRect(left + 1, top + 1, w - 2, h - 2, 10);
+  ctx.roundRect(left + 1, top + 1, w - 2, h - 2, 9);
   ctx.stroke();
+  if (hp < 2) { ctx.strokeStyle = 'rgba(29,16,32,.5)'; ctx.beginPath(); ctx.moveTo(cx - 6, top + h * 0.3); ctx.lineTo(cx + 2, top + h * 0.55); ctx.lineTo(cx - 3, top + h * 0.75); ctx.stroke(); }
 }
 
 function drawPillow(ctx, color) {
@@ -330,139 +344,137 @@ function drawArc(ctx, p, s) {
 
 function drawKid(ctx, p, prev, s, now) {
   const { x, y } = p;
-  const team = s.teams[p.t].color;
-  ctx.globalAlpha = p.connected ? 1 : 0.5;
-  const moving = prev && Math.abs(prev.x - p.x) > 1.5;
-  const ph = p.grounded && moving ? now / 75 : 0;
-  const lean = p.stun ? Math.sin(now / 40) * 0.25 : 0;
+  const t = now / 1000;
+  const team = s.teams[p.t];
   ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(lean);
-
-  // Legs (pajama bottoms)
-  ctx.strokeStyle = shade(team, -0.2);
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 9;
-  ctx.beginPath();
-  const legs = p.grounded ? [Math.sin(ph) * 9, -Math.sin(ph) * 9] : [7 * p.facing, -5 * p.facing];
-  for (const off of legs) {
-    ctx.moveTo(0, -22);
-    ctx.lineTo(off, -3);
-  }
-  ctx.stroke();
-  // Body (pajama top)
-  ctx.fillStyle = team;
-  ctx.beginPath();
-  ctx.roundRect(-13, -48, 26, 30, 9);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  for (const by of [-42, -34, -26]) circle(ctx, 0, by, 1.8, 'rgba(255,255,255,0.5)');
-
-  // Arms: up holding a cushion, back while winding up, or swinging
-  ctx.strokeStyle = '#f1c9a5';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  if (p.carry) {
-    ctx.moveTo(-9, -44);
-    ctx.lineTo(-12, -H - 6);
-    ctx.moveTo(9, -44);
-    ctx.lineTo(12, -H - 6);
-  } else if (p.charge != null) {
-    const back = p.aim + Math.PI + 0.4 * p.facing;
-    ctx.moveTo(0, -44);
-    ctx.lineTo(Math.cos(back) * (16 + 8 * p.charge), -44 + Math.sin(back) * (16 + 8 * p.charge));
-    ctx.moveTo(0, -42);
-    ctx.lineTo(Math.cos(p.aim) * 14, -42 + Math.sin(p.aim) * 14);
-  } else {
-    ctx.moveTo(-10, -44);
-    ctx.lineTo(-14 + Math.sin(ph) * 5, -28);
-    ctx.moveTo(10, -44);
-    ctx.lineTo(14 - Math.sin(ph) * 5, -28);
-  }
-  ctx.stroke();
+  ctx.globalAlpha = p.connected ? 1 : 0.5;
+  // Fabric base disc in the team's quilt, the pawn on top in its own colour.
+  ctx.fillStyle = team.color;
+  ctx.beginPath(); ctx.ellipse(x, y, 26, 8, 0, 0, TAU); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = isSun(team.color) ? WINE : '#e9dcc8'; ctx.stroke();
+  const moving = prev && Math.abs(prev.x - p.x) > 1.5;
+  const sp = seated(p);
+  drawPawn(ctx, x, y - 2, 60, sp, {
+    t: t + (sp.seat || 0) * 0.37, shadow: false,
+    pose: p.carry ? 'cheer' : moving && p.grounded ? 'hop' : 'idle',
+    face: p.stun ? 'oh' : p.charge != null ? 'focus' : undefined,
+  });
+  if (p.stun) for (let i = 0; i < 3; i++) { const a = t * 6 + (i * TAU) / 3; starShape(ctx, x + Math.cos(a) * 22, y - 66 + Math.sin(a) * 6, 7, GOLD); }
   if (p.charge != null) {
     ctx.save();
     const back = p.aim + Math.PI + 0.4 * p.facing;
-    ctx.translate(Math.cos(back) * (22 + 8 * p.charge), -44 + Math.sin(back) * (22 + 8 * p.charge));
-    ctx.scale(0.75, 0.75);
-    drawPillow(ctx, team);
+    ctx.translate(x + Math.cos(back) * (26 + 8 * p.charge), y - 40 + Math.sin(back) * (26 + 8 * p.charge));
+    ctx.scale(0.8, 0.8);
+    drawPillow(ctx, team.color);
     ctx.restore();
+    // Charge ring under the feet.
+    ctx.lineWidth = 6; ctx.strokeStyle = CREAM;
+    ctx.beginPath(); ctx.ellipse(x, y, 34, 12, 0, -Math.PI / 2, -Math.PI / 2 + TAU * p.charge); ctx.stroke();
   }
-
-  // Head with a nightcap in the player's own color
-  circle(ctx, 0, -56, 11, '#f1c9a5');
-  if (p.stun) {
-    text(ctx, '@ @', 0, -53, { size: 11, weight: 900, color: '#1b1320' });
-  } else {
-    circle(ctx, 4 * p.facing - 3, -57, 1.8, '#1b1320');
-    circle(ctx, 4 * p.facing + 3, -57, 1.8, '#1b1320');
-  }
-  ctx.fillStyle = p.color;
-  ctx.beginPath();
-  ctx.moveTo(-12, -61);
-  ctx.quadraticCurveTo(0, -76, 12, -61);
-  ctx.quadraticCurveTo(-p.facing * 10, -78, -p.facing * 22, -66);
-  ctx.closePath();
-  ctx.fill();
-  circle(ctx, -p.facing * 22, -66, 4, '#ffffff');
   ctx.restore();
-
-  if (p.carry) drawCushion(ctx, x - s.cell / 2, y - H - s.cell + 2, s.cell, '#d9c8ef', 2, 1e9);
-  if (p.charge != null) {
-    // Power meter under the feet
-    ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.fillRect(x - 22, y + 6, 44, 6);
-    ctx.fillStyle = p.charge > 0.9 ? '#ff6b6b' : '#ffe08a';
-    ctx.fillRect(x - 22, y + 6, 44 * p.charge, 6);
-  }
-  ctx.globalAlpha = 1;
+  if (p.carry) drawCushion(ctx, x - s.cell / 2, y - H - s.cell + 2, s.cell, team.color, 2, 1e9);
 }
 
 function drawTag(ctx, p) {
-  const name = p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name;
-  const y = p.y - H - (p.carry ? 60 : 22);
-  text(ctx, name, p.x, y, { size: 17, weight: 800, color: p.color });
+  const y = p.y - H - (p.carry ? 48 : 8);
+  tag(ctx, p.x, y, seated(p), { size: 17 });
 }
 
 // ---- HUD -----------------------------------------------------------------------------
+function crest(ctx, x, y, r, sun) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(-r, -r); ctx.lineTo(r, -r); ctx.lineTo(r, r * 0.2); ctx.quadraticCurveTo(r, r, 0, r * 1.25); ctx.quadraticCurveTo(-r, r, -r, r * 0.2); ctx.closePath();
+  ctx.fillStyle = sun ? '#efe2c8' : '#27306a'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = sun ? WINE : '#e9dcc8'; ctx.stroke();
+  if (sun) {
+    ctx.strokeStyle = WINE; ctx.lineWidth = 2.5;
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42); ctx.lineTo(Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7); ctx.stroke(); }
+    ctx.fillStyle = WINE; ctx.beginPath(); ctx.arc(0, 0, r * 0.3, 0, TAU); ctx.fill();
+  } else {
+    starShape(ctx, 0, -r * 0.2, r * 0.32, '#e9dcc8');
+    starShape(ctx, -r * 0.42, r * 0.35, r * 0.22, '#e9dcc8');
+    starShape(ctx, r * 0.42, r * 0.35, r * 0.22, '#e9dcc8');
+  }
+  ctx.restore();
+}
+
 function drawHud(ctx, s, arena) {
-  const y = 66;
-  s.teams.forEach((t, i) => {
-    const x = i === 0 ? 80 : arena.w - 80;
-    const align = i === 0 ? 'left' : 'right';
-    text(ctx, t.name, x, y, { size: 30, weight: 900, color: t.color, align });
-    let stars = '';
-    for (let r = 0; r < s.winRounds; r++) stars += r < t.wins ? '★' : '☆';
-    text(ctx, `${stars}   ${t.size} cushions`, x, y + 32, { size: 20, weight: 700, color: '#d6d9e6', align });
+  // Team panels top left and top right: crest, name, round pips, cushions, the team's badges.
+  s.teams.forEach((tm, i) => {
+    const sun = isSun(tm.color);
+    const w = 400, h = 78, x = i === 0 ? 70 : arena.w - 70 - w, y = 40;
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.roundRect(x, y + 5, w, h, 16); ctx.fill();
+    ctx.fillStyle = tm.color; ctx.beginPath(); ctx.roundRect(x, y, w, h, 16); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = sun ? WINE : '#e9dcc8'; ctx.stroke();
+    const ink = sun ? INK : CREAM;
+    const cx = i === 0 ? x + 40 : x + w - 40;
+    crest(ctx, cx, y + 36, 22, sun);
+    const tx = i === 0 ? x + 74 : x + w - 74;
+    const al = i === 0 ? 'left' : 'right';
+    say(ctx, tm.name, tx, y + 26, { size: 26, font: 'display', color: ink, align: al });
+    say(ctx, `${tm.size} cushions`, tx, y + 58, { size: 18, color: ink, align: al });
+    for (let r = 0; r < s.winRounds; r++) {
+      const px = i === 0 ? tx + 124 + r * 20 : tx - 124 - r * 20;
+      ctx.beginPath(); ctx.arc(px, y + 58, 7, 0, TAU);
+      if (r < tm.wins) { ctx.fillStyle = GOLD; ctx.fill(); }
+      ctx.lineWidth = 2.5; ctx.strokeStyle = ink; ctx.stroke();
+    }
+    const mates = s.players.filter((p) => p.t === i).map(seated);
+    mates.slice(0, 5).forEach((p, k) => drawBadge(ctx, i === 0 ? x + w - 30 - k * 30 : x + 30 + k * 30, y + 39, 34, p));
   });
-  if (s.phase === 'build' || s.phase === 'siege') {
-    const label = s.phase === 'build' ? 'BUILD' : 'SIEGE';
-    const color = s.timer <= 5 ? '#ff6b6b' : s.phase === 'build' ? '#9fe6a0' : '#ffe08a';
-    text(ctx, `${label} ${fmt(s.timer)}`, arena.w / 2, y, { size: 34, weight: 900, color });
-    const hint = s.phase === 'build' ? 'Grab cushions from the pile · B stacks one in front of you' : 'Hold B to wind up, aim with the stick · hit their teddy!';
-    text(ctx, hint, arena.w / 2, y + 30, { size: 18, weight: 600, color: '#aab3c8' });
+  if (s.phase === 'build' || s.phase === 'siege' || s.phase === 'countdown') {
+    const label = s.phase === 'build' ? 'BUILD' : s.phase === 'siege' ? 'SIEGE' : 'GET READY';
+    const low = s.timer <= 10 && s.phase !== 'countdown';
+    ctx.fillStyle = low ? '#e9dcc8' : 'rgba(14,10,22,.92)';
+    ctx.beginPath(); ctx.roundRect(arena.w / 2 - 90, 36, 180, 86, 16); ctx.fill();
+    if (low) { ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); }
+    say(ctx, label, arena.w / 2, 58, { size: 18, color: low ? INK : rgba(CREAM, 0.8) });
+    say(ctx, fmt(s.timer), arena.w / 2, 94, { size: 40, font: 'display', color: low ? INK : CREAM });
   }
 }
 
+let cd = { word: '', at: 0 };
+let overAt = 0;
+let siegeAt = 0;
 function drawBanner(ctx, s, arena) {
-  const cx = arena.w / 2;
-  const cy = arena.h / 2;
-  if (s.phase === 'countdown') {
-    ctx.fillStyle = 'rgba(11, 13, 18, .5)';
-    ctx.fillRect(0, cy - 150, arena.w, 230);
-    text(ctx, `Round ${s.round} · build your fort!`, cx, cy - 80, { size: 44, weight: 800, color: '#d6d9e6' });
-    text(ctx, String(s.timer || 'BUILD'), cx, cy + 40, { size: 130, weight: 900, color: '#9fe6a0' });
-  } else if (s.phase === 'siege' && s.timer > 72) {
-    text(ctx, 'PILLOW FIGHT!', cx, cy - 120, { size: 96, weight: 900, color: '#ffe08a' });
-  } else if (s.phase === 'roundover') {
-    const win = s.roundWinner >= 0 ? s.teams[s.roundWinner] : null;
-    const line = s.matchWinner != null ? `${s.teams[s.matchWinner].name} wins the match!` : win ? `${win.name} wins the round` : 'Draw!';
-    const sub = s.reason === 'teddy' ? 'Teddy down!' : 'Time! Biggest fort wins';
-    ctx.fillStyle = 'rgba(11, 13, 18, .7)';
-    ctx.fillRect(0, cy - 110, arena.w, 160);
-    text(ctx, sub, cx, cy - 56, { size: 30, weight: 800, color: '#aab3c8' });
-    text(ctx, line, cx, cy + 14, { size: 64, weight: 900, color: win?.color ?? '#f2f4f8' });
-  }
+  const now = performance.now();
+  const word = s.phase === 'countdown' ? String(s.timer || 'BUILD!') : /^\d/.test(cd.word) ? 'BUILD!' : cd.word;
+  if (word !== cd.word) cd = { word, at: now };
+  if (s.phase === 'countdown') banner(ctx, `Round ${s.round}`, 'Build your fort and guard your teddy', { x: 800, y: 250, size: 44, age: 1 });
+  if (s.phase === 'countdown' || (cd.word === 'BUILD!' && now - cd.at < 900)) countdown(ctx, cd.word, (now - cd.at) / 1000, { x: 800, y: 450, size: 160 });
+  if (s.phase === 'siege' && s.timer > 72) {
+    if (!siegeAt) siegeAt = now;
+    banner(ctx, 'SIEGE!', 'Pillows up!', { x: 800, y: 260, size: 64, age: (now - siegeAt) / 1000 });
+  } else siegeAt = 0;
+  if (s.phase !== 'roundover') { overAt = 0; return; }
+  if (!overAt) overAt = now;
+  const win = s.roundWinner >= 0 ? s.teams[s.roundWinner] : null;
+  const title = s.matchWinner != null ? `${s.teams[s.matchWinner].name} wins the match!` : win ? `${win.name} wins the round` : 'A draw';
+  const sub = s.reason === 'teddy' ? 'Teddy down!' : 'Time! The bigger fort wins';
+  const age = (now - overAt) / 1000;
+  if (s.reason === 'teddy') banner(ctx, 'TEDDY DOWN!', '', { x: 800, y: 160, size: 60, age, dark: false });
+  boardTeams(ctx, title, sub, s, age);
+}
+
+function boardTeams(ctx, title, sub, s, age) {
+  const W = 760, H = 250, x = 800 - W / 2, y = 330;
+  const k = age < 0.3 ? 0.6 + 0.4 * (age / 0.3) : 1;
+  ctx.save();
+  ctx.translate(800, y + H / 2); ctx.scale(k, k); ctx.translate(-800, -(y + H / 2));
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.roundRect(x, y + 10, W, H, 24); ctx.fill();
+  ctx.fillStyle = '#2b2748'; ctx.beginPath(); ctx.roundRect(x, y, W, H, 24); ctx.fill();
+  ctx.lineWidth = 6; ctx.strokeStyle = '#e9dcc8'; ctx.stroke();
+  say(ctx, sub, 800, y + 40, { size: 22, color: GOLD });
+  say(ctx, title, 800, y + 86, { size: 44, font: 'display', color: CREAM, maxW: W - 60 });
+  s.teams.forEach((tm, i) => {
+    const cx = 800 + (i ? 1 : -1) * 190;
+    crest(ctx, cx - 70, y + 170, 26, isSun(tm.color));
+    say(ctx, tm.name, cx - 30, y + 158, { size: 24, font: 'display', color: CREAM, align: 'left' });
+    say(ctx, `${tm.wins} of ${s.winRounds} · ${tm.size} cushions`, cx - 30, y + 192, { size: 18, color: rgba(CREAM, 0.8), align: 'left' });
+  });
+  ctx.restore();
 }
 
 // ---- Helpers -------------------------------------------------------------------------

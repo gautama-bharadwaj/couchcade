@@ -155,3 +155,30 @@ body.k-turn #screen .pcard.drawn.sel { box-shadow: 0 0 0 3px #fff6ea, 0 8px 18px
 #screen .opts.big .opt.sel { border-color: var(--cream, #fff6ea); box-shadow: 0 0 0 3px var(--cream, #fff6ea) inset; }
 #screen .opts.big .opt .d { opacity: .85; }
 body.k-turn #screen .opts.big .opt { background: var(--tile, var(--card)); color: #fff6ea; }
+
+/* Arcade pad: the phone floods in your seat colour (soft stripes); the stick side is an inset panel and the
+   buttons are cream discs with ink labels. Out of the round (you.out) it goes night blue; holding the bomb
+   (you.hot) it goes charcoal with a hazard edge. */
+body.playing { background: var(--pf, var(--pc)); }
+body.playing #pad { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .07) 0 18px, rgba(255, 255, 255, 0) 18px 36px), var(--pf, var(--pc)); color: var(--ink); padding: 54px 14px 14px; gap: 14px; }
+body.playing #stickZone { border: 0; border-radius: 26px; background: rgba(29, 16, 32, .14); box-shadow: inset 0 3px 0 rgba(29, 16, 32, .12); }
+body.playing #stickHint { color: rgba(29, 16, 32, .55); font: 700 15px/1.2 var(--font-text); place-items: end center; padding-bottom: 14px; }
+body.playing #stickBase { border: 4px solid rgba(29, 16, 32, .45); background: rgba(29, 16, 32, .1); }
+body.playing #stickKnob { background: var(--card); border: 4px solid var(--ink); opacity: 1; }
+body.playing .btn { background: var(--card); color: var(--ink); border: 4px solid var(--ink); font: 400 26px/1 var(--font-display); opacity: 1; box-shadow: 0 7px 0 rgba(29, 16, 32, .35); }
+body.playing .btn.secondary { background: var(--card); color: var(--ink); font-size: 19px; }
+body.playing .btn.down { transform: translateY(5px) scale(.96); box-shadow: 0 2px 0 rgba(29, 16, 32, .35); }
+body.playing .btn.dim { opacity: 1; background: #b9ad9f; color: rgba(29, 16, 32, .55); border-color: rgba(29, 16, 32, .45); box-shadow: none; }
+body.playing #hud { color: var(--ink); }
+body.playing #hudStatus { background: var(--ink); color: var(--card); padding: 6px 14px; border-radius: 999px; font: 700 15px/1.2 var(--font-text); }
+body.playing #endBtn { background: rgba(29, 16, 32, .14); border-color: transparent; color: var(--ink); }
+body.playing.k-out, body.playing.k-out #pad { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .04) 0 18px, rgba(255, 255, 255, 0) 18px 36px), var(--night); color: #f2f4f8; }
+body.playing.k-out #stickZone, body.playing.k-out #buttons { opacity: .25; }
+body.playing.k-out #hud { color: #f2f4f8; }
+body.playing.k-out #hudStatus { background: var(--card); color: var(--ink); font-size: 18px; }
+body.playing.k-hot, body.playing.k-hot #pad { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .05) 0 18px, rgba(255, 255, 255, 0) 18px 36px), #2a2024; color: #f2f4f8; }
+body.playing.k-hot #pad { box-shadow: inset 0 0 0 10px #e9dcc8, inset 0 0 0 20px var(--ink); }
+body.playing.k-hot #stickZone { background: rgba(255, 255, 255, .08); }
+body.playing.k-hot #stickHint { color: rgba(255, 255, 255, .55); }
+body.playing.k-hot #hud { color: #f2f4f8; }
+body.playing.k-hot #hudStatus { background: var(--card); color: var(--ink); }
