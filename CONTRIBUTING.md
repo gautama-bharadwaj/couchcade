@@ -71,6 +71,8 @@ scripts/
   build-release.mjs     npm run build:release: the downloadable apps (see Releasing)
 test/                   npm test: unit tests (node:test), run first by npm run check
 docs/screenshots/       images for the README
+docs/games/             one page per game: clip, how to play (from the game's `rules`), screenshots
+docs/clips/             short animated WebP clips of each game for those pages
 ```
 
 ## Adding a game
