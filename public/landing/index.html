@@ -27,7 +27,7 @@
         <section class="ticket host" aria-labelledby="hostTitle">
           <h2 id="hostTitle">Host on this screen</h2>
           <p>Works on a TV, laptop or iPad everyone can see. You get a room code and a QR code to scan.</p>
-          <div class="act"><a class="go" href="/tv">Start a room</a></div>
+          <div class="act"><a class="go" href="/tv" id="hostBtn">Start a room</a></div>
         </section>
 
         <section class="ticket join" aria-labelledby="joinTitle">
@@ -55,6 +55,17 @@
     <p class="how">Open <b>Host</b> on the shared screen, scan its code with your phone, pick a game together.</p>
     <footer>Free and open source. To play on your own Wi-Fi, get it from <a href="https://github.com/gautama-bharadwaj/couchcade">GitHub</a>.</footer>
   </div>
+
+  <!-- Shown instead of opening /tv when Start a room is tapped on a phone (landing.js). -->
+  <dialog id="phoneHost" aria-labelledby="phoneHostTitle">
+    <h2 id="phoneHostTitle">This looks like a phone</h2>
+    <p>The host screen is the board everyone watches, so it's drawn for a TV, laptop or iPad. On a phone it comes out tiny.</p>
+    <p>Open <b>couchcade.app</b> on the big screen and tap Host there, then join from this phone with the code.</p>
+    <div class="dlg-acts">
+      <button class="go" type="button" id="phoneJoin">Join a game instead</button>
+      <a class="alt" href="/tv">Host on this phone anyway</a>
+    </div>
+  </dialog>
 
   <script type="module" src="/landing/landing.js"></script>
 </body>

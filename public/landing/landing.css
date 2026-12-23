@@ -70,6 +70,24 @@ form { display: grid; gap: 10px; }
 .how b { font-family: var(--font-display); font-weight: 400; color: #ffe7a0; }
 footer { margin: 18px auto 0; color: var(--plum-300); font-size: var(--ph-small); }
 
+/* ---- "This looks like a phone": hosting on a phone is allowed, but it's a choice ---- */
+dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 24px 22px 20px; border: 0; border-radius: var(--r-card);
+  background: var(--card); color: var(--ink); box-shadow: 0 18px 48px rgba(0, 0, 0, .5); }
+dialog::backdrop { background: rgba(21, 8, 24, .72); }
+dialog h2 { margin: 0 0 10px; font: 400 30px/1.05 var(--font-display); }
+dialog p { margin: 0 0 10px; color: #4a3a4e; }
+dialog b { color: var(--ink); }
+.dlg-acts { display: grid; gap: 6px; margin-top: 16px; padding-top: 18px; border-top: 3px dotted var(--card-edge); }
+.dlg-acts .go { width: 100%; }
+@media (max-height: 500px) { /* a phone on its side: wider and shorter, so both choices fit without scrolling */
+  dialog { width: min(600px, calc(100vw - 32px)); padding: 16px 20px 12px; }
+  dialog h2 { font-size: 24px; margin-bottom: 6px; }
+  dialog p { margin-bottom: 4px; font-size: 16px; line-height: 1.35; }
+  .dlg-acts { grid-template-columns: 1fr auto; align-items: center; gap: 12px; margin-top: 8px; padding-top: 10px; }
+  .dlg-acts .go { min-height: 52px; font-size: 21px; }
+}
+.alt { justify-self: center; padding: 12px 8px; font-weight: 700; font-size: var(--ph-small); color: var(--plum-700); }
+
 /* ---- sizes: phones stack, with Join first (the likelier choice there); iPads and up keep both side by side ---- */
 @media (max-width: 719px) {
   .choices { grid-template-columns: minmax(0, 1fr); }
