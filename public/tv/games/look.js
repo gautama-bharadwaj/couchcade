@@ -3,7 +3,7 @@
 // Everything draws on the 1600x900 canvas from the kit (public/kit/).
 
 import { drawPawn, drawMark } from '../../kit/pawn.js';
-import { withSeat, INK, CREAM, rgba, shade } from '../../kit/palette.js';
+import { withSeat, INK, CREAM, rgba, shade, canvasFont } from '../../kit/palette.js';
 import { turnWave, slab, label, ringArc, textW } from '../../kit/fx.js';
 
 /** A name without the " (bot)" suffix (the pawn's antenna says it). */
@@ -164,3 +164,49 @@ export function bubble(c, x, y, text, { k = 1, size = 22, ink = INK, fill = CREA
 }
 
 export { shade, rgba };
+
+/** Where seat i of n sits in a pawn row across the bottom of the TV. */
+export function seatX(n, i, span = Math.min(1320, n * 150)) {
+  return 800 - span / 2 + (span / n) * (i + 0.5);
+}
+
+/**
+ * A row of pawns standing along the bottom (the party games' seats): a cream score badge over each
+ * head, the name under the feet, an optional tick/pencil chip. each(p, i) returns
+ * { score, tick: '✓' | '✎' | null, done, pose, ring, dim }.
+ */
+export function pawnRow(c, players, t, each = () => ({}), { y = 858, size = 58, table = true } = {}) {
+  const n = players.length;
+  players.forEach((p0, i) => {
+    const p = seated(p0);
+    const o = each(p0, i) ?? {};
+    const x = seatX(n, i);
+    c.save();
+    if (p.connected === false || o.dim) c.globalAlpha = 0.45;
+    if (table) {
+      c.fillStyle = 'rgba(0,0,0,.35)';
+      c.beginPath(); c.ellipse(x, y + 6, size, 13, 0, 0, Math.PI * 2); c.fill();
+    }
+    if (o.ring) {
+      c.save(); c.globalAlpha *= 0.55 + 0.45 * Math.sin(t * 6);
+      c.fillStyle = o.ring; c.beginPath(); c.ellipse(x, y + 2, size * 0.75, 14, 0, 0, Math.PI * 2); c.fill(); c.restore();
+    }
+    drawPawn(c, x, y + 2, size, p, { t, pose: o.pose ?? 'idle', dim: p.connected === false });
+    if (o.score != null) {
+      const str = String(o.score);
+      c.font = canvasFont('display', 22);
+      const w = Math.max(44, c.measureText(str).width + 22);
+      c.fillStyle = CREAM;
+      c.beginPath(); c.roundRect(x + 4, y - 88, w, 30, 15); c.fill();
+      c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+      label(c, str, x + 4 + w / 2, y - 72, { size: 22, font: 'display', color: INK });
+    }
+    if (o.tick) {
+      c.fillStyle = o.done ? CREAM : 'rgba(20,12,16,.9)';
+      c.beginPath(); c.arc(x - 16, y - 73, 15, 0, Math.PI * 2); c.fill();
+      label(c, o.tick, x - 16, y - 72, { size: 18, color: o.done ? INK : CREAM, weight: 700 });
+    }
+    label(c, p.name, x, y + 26, { size: 20, font: 'display', color: CREAM, stroke: INK, lw: 5, maxW: Math.min(140, 1320 / n - 6) });
+    c.restore();
+  });
+}

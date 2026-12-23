@@ -13,12 +13,17 @@ import {
   boxText, drawBrickWall, drawCheck, drawCueCard, drawCurtain, drawMarquee, drawMic, drawPencil, drawSpotlight, drawStage, drawStamp, drawToken, roundRect,
 } from '../../art/openmic.js';
 import { phone, button, seg, lerp, label } from './rules/kit.js';
+import { CREAM as KCREAM, INK as KINK, SEMANTIC, canvasFont } from '../../kit/palette.js';
+import { drawPawn, drawBadge } from '../../kit/pawn.js';
+import { label as klabel, slab, ringArc } from '../../kit/fx.js';
+import { seated } from './look.js';
 
 const W = 1600;
 const H = 900;
 const STAGE_Y = 742;
 const TILE_Y = 790;
-const CARD = { w: 560, h: 250, y: 478, xs: [470, 1130] };
+const CARD = { w: 420, h: 210, y: 430, xs: [530, 1070] };
+const SEAT_Y = 858; // pawns stand at the club tables along the front of the stage
 const SHOW_B = 2.6; // seconds into a duel before the second card arrives
 
 let bgCache = null;
@@ -191,17 +196,23 @@ function serif(ctx, str, x, y, size, color, align = 'left') {
 }
 
 function header(ctx, s, now) {
-  drawMic(ctx, 108, 104, 46, { tilt: -0.35, color: GOLD });
-  serif(ctx, 'OPEN MIC', 140, 118, 42, GOLD);
-  const sub = s.round === s.rounds ? 'The Encore · x3' : s.round === 2 ? 'Round 2 · double points' : 'Round 1';
-  text(ctx, sub, 142, 150, { size: 22, weight: 800, align: 'left', color: '#e9c9a3' });
-  if (s.duel && ['show', 'vote', 'reveal'].includes(s.phase)) text(ctx, `Prompt ${s.duel.n} of ${s.duel.of}`, 1500, 108, { size: 22, weight: 800, align: 'right', color: '#e9c9a3' });
-  const timed = ['write', 'finalWrite', 'vote', 'finalVote'].includes(s.phase);
-  if (timed && s.limit) timerRing(ctx, 1480, 152, 26, s.left, s.limit, now);
+  const sub = s.round === s.rounds ? 'The Encore · ×3' : `Round ${s.round} of ${s.rounds}${s.round === 2 ? ' · ×2' : ''}`;
+  ctx.font = canvasFont('text', 22, 700);
+  goldPill(ctx, 80, 52, ctx.measureText(sub).width + 36, 36, sub);
+  const timed = ['vote', 'finalVote'].includes(s.phase) || (s.phase === 'finalWrite');
+  if (timed && s.limit) timerRing(ctx, 1490, 112, 40, s.left, s.limit, now);
 }
 
 function timerRing(ctx, x, y, r, left, total, now) {
   const low = left <= 5;
+  ctx.save();
+  ctx.fillStyle = low ? KCREAM : 'rgba(20,8,6,.85)';
+  ctx.beginPath(); ctx.arc(x, y, r + 8, 0, Math.PI * 2); ctx.fill();
+  ringArc(ctx, x, y, r, Math.max(0, left / total), low ? KINK : KCREAM, { lw: 7, track: 'rgba(255,246,234,.18)' });
+  klabel(ctx, String(left), x, y + 2, { size: r * 0.9, font: 'display', color: low ? KINK : KCREAM });
+  klabel(ctx, 'seconds', x, y + r + 24, { size: 17, color: KCREAM, weight: 700 });
+  ctx.restore();
+  return;
   ctx.save();
   ctx.fillStyle = 'rgba(20,8,6,.8)';
   ctx.beginPath();
@@ -233,29 +244,49 @@ function marquee(ctx, str, x, y, w, h, now, { size = 52, lit = 1 } = {}) {
 
 function drawWriting(ctx, s, t, now) {
   const final = s.phase === 'finalWrite';
-  if (final) {
-    text(ctx, 'EVERYONE ANSWERS', W / 2, 196, { size: 26, weight: 900, color: GOLD });
-    marquee(ctx, s.final.prompt, 250, 214, 1100, 200, now, { size: 56 });
-  } else {
-    marquee(ctx, s.round === 1 ? 'Write your punchlines!' : 'Round 2: double the laughs!', 300, 190, 1000, 170, now, { size: 64 });
-  }
-  // The mic waits in the spotlight.
-  const breathe = Math.sin(now / 700) * 0.02;
-  drawSpotlight(ctx, W / 2, 60, STAGE_Y + 8, 520, 0.9);
-  drawMic(ctx, W / 2, 530, 70, { stand: 212, tilt: breathe });
   const done = s.done.length;
-  const lines = final ? 'Triple points! Answers stay secret until the vote.' : 'Two prompts each, on your phone. No names until the votes are in.';
-  text(ctx, lines, W / 2, final ? 452 : 404, { size: 28, weight: 700, color: '#f3dfc4' });
-  text(ctx, `${done} of ${s.players.length} done`, W / 2, final ? 490 : 446, { size: 26, weight: 900, color: GOLD });
+  if (final) {
+    // The Encore: everyone answers the prompt on the marquee, the curtain still open.
+    marquee(ctx, s.final.prompt, 300, 120, 1000, 190, now, { size: 50 });
+    goldPill(ctx, 640, 100, 320, 36, 'THE ENCORE · EVERYONE ANSWERS', 18);
+    drawSpotlight(ctx, W / 2, 60, STAGE_Y + 8, 520, 0.9);
+    drawMic(ctx, W / 2, 560, 64, { stand: 180, tilt: Math.sin(now / 700) * 0.02 });
+    klabel(ctx, 'Triple points! Answers stay secret until the vote.', W / 2, 360, { size: 28, color: KCREAM, weight: 700 });
+    klabel(ctx, `${done} of ${s.players.length} done`, W / 2, 402, { size: 30, font: 'display', color: KCREAM });
+    return;
+  }
+  // The curtain stays shut while everyone writes.
+  ctx.fillStyle = '#7a1424';
+  ctx.fillRect(0, 0, W, STAGE_Y + 6);
+  drawCurtain(ctx, 0, W / 2, STAGE_Y + 6, -1, Math.sin(now / 900) * 0.01);
+  drawCurtain(ctx, W / 2, W / 2, STAGE_Y + 6, 1, Math.sin(now / 900 + 1) * 0.01);
+  const px = 470, py = 250, pw = 660, ph = 300;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.45)';
+  ctx.beginPath(); ctx.roundRect(px + 6, py + 12, pw, ph, 30); ctx.fill();
+  ctx.fillStyle = '#3a0f18';
+  ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 30); ctx.fill();
+  ctx.lineWidth = 6; ctx.strokeStyle = SEMANTIC.gold.mid; ctx.stroke();
+  ctx.restore();
+  klabel(ctx, s.round === 1 ? 'Writers\u2019 room' : 'Round 2: double points', W / 2, py + 62, { size: 50, font: 'display', color: KCREAM });
+  klabel(ctx, `Round ${s.round} · Answer your two prompts on your phone`, W / 2, py + 112, { size: 24, color: KCREAM, weight: 700, alpha: 0.9 });
+  if (s.limit) {
+    const cx = px + 120, cy = py + 205;
+    ringArc(ctx, cx, cy, 52, Math.max(0, s.left / s.limit), s.left <= 10 ? KCREAM : KCREAM, { lw: 8, track: 'rgba(255,246,234,.18)' });
+    klabel(ctx, String(s.left), cx, cy + 2, { size: 44, font: 'display', color: KCREAM });
+  }
+  klabel(ctx, `${done} of ${s.players.length}`, px + 210, py + 192, { size: 64, font: 'display', color: KCREAM, align: 'left' });
+  klabel(ctx, 'players done', px + 214, py + 245, { size: 26, color: KCREAM, align: 'left', weight: 700 });
 }
 
 function drawDuel(ctx, s, t, now) {
   const d = s.duel;
   const reveal = s.phase === 'reveal';
   const r = d.result;
-  marquee(ctx, d.prompt, 300, 168, 1000, 180, now, { size: 52 });
-  drawSpotlight(ctx, CARD.xs[0], 60, STAGE_Y, 640, 0.55);
-  drawSpotlight(ctx, CARD.xs[1], 60, STAGE_Y, 640, 0.55);
+  marquee(ctx, d.prompt, 330, 96, 940, 170, now, { size: 50 });
+  goldPill(ctx, 680, 78, 240, 34, `PROMPT ${d.n} OF ${d.of}`, 18);
+  drawSpotlight(ctx, CARD.xs[0], 60, STAGE_Y, 560, 0.5);
+  drawSpotlight(ctx, CARD.xs[1], 60, STAGE_Y, 560, 0.5);
 
   // Cards slide in: A first, then B (unless we're already past the show).
   const since = s.phase === 'show' ? t : 99;
@@ -270,37 +301,26 @@ function drawDuel(ctx, s, t, now) {
     const winner = reveal && r && r.winner === i && rt > 1.2;
     const loser = reveal && r && r.winner != null && r.winner !== i && rt > 1.2;
     const bob = winner ? Math.sin(now / 300) * 4 : 0;
-    drawCueCard(ctx, x, CARD.y + bob, CARD.w, CARD.h, { tilt: (i ? 0.035 : -0.035) * (winner ? 0.3 : 1), glow: winner ? GOLD : null, dim: loser ? clamp01((rt - 1.2) * 2) * 0.6 : 0, letter: LETTERS[i], letterColor: LETTER_COLORS[i] });
+    drawCueCard(ctx, x, CARD.y + bob, CARD.w, CARD.h, { tilt: (i ? 0.035 : -0.035) * (winner ? 0.3 : 1), glow: winner ? GOLD : null, dim: loser ? clamp01((rt - 1.2) * 2) * 0.6 : 0, letter: LETTERS[i], letterColor: KINK });
     ctx.save();
     ctx.translate(x, CARD.y + bob);
     ctx.rotate((i ? 0.035 : -0.035) * (winner ? 0.3 : 1));
-    if (a) boxText(ctx, a.text, 0, 16, CARD.w - 80, CARD.h - 70, { maxSize: 50, minSize: 22, color: INK, maxLines: 4 });
+    if (a) boxText(ctx, a.text, 0, 12, CARD.w - 70, CARD.h - 60, { maxSize: 42, minSize: 20, color: INK, maxLines: 4 });
     else boxText(ctx, '…crickets…', 0, 16, CARD.w - 80, CARD.h - 70, { maxSize: 44, color: '#9b8b78', font: SERIF });
     if (a?.spare) text(ctx, 'spare joke · half points', 0, CARD.h / 2 - 16, { size: 18, weight: 800, color: '#a08668' });
     ctx.restore();
   });
-  if (since > SHOW_B + 0.3 && !echo) {
-    drawToken(ctx, W / 2, CARD.y, 38, VELVET, '');
-    text(ctx, 'VS', W / 2, CARD.y + 12, { size: 32, weight: 900, color: CREAM });
-  }
+  if (since > SHOW_B + 0.3 && !echo) drawMic(ctx, W / 2, CARD.y - 20, 40, { stand: 300, tilt: Math.sin(now / 700) * 0.02 });
 
   if (s.phase === 'show') {
-    if (since > SHOW_B + 0.8) text(ctx, d.noVote ? (d.answers[0] && d.answers[1] ? 'Uh oh… those look familiar.' : 'Only one answer came in…') : 'Get ready to vote…', W / 2, 690, { size: 30, weight: 800, color: GOLD });
+    if (since > SHOW_B + 0.8) stagePill(ctx, d.noVote ? (d.answers[0] && d.answers[1] ? 'Uh oh… those look familiar.' : 'Only one answer came in…') : 'Get ready to vote…');
     return;
   }
   if (s.phase === 'vote') {
     const n = d.voters.length;
-    text(ctx, 'Vote on your phone! Which one is funnier?', W / 2, 668, { size: 32, weight: 900, color: GOLD });
-    // A chip for each voter, filled in once they've voted (not where).
-    const gap = 46;
-    d.voters.forEach((id, k) => {
-      const p = s.players.find((q) => q.id === id);
-      const x = W / 2 + (k - (n - 1) / 2) * gap;
-      const v = s.voted.includes(id);
-      ctx.globalAlpha = v ? 1 : 0.3;
-      drawToken(ctx, x, 712, 17, p?.color ?? '#888', initial(p?.name));
-      ctx.globalAlpha = 1;
-    });
+    const v = d.voters.filter((id) => s.voted.includes(id)).length;
+    klabel(ctx, 'Vote on your phone! Which one is funnier?', W / 2, 588, { size: 28, color: KCREAM, stroke: KINK, lw: 6, weight: 700 });
+    stagePill(ctx, `${v} of ${n} votes in`);
     return;
   }
 
@@ -314,21 +334,24 @@ function drawDuel(ctx, s, t, now) {
       const at = 0.2 + k * 0.12 + i * 0.05;
       const e = easeOut((t - at) / 0.45);
       if (e <= 0) return;
-      const tx = cx - ((vs.length - 1) * 40) / 2 + k * 40;
+      const tx = cx - ((vs.length - 1) * 38) / 2 + k * 38;
       const ty = CARD.y + CARD.h / 2 + 4;
-      drawToken(ctx, lerp(W / 2, tx, e), lerp(720, ty, e) - Math.sin(e * Math.PI) * 80, 19, p?.color ?? '#888', initial(p?.name));
+      const si = s.players.findIndex((q) => q.id === id);
+      const sx = si >= 0 ? seatX(s.players.length, si) : W / 2;
+      if (p) drawBadge(ctx, lerp(sx, tx, e), lerp(SEAT_Y - 30, ty, e) - Math.sin(e * Math.PI) * 120, 36, seated(p));
     });
     // The writer's name ribbon.
     const ne = easeBack((t - 0.9) / 0.5);
     if (ne > 0) {
-      const p = s.players.find((q) => q.id === d.by[i]);
+      const p0 = s.players.find((q) => q.id === d.by[i]);
+      const p = p0 && seated(p0);
       const y = CARD.y + CARD.h / 2 + 58;
       ctx.save();
       ctx.translate(cx, y);
       ctx.scale(Math.max(0.01, ne), Math.max(0.01, ne));
       ctx.font = `900 30px ${SANS}`;
       const tw = ctx.measureText(p?.name ?? '?').width + 60;
-      ctx.fillStyle = p?.color ?? '#888';
+      ctx.fillStyle = p ? seated(p).color : '#888';
       roundRect(ctx, -tw / 2, -24, tw, 48, 24);
       ctx.fill();
       ctx.lineWidth = 4;
@@ -343,7 +366,13 @@ function drawDuel(ctx, s, t, now) {
       ctx.fillText(p?.name ?? '?', 0, 1);
       ctx.restore();
       const pts = r.pts[i];
-      if (r.type !== 'echo' && r.type !== 'crickets') text(ctx, `${vs.length} vote${vs.length === 1 ? '' : 's'}  ·  +${pts}`, cx, y + 56, { size: 24, weight: 800, color: pts ? GOLD : '#b8a08a' });
+      if (r.type !== 'echo' && r.type !== 'crickets') {
+        klabel(ctx, `+${pts}`, cx, y + 52, { size: 28, font: 'display', color: KCREAM, stroke: KINK, lw: 6 });
+        // the vote count stamps onto the card's corner
+        const bx = cx + CARD.w / 2 - 20, by = CARD.y - CARD.h / 2 + 6;
+        ctx.fillStyle = KINK; ctx.beginPath(); ctx.arc(bx, by, 30, 0, Math.PI * 2); ctx.fill();
+        klabel(ctx, String(vs.length), bx, by + 2, { size: 36, font: 'display', color: KCREAM });
+      }
     }
   });
   queueFloats(s, d.by, `${s.round}:${d.n}`, t);
@@ -355,26 +384,52 @@ function drawDuel(ctx, s, t, now) {
 }
 
 function drawScores(ctx, s, t, now) {
-  marquee(ctx, s.round === 1 ? 'End of Round 1' : 'End of Round 2', 420, 120, 760, 130, now, { size: 54 });
+  // The curtain closes and the house board comes down in front of it.
+  ctx.fillStyle = '#7a1424';
+  ctx.fillRect(0, 0, W, STAGE_Y + 6);
+  drawCurtain(ctx, 0, W / 2, STAGE_Y + 6, -1);
+  drawCurtain(ctx, W / 2, W / 2, STAGE_Y + 6, 1);
+  const px = 230, py = 140, pw = 1140, ph = 560;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.5)';
+  ctx.beginPath(); ctx.roundRect(px + 8, py + 14, pw, ph, 34); ctx.fill();
+  ctx.fillStyle = '#3a0f18';
+  ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 34); ctx.fill();
+  ctx.lineWidth = 6; ctx.strokeStyle = SEMANTIC.gold.mid; ctx.stroke();
+  ctx.restore();
+  goldPill(ctx, px + 40, py + 36, 150, 36, `Round ${s.round} of ${s.rounds}`, 18);
+  klabel(ctx, `End of Round ${s.round}`, px + 210, py + 56, { size: 50, font: 'display', color: KCREAM, align: 'left' });
   const rows = [...s.players].sort((a, b) => b.score - a.score);
   const top = Math.max(1, rows[0]?.score ?? 1);
-  const rowH = Math.min(56, 440 / rows.length);
-  rows.forEach((p, k) => {
-    const y = 290 + k * rowH;
-    const e = easeOut((t - 0.2 - k * 0.12) / 0.6);
+  const half = Math.ceil(rows.length / 2);
+  const rowH = 74;
+  rows.forEach((p0, k) => {
+    const p = seated(p0);
+    const col = k < half ? 0 : 1;
+    const x = px + 40 + col * 550;
+    const y = py + 110 + (col ? k - half : k) * rowH;
+    const e = easeOut((t - 0.2 - k * 0.1) / 0.6);
     if (e <= 0) return;
-    drawToken(ctx, 360, y + rowH / 2 - 4, Math.min(20, rowH * 0.38), p.color, initial(p.name));
-    text(ctx, p.name, 400, y + rowH / 2 + 5, { size: Math.min(28, rowH * 0.5), weight: 800, align: 'left', color: CREAM });
-    const bw = 600 * (p.score / top) * e;
+    ctx.fillStyle = k === 0 ? 'rgba(201,143,28,.35)' : 'rgba(0,0,0,.3)';
+    ctx.beginPath(); ctx.roundRect(x, y, 510, rowH - 12, 16); ctx.fill();
+    klabel(ctx, String(k + 1), x + 26, y + (rowH - 12) / 2 + 2, { size: 28, font: 'display', color: KCREAM });
+    drawBadge(ctx, x + 74, y + (rowH - 12) / 2, 44, p);
+    klabel(ctx, p.name, x + 106, y + 20, { size: 24, font: 'display', color: KCREAM, align: 'left', maxW: 230 });
+    const bw = 250 * (p.score / top) * e;
     ctx.fillStyle = p.color;
-    roundRect(ctx, 700, y + 8, Math.max(8, bw), rowH - 20, 8);
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    text(ctx, String(Math.round(p.score * e)), 720 + Math.max(8, bw), y + rowH / 2 + 5, { size: Math.min(26, rowH * 0.48), weight: 900, align: 'left', color: GOLD });
+    ctx.beginPath(); ctx.roundRect(x + 106, y + 38, Math.max(8, bw), 12, 6); ctx.fill();
+    klabel(ctx, String(Math.round(p.score * e)), x + 490, y + (rowH - 12) / 2 + 2, { size: 32, font: 'display', color: KCREAM, align: 'right' });
   });
-  text(ctx, s.round === 1 ? 'Next: Round 2, double points!' : 'Next: The Encore. Everyone answers the same prompt, x3!', W / 2, 720, { size: 26, weight: 800, color: GOLD });
+  klabel(ctx, s.round === 1 ? 'Next: Round 2, double points!' : 'Next: The Encore. Everyone answers the same prompt, ×3!', W / 2, py + ph - 36, { size: 26, color: SEMANTIC.gold.hi, weight: 700 });
+}
+
+/** A dark pill on the stage boards. */
+function stagePill(ctx, str) {
+  ctx.font = canvasFont('display', 30);
+  const w = ctx.measureText(str).width + 60;
+  ctx.fillStyle = 'rgba(20,8,6,.86)';
+  ctx.beginPath(); ctx.roundRect(W / 2 - w / 2, 640, w, 54, 27); ctx.fill();
+  klabel(ctx, str, W / 2, 668, { size: 30, font: 'display', color: KCREAM });
 }
 
 /** Card spots for the final's answers: one row up to 4, else two rows. */
@@ -410,7 +465,7 @@ function drawFinal(ctx, s, t, now) {
     ctx.save();
     ctx.translate(sl.x, sl.y);
     ctx.scale(e, e);
-    drawCueCard(ctx, 0, 0, sl.w, sl.h, { tilt, glow, dim, letter: LETTERS[i], letterColor: LETTER_COLORS[i % LETTER_COLORS.length] });
+    drawCueCard(ctx, 0, 0, sl.w, sl.h, { tilt, glow, dim, letter: LETTERS[i], letterColor: KINK });
     ctx.rotate(tilt);
     boxText(ctx, a.text, 0, 10, sl.w - 50, sl.h - 50, { maxSize: 36, minSize: 16, color: INK, maxLines: 4 });
     if (a.spare) text(ctx, 'spare joke · half', 0, sl.h / 2 - 10, { size: 14, weight: 800, color: '#a08668' });
@@ -422,18 +477,19 @@ function drawFinal(ctx, s, t, now) {
       const ce = easeOut((t - 0.2 - k * 0.1) / 0.4);
       if (ce <= 0) return;
       const tx = sl.x - ((row.votes.length - 1) * 30) / 2 + k * 30;
-      drawToken(ctx, tx, lerp(sl.y + 200, sl.y + sl.h / 2 - 2, ce), 14, p?.color ?? '#888', initial(p?.name));
+      if (p) drawBadge(ctx, tx, lerp(sl.y + 200, sl.y + sl.h / 2 - 2, ce), 28, seated(p));
     });
     const ne = easeOut((t - 1.0) / 0.4);
     if (ne > 0) {
-      const p = s.players.find((q) => q.id === row.id);
+      const p0 = s.players.find((q) => q.id === row.id);
+      const p = p0 && seated(p0);
       ctx.globalAlpha = ne;
       ctx.font = `900 24px ${SANS}`;
       const nw = ctx.measureText(p?.name ?? '?').width;
       ctx.font = `800 22px ${SANS}`;
       const pw = ctx.measureText(`  +${row.pts}`).width;
       const lx = sl.x - (nw + pw) / 2;
-      text(ctx, p?.name ?? '?', lx, sl.y + sl.h / 2 + 42, { size: 24, weight: 900, align: 'left', color: p?.color ?? '#fff' });
+      text(ctx, p?.name ?? '?', lx, sl.y + sl.h / 2 + 42, { size: 24, weight: 900, align: 'left', color: KCREAM });
       text(ctx, `  +${row.pts}`, lx + nw, sl.y + sl.h / 2 + 42, { size: 22, weight: 800, align: 'left', color: row.pts ? GOLD : '#b8a08a' });
       ctx.globalAlpha = 1;
     }
@@ -441,47 +497,60 @@ function drawFinal(ctx, s, t, now) {
   });
   if (!reveal) {
     const n = s.players.length;
-    text(ctx, `Vote for your favorite on your phone  ·  ${s.voted.length} of ${n} voted`, W / 2, f.answers.length > 4 ? 306 : 712, { size: 26, weight: 800, color: GOLD });
+    klabel(ctx, `Vote for your favourite on your phone  ·  ${s.voted.length} of ${n} voted`, W / 2, f.answers.length > 4 ? 300 : 700, { size: 26, color: KCREAM, stroke: KINK, lw: 6, weight: 700 });
   } else queueFloats(s, rows.map((r) => r.id), `final:${s.seq}`, t);
 }
 
 function playerStrip(ctx, s, t) {
   const n = s.players.length;
-  const gap = 12;
-  const tw = Math.min(200, (1440 - gap * (n - 1)) / n);
-  const x0 = W / 2 - (n * tw + (n - 1) * gap) / 2;
   const writing = s.phase === 'write' || s.phase === 'finalWrite';
-  s.players.forEach((p, i) => {
-    const x = x0 + i * (tw + gap);
+  const voting = s.phase === 'vote' || s.phase === 'finalVote';
+  const T = performance.now() / 1000;
+  // club tables along the front of the stage
+  ctx.fillStyle = 'rgba(20,8,6,.55)';
+  ctx.fillRect(0, 806, W, 94);
+  s.players.forEach((p0, i) => {
+    const p = seated(p0);
+    const x = seatX(n, i);
     ctx.save();
     ctx.globalAlpha = p.connected ? 1 : 0.45;
-    ctx.fillStyle = 'rgba(25,10,6,.78)';
-    roundRect(ctx, x, TILE_Y, tw, 66, 12);
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(255,210,122,.35)';
-    ctx.stroke();
-    drawToken(ctx, x + 26, TILE_Y + 33, 17, p.color, initial(p.name));
-    // 9 or 10 tiles are narrow: the name gets the whole top line and the score drops below it.
-    const narrow = tw < 160;
-    ctx.font = `800 21px ${SANS}`;
-    let nm = p.name;
-    while (ctx.measureText(nm).width > tw - (narrow ? 60 : 110) && nm.length > 3) nm = nm.slice(0, -1);
-    if (nm !== p.name) nm += '…';
-    text(ctx, nm, x + 50, TILE_Y + 30, { size: 21, weight: 800, align: 'left', color: CREAM });
-    text(ctx, String(p.score), x + tw - 12, TILE_Y + (narrow ? 57 : 46), { size: narrow ? 22 : 26, weight: 900, align: 'right', color: GOLD });
-    let status = '';
-    if (writing) {
-      if (s.done.includes(p.id)) drawCheck(ctx, x + 62, TILE_Y + 48, 18);
-      else drawPencil(ctx, x + 62, TILE_Y + 50, 26, -0.6 + Math.sin(t * 8 + i) * 0.2);
-      status = s.done.includes(p.id) ? 'done' : 'writing…';
-    } else if ((s.phase === 'vote' || s.phase === 'finalVote') && s.voted.includes(p.id)) {
-      drawCheck(ctx, x + 62, TILE_Y + 48, 18);
-      status = 'voted';
-    } else if (!p.connected) status = 'away';
-    if (!narrow) text(ctx, status, x + 76, TILE_Y + 55, { size: 15, weight: 700, align: 'left', color: '#c9ae8f' });
+    ctx.fillStyle = '#2a1410';
+    ctx.beginPath(); ctx.ellipse(x, SEAT_Y + 8, 58, 14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#4a2a1c';
+    ctx.beginPath(); ctx.ellipse(x, SEAT_Y + 4, 58, 13, 0, 0, Math.PI * 2); ctx.fill();
+    const done = writing && s.done.includes(p.id);
+    const voted = voting && s.voted.includes(p.id);
+    drawPawn(ctx, x, SEAT_Y + 2, 58, p, { t: T, pose: writing && !done ? 'thinking' : 'idle', dim: !p.connected });
+    // score badge above the head
+    const str = String(p.score);
+    ctx.font = canvasFont('display', 22);
+    const w = Math.max(44, ctx.measureText(str).width + 22);
+    ctx.fillStyle = KCREAM;
+    ctx.beginPath(); ctx.roundRect(x + 4, SEAT_Y - 88, w, 30, 15); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = KINK; ctx.stroke();
+    klabel(ctx, str, x + 4 + w / 2, SEAT_Y - 72, { size: 22, font: 'display', color: KINK });
+    klabel(ctx, p.name, x, SEAT_Y + 26, { size: 20, font: 'display', color: KCREAM, stroke: KINK, lw: 5, maxW: Math.min(140, 1320 / n - 6) });
+    const status = writing ? (done ? '✓' : '✎') : voted ? '✓' : '';
+    if (status) {
+      ctx.fillStyle = done || voted ? KCREAM : 'rgba(20,8,6,.9)';
+      ctx.beginPath(); ctx.arc(x - 16, SEAT_Y - 73, 15, 0, Math.PI * 2); ctx.fill();
+      klabel(ctx, status, x - 16, SEAT_Y - 72, { size: 18, color: done || voted ? KINK : KCREAM, weight: 700 });
+    }
     ctx.restore();
   });
+}
+
+function seatX(n, i) {
+  const span = Math.min(1320, n * 150);
+  return W / 2 - span / 2 + (span / n) * (i + 0.5);
+}
+
+/** A metal-leaf gold pill (round number, plaques). */
+function goldPill(ctx, x, y, w, h, str, size = 22) {
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, SEMANTIC.gold.hi); g.addColorStop(0.5, SEMANTIC.gold.mid); g.addColorStop(1, SEMANTIC.gold.lo);
+  slab(ctx, x, y, w, h, h / 2, g, { lip: 4, stroke: SEMANTIC.gold.rim, lw: 2 });
+  klabel(ctx, str, x + w / 2, y + h / 2 + 1, { size, color: KINK, weight: 700 });
 }
 
 function queueFloats(s, ids, key, t) {
@@ -496,7 +565,7 @@ function queueFloats(s, ids, key, t) {
     if (!pts) continue;
     const i = s.players.findIndex((p) => p.id === id);
     if (i < 0) continue;
-    floats.push({ x: x0 + i * (tw + gap) + tw / 2, y: TILE_Y + 30, text: `+${pts}`, color: s.players[i].color, at: performance.now() });
+    floats.push({ x: seatX(n, i), y: SEAT_Y - 110, text: `+${pts}`, color: s.players[i].color, at: performance.now() });
   }
 }
 

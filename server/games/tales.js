@@ -18,6 +18,8 @@
 import { FACTS } from './tales-facts.js';
 
 const QUESTIONS = [1, 1, 1, 2, 2, 2, 3]; // points multiplier for each fact
+import { phoneMode } from './phone-mode.js';
+
 const T = { round: 4, write: 60, pick: 30, scores: 7 };
 const STEP_S = 4; // each fake in the reveal
 const TRUTH_S = 5.5; // the truth at the end of the reveal
@@ -181,6 +183,7 @@ export default {
       else setPhase('write');
     }
 
+    let fakeSeq = 0;
     /** Returns an error string, or null when the fake is in. */
     function submitFake(id, raw) {
       const text = tidy(raw);
@@ -191,7 +194,7 @@ export default {
       dropFake(id);
       const twin = st.fakes.find((f) => !f.house && sameFake(f.text, text));
       if (twin) twin.authors.push(id);
-      else st.fakes.push({ id: `f${st.fakes.length + 1}`, text, authors: [id], house: false });
+      else st.fakes.push({ id: `f${++fakeSeq}`, text, authors: [id], house: false }); // ids never reused, even after a changed fake is dropped
       st.fakeOf.set(id, (twin ?? st.fakes[st.fakes.length - 1]).id);
       st.error.delete(id);
       return null;
@@ -441,12 +444,13 @@ export default {
           reveal: st.phase === 'reveal' ? st.reveal : [],
           step: st.step,
           gained: st.phase === 'scores' ? Object.fromEntries(st.gained) : {},
-          players: roster.map((id) => ({ id, name: name(id), color: color(id), connected: connected(id), score: score.get(id) })),
+          players: roster.map((id) => ({ id, name: name(id), color: color(id), seat: players.get(id)?.colorIndex, bot: isBot(id), connected: connected(id), score: score.get(id) })),
         };
       },
 
       playerView(id) {
-        return { screen: { art: 'tales', ...screenFor(id) } };
+        const screen = screenFor(id);
+        return { screen: { art: 'tales', ...screen, mode: st.over ? undefined : st.phase === 'write' && st.fakeOf.has(id) ? 'wait' : phoneMode(screen) } };
       },
 
       // A dropped phone pauses the game while its fake or its pick is still owed (see "Dropped phones").

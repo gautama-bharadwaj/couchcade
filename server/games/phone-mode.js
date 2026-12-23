@@ -5,6 +5,9 @@ export function phoneMode(screen) {
   const open = (screen.choose && !screen.choose.locked && screen.choose.options?.some((o) => !o.disabled))
     || screen.hand?.cards?.some((c) => c.playable !== false)
     || screen.input
+    || (screen.grid && !screen.grid.locked)
+    || (screen.wheel && !screen.wheel.locked)
+    || (screen.sketch && !screen.sketch.locked)
     || screen.actions?.some((a) => !a.disabled && a.style !== 'secondary');
   return open ? 'turn' : 'wait';
 }

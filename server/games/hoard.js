@@ -16,11 +16,12 @@
 // theme lists, so they won't follow a creative human clue. A team with one human and some bots
 // gets a bot Keeper, so the human gets to seek.
 
+import { phoneMode } from './phone-mode.js';
 import { WORDS, THEME_WORDS, WORD_THEMES } from './hoard-words.js';
 
 export const TEAMS = {
-  ember: { key: 'ember', name: 'Ember', color: '#ff8a3d' },
-  frost: { key: 'frost', name: 'Frost', color: '#4cb8ff' },
+  ember: { key: 'ember', name: 'Ember', color: '#8e2a3a' },
+  frost: { key: 'frost', name: 'Frost', color: '#2c5aa0' },
 };
 const DUST = '#b9ab8c';
 const DRAGON = '#3a0d12';
@@ -322,9 +323,9 @@ export default {
           const voted = st.phase === 'guess' ? votesOn(x.i) : [];
           return {
             id: String(x.i),
-            label: x.word.toUpperCase(),
+            label: x.word.charAt(0).toUpperCase() + x.word.slice(1),
             color: show ? ownerColor(x.owner) : PARCHMENT,
-            ink: x.revealed ? (x.owner === 'dust' ? '#c8bca2' : '#fff6e0') : show && x.owner === 'dragon' ? '#ffd2d2' : INK,
+            ink: x.revealed && (x.owner === 'dust' || x.owner === 'dragon') ? '#e7e1d4' : '#1b2019', // on the carved stone
             art: x.revealed ? x.owner : show ? `key:${x.owner}` : 'hidden',
             dim: false,
             mark: x.revealed ? (x.owner === 'dragon' ? 'DRAGON' : x.owner === 'dust' ? 'dust' : '✓ gem') : x.owner === 'dragon' && show ? 'DRAGON' : undefined, // shown only without art
@@ -394,7 +395,7 @@ export default {
             lines: ['One word and a number: how many of your words it points to.', ...(st.error ? [`⚠ ${st.error}`] : [])],
             input: { key: 'clue', placeholder: 'ocean 3', maxLength: 24, submitLabel: 'Send' },
             grid: grid({ key: true }),
-            footer: `${coop ? 'Orange = gems' : t.key === 'ember' ? 'Orange = yours, blue = theirs' : 'Blue = yours, orange = theirs'}, tan = dust · ${timer}`,
+            footer: `${coop ? 'Gem = yours' : 'Flame gem = Ember, shard = Frost'}, heap = dust, eye = dragon · ${timer}`,
           };
         }
         return {
@@ -509,12 +510,13 @@ export default {
           cluesLeft: st.cluesLeft,
           cluesTotal,
           ready: [...st.ready],
-          players: ids.map((id) => ({ id, name: name(id), color: colorOf(id), team: teamOf.get(id).key, connected: connected(id), bot: isBot(id) })),
+          players: ids.map((id) => ({ id, name: name(id), color: colorOf(id), seat: players.get(id)?.colorIndex, team: teamOf.get(id).key, connected: connected(id), bot: isBot(id) })),
         };
       },
 
       playerView(id) {
-        return { screen: { ...screenFor(id), art: 'hoard' } };
+        const screen = screenFor(id);
+        return { screen: { ...screen, art: 'hoard', mode: phoneMode(screen) } };
       },
 
       // The Keeper's clue; or the Seekers, when every human Seeker on the team has dropped (else

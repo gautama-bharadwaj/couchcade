@@ -1,5 +1,6 @@
-// Doodle Post TV: a post room. While the books go round, everyone's sketchbook sits in an
-// envelope at their seat around the table and slides on to the next seat each page; a pencil
+// Doodle Post TV: a sorting office seen flat from above: post-blue tiles inside an airmail border,
+// and an oval kraft sorting table with everyone's pawn round it. While the books go round, each
+// sketchbook sits in an envelope at its holder's seat and slides on to the next seat each page; a pencil
 // wiggles while someone draws, a question mark bobs while they guess, and a wax seal goes on when
 // they're done. Nothing in the books shows until the mail is opened.
 //
@@ -16,6 +17,11 @@ import {
   drawWritten, fitSize, outlined,
 } from '../../art/doodle.js';
 import { ease, easeBack, particles, ribbon, seg } from '../../art/cards.js';
+import { CREAM as KCREAM, INK as KINK, SEMANTIC, canvasFont } from '../../kit/palette.js';
+import { drawPawn, drawBadge } from '../../kit/pawn.js';
+import { label as klabel, slab, ringArc } from '../../kit/fx.js';
+import { seated, pawnRow } from './look.js';
+const NAVY = '#1f3b73';
 
 const W = 1600;
 const H = 900;
@@ -122,7 +128,7 @@ export default {
       bg = document.createElement('canvas');
       bg.width = W;
       bg.height = H;
-      drawWall(bg.getContext('2d'), W, H);
+      postFloor(bg.getContext('2d'), W, H);
     }
     ctx.drawImage(bg, 0, 0);
     if (s.phase === 'pick' || s.phase === 'draw' || s.phase === 'guess') drawRound(ctx, s, now);
@@ -134,15 +140,34 @@ export default {
 
 // ---- Header ---------------------------------------------------------------------------------
 function header(ctx, s, sub) {
-  drawPostage(ctx, 118, 92, 70, '#e0413b');
-  outlined(ctx, 'DOODLE POST', 172, 82, { size: 46, color: GOLD, font: SERIF, align: 'left', line: 8 });
-  if (sub) {
-    ctx.font = `700 24px ${SANS}`;
-    ctx.fillStyle = '#c9d3d8';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(sub, 174, 124);
+  // a gold "Doodle Post" pill top left, with where we are under it
+  const g = ctx.createLinearGradient(0, 52, 0, 88);
+  g.addColorStop(0, SEMANTIC.gold.hi); g.addColorStop(0.5, SEMANTIC.gold.mid); g.addColorStop(1, SEMANTIC.gold.lo);
+  slab(ctx, 80, 52, 190, 38, 19, g, { lip: 4, stroke: SEMANTIC.gold.rim, lw: 2 });
+  klabel(ctx, 'Doodle Post', 175, 72, { size: 22, font: 'display', color: KINK });
+  if (sub) klabel(ctx, sub, 84, 112, { size: 22, color: KCREAM, align: 'left', weight: 700, alpha: 0.85 });
+}
+
+/** The floor: post-blue tiles inside an airmail-stripe border. */
+function postFloor(g, W, H) {
+  g.fillStyle = '#16294a';
+  g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 2;
+  for (let x = 0; x < W; x += 60) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  for (let y = 0; y < H; y += 60) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  const vg = g.createRadialGradient(800, 450, 200, 800, 450, 950);
+  vg.addColorStop(0, 'rgba(60,100,170,.25)'); vg.addColorStop(1, 'rgba(0,0,0,.45)');
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  // airmail border: wine and navy stripes on cream (no player hues)
+  const b = 16;
+  g.save();
+  g.beginPath(); g.rect(0, 0, W, H); g.rect(b, b, W - 2 * b, H - 2 * b); g.clip('evenodd');
+  g.fillStyle = '#efe2c8'; g.fillRect(0, 0, W, H);
+  for (let k = -H; k < W + H; k += 56) {
+    g.fillStyle = Math.round(k / 56) % 2 ? NAVY : '#7a1f3d';
+    g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 24, 0); g.lineTo(k + 24 - H, H); g.lineTo(k - H, H); g.closePath(); g.fill();
   }
+  g.restore();
 }
 
 function timerRing(ctx, x, y, left, limit, r = 40) {
@@ -157,13 +182,13 @@ function timerRing(ctx, x, y, left, limit, r = 40) {
   ctx.strokeStyle = 'rgba(255,255,255,.12)';
   ctx.lineWidth = 7;
   ctx.stroke();
-  ctx.strokeStyle = hot ? '#ff5a5f' : GOLD;
+  ctx.strokeStyle = KCREAM;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
   ctx.stroke();
   ctx.restore();
-  outlined(ctx, String(left), x, y + 2, { size: r * 0.8, color: hot ? '#ffb3b5' : '#fff' });
+  klabel(ctx, String(left), x, y + 2, { size: r * 0.85, font: 'display', color: KCREAM });
 }
 
 function token(ctx, p, x, y, r = 34) {
@@ -217,17 +242,18 @@ function drawRound(ctx, s, now) {
 
   const sub = s.phase === 'pick' ? 'Pick a secret word' : `Page ${s.step} of ${s.steps}`;
   header(ctx, s, sub);
-  timerRing(ctx, 1500, 96, s.left, s.limit);
-
-  // The table: a dashed oval with arrows showing which way the books go.
+  // The kraft sorting table.
   ctx.save();
-  ctx.strokeStyle = 'rgba(255,230,190,.18)';
-  ctx.lineWidth = 4;
-  ctx.setLineDash([14, 14]);
-  ctx.lineDashOffset = -now / 60;
-  ctx.beginPath();
-  ctx.ellipse(800, 470, 560, 255, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  ctx.beginPath(); ctx.ellipse(806, 486, 500, 210, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#8a6440';
+  ctx.beginPath(); ctx.ellipse(800, 478, 500, 210, 0, 0, Math.PI * 2); ctx.fill();
+  const tg = ctx.createRadialGradient(780, 440, 40, 800, 470, 520);
+  tg.addColorStop(0, '#d8b183'); tg.addColorStop(1, '#b48a5c');
+  ctx.fillStyle = tg;
+  ctx.beginPath(); ctx.ellipse(800, 470, 500, 210, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(80,50,20,.25)'; ctx.lineWidth = 2;
+  for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.ellipse(800, 470, 500 - k * 70, 210 - k * 30, 0, 0, Math.PI * 2); ctx.stroke(); }
   ctx.restore();
 
   // Middle sign: what everyone is doing.
@@ -235,32 +261,36 @@ function drawRound(ctx, s, now) {
   const [title, line] = s.phase === 'pick' ? ['Pick a secret word', 'Your phone has three to choose from']
     : s.phase === 'draw' ? ['Draw!', s.step === 1 ? 'Draw the word in your sketchbook' : 'Draw what the page before says']
     : ['What is it?', 'Write what you think the drawing shows'];
-  ctx.save();
-  ctx.fillStyle = 'rgba(8,14,18,.55)';
-  ctx.beginPath();
-  ctx.roundRect(800 - 290, 470 - 92, 580, 184, 28);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,210,122,.35)';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.restore();
-  outlined(ctx, title, 800, 436, { size: 60, color: GOLD, font: SERIF, line: 9 });
-  ctx.font = `600 26px ${SANS}`;
-  ctx.fillStyle = '#d8e0e4';
-  ctx.textAlign = 'center';
-  ctx.fillText(line, 800, 488);
-  ctx.font = `800 24px ${SANS}`;
-  ctx.fillStyle = '#9fb1b8';
-  ctx.fillText(`${done} of ${n} done`, 800, 526);
-  if (s.phase === 'draw') drawPencil(ctx, 800 + 225, 404, 110, -0.6 + Math.sin(now / 160) * 0.12, '#ffd23f');
+  // the middle card: page, what to do, clock and how many are done
+  slab(ctx, 800 - 190, 470 - 96, 380, 192, 26, NAVY, { lip: 6, stroke: KCREAM, lw: 4 });
+  klabel(ctx, s.phase === 'pick' ? 'Before page 1' : `Page ${s.step} of ${s.steps}`, 800, 470 - 66, { size: 22, color: KCREAM, weight: 700 });
+  klabel(ctx, title, 800, 470 - 24, { size: title.length > 12 ? 34 : 48, font: 'display', color: KCREAM, maxW: 350 });
+  if (s.limit) {
+    const k = Math.max(0, Math.min(1, s.left / s.limit));
+    ctx.fillStyle = s.left <= 5 ? KCREAM : 'rgba(0,0,0,.3)';
+    ctx.beginPath(); ctx.arc(800 - 80, 470 + 42, 36, 0, Math.PI * 2); ctx.fill();
+    ringArc(ctx, 800 - 80, 470 + 42, 30, k, s.left <= 5 ? KINK : KCREAM, { lw: 6, track: 'rgba(255,246,234,.2)' });
+    klabel(ctx, String(s.left), 800 - 80, 470 + 44, { size: 28, font: 'display', color: s.left <= 5 ? KINK : KCREAM });
+  }
+  klabel(ctx, `${done}/${n}`, 800 + 40, 470 + 36, { size: 40, font: 'display', color: KCREAM });
+  klabel(ctx, 'done', 800 + 40, 470 + 68, { size: 18, color: KCREAM, weight: 700 });
+  void line;
 
   // Seats and books.
   const k = ease(Math.min(1, (now - moves.at) / MOVE_MS));
   s.players.forEach((p, i) => {
     const [x, y] = seatXY(i, n);
-    token(ctx, p, x, y + 8, 30);
-    // Names go on the outside of the table, clear of the books.
-    nameTag(ctx, p.name, x, y < 400 ? y - 44 : y + 62, 22, p.connected ? '#f2f4f8' : '#7d8a90');
+    const sp = seated(p);
+    const busy = (s.phase === 'draw' || s.phase === 'guess' || s.phase === 'pick') && !p.done;
+    drawPawn(ctx, x, y + 34, 62, sp, { t: now / 1000, pose: busy ? 'thinking' : 'idle', dim: !p.connected });
+    // name chip with the seat mark, outside the table
+    ctx.font = canvasFont('text', 20, 700);
+    const nw = Math.min(150, ctx.measureText(sp.name).width) + 44;
+    const ny = y < 400 ? y - 58 : y + 56;
+    ctx.fillStyle = p.connected ? 'rgba(12,20,36,.85)' : 'rgba(12,20,36,.5)';
+    ctx.beginPath(); ctx.roundRect(x - nw / 2, ny - 15, nw, 30, 15); ctx.fill();
+    drawBadge(ctx, x - nw / 2 + 15, ny, 24, sp);
+    klabel(ctx, sp.name, x + 10, ny + 1, { size: 20, color: KCREAM, weight: 700, maxW: 150 });
   });
   for (const b of s.books) {
     const to = seatOf.get(b.holder) ?? 0;
@@ -272,7 +302,7 @@ function drawRound(ctx, s, now) {
     // Books sit in front of the seat, towards the middle of the table.
     const inward = ([sx, sy]) => {
       const d = Math.hypot(800 - sx, 470 - sy) || 1;
-      return [sx + ((800 - sx) / d) * 108, sy + ((470 - sy) / d) * 108];
+      return [sx + ((800 - sx) / d) * 120, sy + ((470 - sy) / d) * 96];
     };
     const [ax, ay] = inward([x1, y1]);
     const [bx, by] = inward([x2, y2]);
@@ -288,9 +318,9 @@ function drawRound(ctx, s, now) {
     ctx.restore();
     if (k < 1 || !holder) continue;
     if (holder.done) {
-      if (s.phase === 'pick') drawStamp(ctx, x + 40, y - 22, 46, '✓', '#4cd97b', -0.2);
+      if (s.phase === 'pick') drawStamp(ctx, x + 40, y - 22, 46, '✓', '#7a1f3d', -0.2);
     } else if (s.phase === 'draw') {
-      drawPencil(ctx, x + 36, y - 30 + Math.sin(now / 90 + to) * 5, 64, -0.9 + Math.sin(now / 130 + to) * 0.25, holder.color);
+      drawPencil(ctx, x + 36, y - 30 + Math.sin(now / 90 + to) * 5, 64, -0.9 + Math.sin(now / 130 + to) * 0.25, seated(holder).color);
     } else if (s.phase === 'guess') {
       outlined(ctx, '?', x + 44, y - 36 + Math.sin(now / 260 + to) * 6, { size: 46, color: '#fff', font: SERIF, line: 7 });
     }
@@ -340,8 +370,18 @@ function drawShow(ctx, s, now) {
   }
   const t = now - pageAt;
   header(ctx, s, `Book ${sh.book + 1} of ${sh.books}`);
-  ribbon(ctx, 800, 66, 480, 64, owner?.color ?? '#888');
-  bookTitle(ctx, owner);
+  // the open sketchbook, with its spiral down the middle
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  ctx.beginPath(); ctx.roundRect(268, 128, 1072, 544, 26); ctx.fill();
+  ctx.fillStyle = NAVY;
+  ctx.beginPath(); ctx.roundRect(262, 118, 1076, 544, 26); ctx.fill();
+  ctx.fillStyle = '#f3ead6';
+  ctx.beginPath(); ctx.roundRect(278, 132, 1044, 516, 16); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(770, 132, 60, 516);
+  ctx.strokeStyle = '#8c8f98'; ctx.lineWidth = 5;
+  for (let y = 152; y < 610; y += 30) { ctx.beginPath(); ctx.ellipse(800, y, 18, 8, 0, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.restore();
 
   const cur = sh.pages[sh.page];
   const prev = sh.pages[sh.page - 1];
@@ -357,13 +397,13 @@ function drawShow(ctx, s, now) {
     const curWho = drawPageAt(ctx, s, cur, rx, PY, PS, { tilt: 0.02, anim: cur.kind === 'draw' ? Math.max(0, (t - SLIDE_MS * 0.6) / DRAW_MS) : Infinity, glow: 'rgba(255,210,122,.35)' });
     // Who made each page.
     const label = (p, who) => (p.kind === 'word' ? 'The secret word' : p.kind === 'draw' ? `${short(who?.name ?? '?')} drew` : `${short(who?.name ?? '?')} guessed`);
-    caption(ctx, label(prev, prevWho), lx + PS / 2, PY + PS + 28, prevWho?.color ?? '#ddd');
-    if (slide > 0.9) caption(ctx, label(cur, curWho), rx + PS / 2, PY + PS + 28, curWho?.color ?? '#ddd');
+    caption(ctx, label(prev, prevWho), lx + PS / 2, PY + PS + 26, KINK);
+    if (slide > 0.9) caption(ctx, label(cur, curWho), rx + PS / 2, PY + PS + 26, KINK);
     // An arrow between them.
     if (t > SLIDE_MS) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (t - SLIDE_MS) / 300);
-      outlined(ctx, '➜', (SLOT_L + PS + SLOT_R) / 2, PY + PS / 2, { size: 64, color: GOLD });
+      outlined(ctx, '➜', (SLOT_L + PS + SLOT_R) / 2, PY + PS / 2, { size: 54, color: KCREAM });
       ctx.restore();
     }
     // A matching guess gets stamped.
@@ -387,25 +427,34 @@ function drawShow(ctx, s, now) {
       ctx.font = `900 ${size}px ${SERIF}`;
       const w = ctx.measureText(msg).width + 80;
       ctx.beginPath();
-      ctx.roundRect(800 - w / 2, 664, w, 60, 20);
+      ctx.roundRect(800 - w / 2, 682, w, 60, 20);
       ctx.fill();
-      outlined(ctx, msg, 800, 696, { size, color: sh.home ? GOLD : '#fff', font: SERIF, line: 7 });
+      outlined(ctx, msg, 800, 714, { size, color: sh.home ? GOLD : '#fff', font: SERIF, line: 7 });
       ctx.restore();
     }
   }
   // Filmstrip: every page of the book, the ones still to come face down.
-  filmstrip(ctx, s, sh, now);
-  scores(ctx, s);
-  const hint = owner?.connected && !owner.bot ? `${owner.name} turns the pages` : '';
-  if (hint) caption(ctx, hint, 1440, 140, '#9fb1b8', 20);
+  filmstrip(ctx, s, sh, now, owner);
+  scores(ctx, s, now);
+  const hint = owner?.connected && !owner.bot ? `${short(owner.name)} turns the pages` : '';
+  if (hint) klabel(ctx, hint, 1520, 112, { size: 20, color: KCREAM, align: 'right', weight: 700, alpha: 0.8 });
 }
 
-function filmstrip(ctx, s, sh, now) {
-  const size = 64;
-  const gap = 14;
+function filmstrip(ctx, s, sh, now, owner) {
+  // "Mira's book" and the pages as postage-stamp thumbnails, along the top
+  const size = 52;
+  const gap = 10;
   const total = sh.total;
-  const x0 = 800 - (total * size + (total - 1) * gap) / 2;
-  const y = 742;
+  const title = `${short(owner?.name ?? '?')}\u2019s book`;
+  ctx.font = canvasFont('display', 26);
+  const tw = ctx.measureText(title).width + 40;
+  const full = tw + 16 + total * size + (total - 1) * gap;
+  const left = 800 - full / 2;
+  ctx.fillStyle = 'rgba(12,20,36,.88)';
+  ctx.beginPath(); ctx.roundRect(left - 14, 30, full + 28, size + 20, 18); ctx.fill();
+  klabel(ctx, title, left + tw / 2, 40 + size / 2, { size: 26, font: 'display', color: KCREAM });
+  const x0 = left + tw + 16;
+  const y = 40;
   for (let i = 0; i < total; i++) {
     const x = x0 + i * (size + gap);
     const p = sh.pages[i];
@@ -414,38 +463,16 @@ function filmstrip(ctx, s, sh, now) {
       ctx.beginPath();
       ctx.roundRect(x, y, size, size, 6);
       ctx.fill();
-      outlined(ctx, '?', x + size / 2, y + size / 2 + 2, { size: 28, color: 'rgba(255,255,255,.5)', font: SERIF, line: 0 });
       continue;
     }
     drawPageAt(ctx, s, p, x, y, size, { glow: i === sh.page ? 'rgba(255,210,122,.9)' : null });
   }
 }
 
-function scores(ctx, s) {
-  const list = s.players;
-  const w = Math.min(190, 1400 / list.length);
-  const x0 = 800 - (list.length * w) / 2;
-  list.forEach((p, i) => {
-    const x = x0 + i * w + w / 2;
-    const y = 850;
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(x - w / 2 + 22, y, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = `800 20px ${SANS}`;
-    ctx.fillStyle = '#f2ead8';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    const nm = short(p.name);
-    ctx.fillText(nm.length > 9 ? `${nm.slice(0, 8)}…` : nm, x - w / 2 + 38, y);
-    ctx.textAlign = 'right';
-    ctx.font = `900 22px ${SERIF}`;
-    ctx.fillStyle = GOLD;
-    ctx.fillText(String(p.score), x + w / 2 - 14, y);
-  });
+function scores(ctx, s, now = performance.now(), voted = null) {
+  pawnRow(ctx, s.players, now / 1000, (p) => ({ score: p.score, tick: voted ? (voted.has(p.id) ? '✓' : '…') : null, done: voted?.has(p.id) }), { y: 858, size: 54 });
 }
 
-// ---- Vote and stars ------------------------------------------------------------------------------
 function drawVote(ctx, s, now) {
   const sh = s.show;
   if (!sh) return;
@@ -458,26 +485,32 @@ function drawVote(ctx, s, now) {
   }
   const t = now - voteAt;
   header(ctx, s, `Book ${sh.book + 1} of ${sh.books}`);
-  ribbon(ctx, 800, 66, 480, 64, owner?.color ?? '#888');
-  bookTitle(ctx, owner);
-  if (s.phase === 'vote') timerRing(ctx, 1500, 96, s.left, s.limit);
-  caption(ctx, s.phase === 'vote' ? 'Vote on your phone for the best page' : 'Gold stars!', 800, 150, s.phase === 'vote' ? '#d8e0e4' : GOLD, 30);
+  const first = sh.pages[0]?.text;
+  const last = sh.pages[sh.pages.length - 1]?.text;
+  const title = `${short(owner?.name ?? '?')}\u2019s book${first ? `: ${first}${last && last !== first ? ` \u2192 ${last}` : ''}` : ''}`;
+  ctx.font = canvasFont('display', 30);
+  const tw = Math.min(900, ctx.measureText(title).width + 50);
+  ctx.fillStyle = 'rgba(12,20,36,.88)';
+  ctx.beginPath(); ctx.roundRect(800 - tw / 2, 34, tw, 52, 26); ctx.fill();
+  klabel(ctx, title, 800, 61, { size: 30, font: 'display', color: KCREAM, maxW: 860 });
+  if (s.phase === 'vote') timerRing(ctx, 1490, 96, s.left, s.limit);
+  klabel(ctx, s.phase === 'vote' ? 'Vote on your phone for the best page' : 'Gold stars!', 800, 112, { size: 24, color: KCREAM, weight: 700 });
 
   const pages = sh.pages;
   const c = pages.length;
   const cols = c <= 5 ? c : Math.ceil(c / 2);
   const rows = Math.ceil(c / cols);
   const gap = 34;
-  const size = Math.min(rows === 1 ? 270 : 232, (1460 - (cols - 1) * gap) / cols);
+  const size = Math.min(rows === 1 ? 270 : 212, (1460 - (cols - 1) * gap) / cols);
   const totalW = cols * size + (cols - 1) * gap;
-  const y0 = rows === 1 ? 250 : 192;
+  const y0 = rows === 1 ? 220 : 146;
   pages.forEach((p, i) => {
     const col = i % cols;
     const row = Math.floor(i / cols);
     const inRow = Math.min(cols, c - row * cols);
     const rowW = inRow * size + (inRow - 1) * gap;
     const x = 800 - rowW / 2 + col * (size + gap);
-    const y = y0 + row * (size + 70);
+    const y = y0 + row * (size + 52);
     const k = easeBack(seg(t, i * 70, i * 70 + 380));
     ctx.save();
     ctx.globalAlpha = Math.min(1, k * 1.5);
@@ -488,27 +521,14 @@ function drawVote(ctx, s, now) {
     ctx.restore();
     if (k <= 0) return;
     const by = p.kind === 'word' ? 'The word' : `${i}. ${short(who?.name ?? '?')}`;
-    caption(ctx, by, x + size / 2, y + size + 24, who?.color ?? '#ddd', 22);
+    if (who) drawBadge(ctx, x + 14, y + size + 20, 26, seated(who));
+    klabel(ctx, by, x + size / 2 + 10, y + size + 21, { size: 20, color: KCREAM, weight: 700, maxW: size - 30 });
     if (p.match) drawStamp(ctx, x + size - 34, y + size - 40, 64, 'SPOT ON', '#2f9e57', -0.25, 0.9);
     if (s.phase === 'tally' && p.stars) {
       const sk = easeBack(seg(t, 300 + i * 120, 700 + i * 120));
       if (sk > 0) drawGoldStar(ctx, x + size - 20, y + 12, 36 * sk, p.stars);
     }
   });
-  if (s.phase === 'vote') {
-    // Who has voted.
-    const voted = new Set(sh.voted);
-    const list = s.players;
-    const w = Math.min(190, 1400 / list.length);
-    const x0 = 800 - (list.length * w) / 2;
-    list.forEach((p, i) => {
-      const x = x0 + i * w + w / 2;
-      token(ctx, p, x - 40, 846, 18);
-      ctx.font = `800 20px ${SANS}`;
-      ctx.fillStyle = voted.has(p.id) ? '#4cd97b' : '#7d8a90';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(voted.has(p.id) ? 'voted' : '…', x - 14, 846);
-    });
-  } else scores(ctx, s);
+  scores(ctx, s, now, s.phase === 'vote' ? new Set(sh.voted) : null);
+
 }

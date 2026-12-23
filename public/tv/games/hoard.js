@@ -1,58 +1,65 @@
-// Dragon Hoard TV: a torch-lit cave. The 5x5 board of carved word stones fills the middle, each
-// team's crest and gems sit on top with the current clue hanging between them on a wooden sign,
-// and the dragon sleeps along the bottom on its gold. Rules are in server/games/hoard.js; all
-// drawing of tiles, gems, crests and the dragon is in public/art/hoard.js.
+// Dragon Hoard TV: a torch-lit cave seen flat from above. 25 carved word stones lie on the floor
+// between the two team halls (Ember left, Frost right: crest, gems found, Keeper and Seekers), the
+// clue hangs on a cream plaque over the board, and the dragon sleeps on its gold along the bottom.
+// Rules are in server/games/hoard.js. The cave, stones, gems and dragon are drawn by
+// public/art/cave.js; the how-to-play pictures and the team brief still use public/art/hoard.js.
 //
-// Words flip over when a team agrees on them: a gem flies up to its team's crest, dust puffs out,
-// and the dragon wakes up, lifts its head and breathes fire across the board.
+// Words turn over when a team agrees: a gem lifts off and flies to the team's hall, dust heaps up,
+// or the dragon wakes, lifts its head and breathes fire across the stones. Outcomes land on the
+// plaque, never over the board.
 
 import { text } from './util.js';
-import {
-  TEAM_COLOR, drawCoins, drawCrest, drawDragonHead, drawDust, drawGem, drawGemSlot, drawLantern,
-  drawSleepingDragon, drawTile, drawTorch, sparkle,
-} from '../../art/hoard.js';
+import { drawCrest as oldCrest, drawCoins as oldCoins, drawDragonHead, drawDust, drawGem as oldGem, drawLantern, drawSleepingDragon, drawTile, sparkle, TEAM_COLOR } from '../../art/hoard.js';
+import { TEAM, drawFloor, drawCoins, drawStone, drawGem, drawGemSlot, drawCrest, drawTorch, drawDragon, drawSmoke, drawFire } from '../../art/cave.js';
+import { CREAM, INK, canvasFont } from '../../kit/palette.js';
+import { drawBadge } from '../../kit/pawn.js';
+import { label, slab, ringArc, rng, ease as kease, seg, clamp, punch, burst, TAU } from '../../kit/fx.js';
+import { seated, plain } from './look.js';
 
-const COLS = 5;
-const TW = 232;
-const TH = 100;
-const GAP = 12;
-const BX = (1600 - (COLS * TW + (COLS - 1) * GAP)) / 2;
-const BY = 216;
 const FLIP_MS = 560;
 const SERIF = 'Georgia, "Times New Roman", serif';
-const INK = '#2b2418';
-const DRAGON = { hx: 128, hy: 838, tail: 1470, s: 190, lift: 290 };
+const INK0 = '#2b2418';
+// Board: five loose rows of stones between the halls (from the mockup).
+const BX = 350, BY = 196, PITCH = 180, ROWH = 110, TH = 92;
+const LAY = Array.from({ length: 25 }, (_, i) => { const r = rng(500 + i * 11); const w = 156 + r() * 14; return { w, dx: (r() - 0.5) * 14 + (Math.floor(i / 5) % 2 ? 5 : -5), dy: (r() - 0.5) * 10, rot: (r() - 0.5) * 0.07 }; });
+const tileXY = (i) => { const L = LAY[i]; return [BX + (i % 5) * PITCH + (PITCH - L.w) / 2 + L.dx, BY + Math.floor(i / 5) * ROWH + L.dy]; };
+const tileC = (i) => { const [x, y] = tileXY(i); return [x + LAY[i].w / 2, y + TH / 2]; };
+const HALL = { y: 45, w: 250, h: 810, l: 80, r: 1270 };
+const PLAQUE = { x: 350, y: 45, w: 900, h: 128 };
+const PLAQUE_HOLD = 2.4; // seconds an outcome stays on the plaque
 
 // Animation state (TV only).
-const flips = new Map(); // tile index -> when it started turning over
+const flips = new Map(); // tile index -> when it started turning over (performance.now)
 let lastSeen = null;
 let wakeAt = null; // when the dragon woke (performance.now), or null
-let shakeUntil = 0;
-let flights = []; // gems flying to a crest: { team, from: [x, y], slot, at }
+let flights = []; // gems flying to a hall: { team, from: [x, y], slot, at }
 let parts = []; // { x, y, vx, vy, at, life, color, size, kind: 'spark' | 'puff' | 'fire', grav }
+let outcome = null; // { text, sub, kind: 'win' | 'dust' | 'bad' | 'gem', at }
+let wave = null; // { key, at } team turn wave
+let lastTurnKey = null;
 let lastNow = 0;
 
 const ease = (q) => 1 - (1 - q) ** 3;
 const clamp01 = (q) => Math.max(0, Math.min(1, q));
-const tileXY = (i) => [BX + (i % COLS) * (TW + GAP) + TW / 2, BY + Math.floor(i / COLS) * (TH + GAP) + TH / 2];
+const hallX = (s, key) => (s.mode === 'coop' || key === 'ember' ? HALL.l : HALL.r);
 
+// Where gem n of a team sits in its hall (5 per row).
 function slotXY(s, key, i) {
-  return crestSide(s, key) === 'left' ? [188 + i * 32, 138] : [1412 - i * 32, 138];
+  const x = hallX(s, key);
+  return [x + 38 + (i % 5) * 43.5, HALL.y + 132 + Math.floor(i / 5) * 46];
 }
-// Ember always on the left, Frost on the right.
-const crestSide = (s, key) => (s.mode === 'coop' || key === 'ember' ? 'left' : 'right');
 
 function emit(x, y, n, color, o = {}) {
-  const at = performance.now();
+  const now = lastNow + (o.delay ?? 0);
   for (let i = 0; i < n; i++) {
-    const a = o.angle != null ? o.angle + (Math.random() - 0.5) * (o.spread ?? 0.4) : Math.random() * Math.PI * 2;
-    const v = (o.speed ?? 5) * (0.5 + Math.random());
-    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (o.up ?? 0), at: at + (o.delay ?? 0) * Math.random(), life: (o.life ?? 800) * (0.6 + Math.random() * 0.6), color, size: (o.size ?? 4) * (0.6 + Math.random() * 0.8), kind: o.kind ?? 'spark', grav: o.grav ?? 0.05 });
+    const a = o.angle != null ? o.angle + (Math.random() - 0.5) * (o.spread ?? 1) : Math.random() * Math.PI * 2;
+    const sp = (o.speed ?? 4) * (0.4 + Math.random() * 0.8);
+    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (o.up ?? 0), at: now, life: (o.life ?? 900) * (0.6 + Math.random() * 0.6), color, size: (o.size ?? 5) * (0.6 + Math.random() * 0.8), kind: o.kind ?? 'spark', grav: o.grav ?? 0.08 });
   }
 }
 
 function serif(ctx, str, x, y, size, color, align = 'center') {
-  ctx.font = `900 ${size}px ${SERIF}`;
+  ctx.font = `700 ${size}px ${SERIF}`;
   ctx.fillStyle = color;
   ctx.textAlign = align;
   ctx.textBaseline = 'alphabetic';
@@ -62,8 +69,9 @@ function serif(ctx, str, x, y, size, color, align = 'center') {
 function fit(ctx, str, size, maxW, font = 'system-ui, -apple-system, sans-serif') {
   ctx.font = `900 ${size}px ${font}`;
   const w = ctx.measureText(str).width;
-  return w > maxW ? Math.floor((size * maxW) / w) : size;
+  return w > maxW ? Math.max(12, Math.floor((size * maxW) / w)) : size;
 }
+const cap = (w) => String(w).charAt(0).toUpperCase() + String(w).slice(1);
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 export default {
@@ -72,13 +80,13 @@ export default {
   onSnapshot(prev, s, audio) {
     const { sfx, say, pick } = audio;
     const team = (k) => s.teams.find((t) => t.key === k);
-    const nameOf = (id) => s.players.find((p) => p.id === id)?.name ?? 'Someone';
+    const nameOf = (id) => plain(s.players.find((p) => p.id === id)?.name ?? 'Someone');
     if (!prev) {
       flips.clear();
       flights = [];
       parts = [];
+      outcome = null;
       lastSeen = s.last?.seq ?? null;
-      // Joining mid-game with the dragon already up: it stays up.
       wakeAt = s.tiles.some((t) => t.revealed && t.owner === 'dragon') ? -1e9 : null;
       sfx.whoosh();
       say(
@@ -91,38 +99,44 @@ export default {
     }
     if (s.phase === 'clue' && prev.phase !== 'clue' && prev.phase !== 'brief' && s.mode === 'teams') say(`${team(s.turnTeam).name}'s turn.`, { delay: 0.6 });
     if (s.clue && s.phase === 'guess' && prev.phase !== 'guess') {
-      sfx.jingle();
+      audio.cue?.('slam');
       say(`${s.mode === 'coop' ? 'The' : team(s.clue.team).name} clue is: ${s.clue.word}, ${s.clue.n}.`, { delay: 0.3, interrupt: true });
     }
-    if (s.votes.length > prev.votes.length) sfx.click();
+    if (s.votes.length > prev.votes.length) audio.cue?.('pop');
     if (s.last && s.last.seq !== lastSeen) {
       lastSeen = s.last.seq;
       const now = performance.now();
       flips.set(s.last.tile, now);
       const { owner, team: by, tile } = s.last;
-      const [x, y] = tileXY(tile);
+      const [x, y] = tileC(tile);
+      const word = s.tiles[tile]?.word ?? '';
+      const at = now / 1000 + FLIP_MS / 2000;
       if (owner === 'ember' || owner === 'frost') {
         const t = team(owner);
         flights.push({ team: owner, from: [x, y - 10], slot: Math.max(0, (t?.found ?? 1) - 1), at: now + FLIP_MS / 2 + 250 });
       }
+      const ended = s.phase !== 'guess' || s.turnTeam !== prev.turnTeam;
+      if (owner === 'dragon') outcome = { text: 'The dragon woke up!', sub: `${word} was the dragon`, kind: 'bad', at };
+      else if (owner === 'dust') outcome = { text: ended ? 'Dust! Turn over' : 'Dust!', sub: `${word} was dust`, kind: 'dust', at };
+      else if (owner === by) outcome = { text: `${s.mode === 'coop' ? 'A' : team(owner).name} gem!`, sub: `${word} · ${s.guessesLeft > 0 && !ended ? `${s.guessesLeft} guess${s.guessesLeft === 1 ? '' : 'es'} left` : 'turn over'}`, kind: 'gem', at };
+      else outcome = { text: `${team(owner)?.name ?? 'Their'} gem! Turn over`, sub: `${word} was theirs`, kind: 'dust', at };
       setTimeout(() => {
         if (owner === 'dragon') {
           wakeAt = performance.now();
-          shakeUntil = wakeAt + 1400;
-          sfx.boom();
+          audio.cue?.('boom');
           sfx.evil();
           say(pick(['The dragon wakes!', 'Roar! The dragon is awake!']), { interrupt: true, delay: 0.3 });
         } else if (owner === 'dust') {
-          sfx.thud(0.4);
+          audio.cue?.('thunk');
           emit(x, y + 20, 26, '#b9ab8c', { speed: 2.5, up: 1.2, life: 1200, size: 10, kind: 'puff', grav: -0.01 });
           say(pick(['Just dust.', 'Dust.', 'Nothing but dust.']), { delay: 0.2 });
         } else if (owner === by) {
-          sfx.chime();
-          emit(x, y - 10, 30, TEAM_COLOR[owner], { speed: 6, size: 5 });
+          audio.cue?.('success');
+          emit(x, y - 10, 30, TEAM[owner].glow, { speed: 6, size: 5 });
           if (s.phase !== 'end' && Math.random() < 0.5) say(pick(['A gem!', 'Shiny!', 'Got one!']), { delay: 0.2 });
         } else {
-          sfx.buzz();
-          emit(x, y - 10, 20, TEAM_COLOR[owner] ?? '#fff', { speed: 4, size: 4 });
+          audio.cue?.('fail');
+          emit(x, y - 10, 20, TEAM[owner]?.glow ?? '#fff', { speed: 4, size: 4 });
           say(`Oops, that's ${team(owner)?.name ?? 'their'} gem.`, { delay: 0.2 });
         }
       }, FLIP_MS / 2);
@@ -131,7 +145,7 @@ export default {
       setTimeout(() => {
         if (s.mode === 'coop') {
           if (s.reason === 'gems') {
-            sfx.fanfare();
+            audio.cue?.('fanfare');
             celebrate('ember');
             say('You found the whole hoard!');
           } else if (s.reason === 'clues') {
@@ -139,16 +153,16 @@ export default {
             say('Out of clues. The dragon keeps its gold.');
           }
         } else {
-          sfx.fanfare();
+          audio.cue?.('fanfare');
           celebrate(s.winner);
           say(`${team(s.winner).name} wins!`, { delay: s.reason === 'dragon' ? 1.5 : 0.2 });
         }
       }, 900);
     }
-    if ((s.phase === 'guess' || s.phase === 'clue') && s.left !== prev.left && s.left <= 10 && s.left > 0) sfx.tick();
+    if ((s.phase === 'guess' || s.phase === 'clue') && s.left !== prev.left && s.left <= 10 && s.left > 0) audio.cue?.('tick');
   },
 
-  draw(ctx, { cur: s, arena, now }) {
+  draw(ctx, { cur: s, arena }) {
     const W = arena.w;
     const H = arena.h;
     const tnow = performance.now();
@@ -157,284 +171,305 @@ export default {
     const woke = s.tiles.some((t) => t.revealed && t.owner === 'dragon');
     if (woke && wakeAt == null) wakeAt = -1e9;
     if (!woke) wakeAt = null;
-    // The flip shows the dragon tile first; the beast wakes on the next beat.
-    const wake = wakeAt == null ? 0 : ease(clamp01((tnow - wakeAt) / 700));
+    const since = wakeAt == null ? -1 : (tnow - wakeAt) / 1000;
+    // The wake: floor goes ash-red, the head lifts toward the board, eye opens, fire sweeps, then it settles back down.
+    const wake = since < 0 ? 0 : since < 0.7 ? kease.out(since / 0.7) : since < 3.2 ? 1 : Math.max(0, 1 - (since - 3.2) / 0.8);
+    const eye = since < 0 ? 0 : clamp(since / 0.5);
+    const fire = since < 0.7 || since > 3.2 ? 0 : Math.sin(clamp((since - 0.7) / 2.5) * Math.PI);
+    const sweep = clamp((since - 0.7) / 2.5);
+    const red = since < 0 ? 0 : since > 1e5 ? 0.25 : Math.max(0.25, 1 - since / 4);
+
+    // A new team's turn: the team-coloured wave sweeps the room.
+    const turnKey = s.mode === 'teams' && (s.phase === 'clue' || s.phase === 'guess') ? `${s.turnTeam}:${s.history?.length ?? 0}` : null;
+    if (turnKey && turnKey !== lastTurnKey && s.phase === 'clue' && s.players.some((p) => p.team === s.turnTeam && !p.bot)) wave = { key: s.turnTeam, at: T };
+    lastTurnKey = turnKey ?? lastTurnKey;
 
     ctx.save();
-    if (tnow < shakeUntil) {
-      const k = (shakeUntil - tnow) / 1400;
-      ctx.translate((Math.random() - 0.5) * 16 * k, (Math.random() - 0.5) * 16 * k);
-    }
-    cave(ctx, W, H, T, wake);
-    drawSleepingDragon(ctx, DRAGON.hx, DRAGON.hy, DRAGON.tail, DRAGON.s, T, wake, DRAGON.lift);
+    const pk = since >= 0 && since < 0.5 ? punch(T, wakeAt / 1000, 0.03, 0.4) : 0;
+    if (pk) { ctx.translate(W / 2, H / 2); ctx.scale(1 + pk, 1 + pk); ctx.translate(-W / 2, -H / 2); }
+    drawFloor(ctx, W, H, T, { red });
+    drawCoins(ctx, T);
 
-    const byId = new Map(s.players.map((p) => [p.id, p]));
+    const byId = new Map(s.players.map((p) => [p.id, seated(p)]));
     const team = (k) => s.teams.find((t) => t.key === k);
-    const at = team(s.turnTeam);
 
-    // ---- Team banners ----
-    if (s.mode === 'coop') {
-      teamBanner(ctx, s, s.teams[0], 'left', byId, true, tnow);
-      const x = W - 80;
-      serif(ctx, 'Clues left', x, 84, 26, '#e8d8b8', 'right');
-      const n = s.cluesTotal;
-      const gap = Math.min(40, 360 / n);
-      for (let i = 0; i < n; i++) drawLantern(ctx, x - 14 - i * gap, 128, 34, i < s.cluesLeft, T + i);
-      text(ctx, `${s.cluesLeft} of ${n}`, x, 192, { size: 24, weight: 900, align: 'right', color: '#f2e9d8' });
-    } else {
-      for (const t of s.teams) teamBanner(ctx, s, t, crestSide(s, t.key), byId, t.key === s.turnTeam, tnow);
-    }
-
-    // ---- Middle: title, clue sign, status ----
-    const mid = W / 2;
-    serif(ctx, 'DRAGON HOARD', mid, 46, 22, '#c89a4c');
-    if (s.phase === 'guess' && s.clue) {
-      const c = team(s.clue.team);
-      clueSign(ctx, s.clue.word.toUpperCase(), s.clue.n, c.color, mid, 106, T);
-      const stops = s.votes.filter((v) => v.tile === -1).length;
-      const left = `${s.guessesLeft} guess${s.guessesLeft === 1 ? '' : 'es'} left · ${s.need === 1 ? '1 vote turns' : `${s.need} votes turn`} a word${stops ? ` · ${stops} want to stop` : ''} · ${s.left}s`;
-      text(ctx, left, mid, 196, { size: 20, weight: 700, color: '#c8b89a' });
-    } else if (s.phase === 'clue') {
-      clueSign(ctx, `${byId.get(at.keeper)?.name ?? 'The Keeper'} is thinking${'.'.repeat(Math.floor(now / 400) % 4)}`, null, at.color, mid, 106, T, true);
-      text(ctx, `Keepers: one word and a number · ${s.left}s`, mid, 196, { size: 20, weight: 700, color: '#c8b89a' });
-    } else if (s.phase === 'end') {
-      const title = s.mode === 'coop' ? (s.reason === 'gems' ? 'The hoard is yours!' : s.reason === 'dragon' ? 'The dragon woke!' : 'Out of clues!') : `${team(s.winner).name} wins!`;
-      serif(ctx, title, mid, 130, fit(ctx, title, 60, 560, SERIF), s.winner ? team(s.winner).color : '#ff8f8f');
-      const why = { gems: 'Every gem found', 'gems-other': 'Their last gem was found for them', dragon: s.mode === 'coop' ? 'Somebody poked the dragon' : `${team(s.winner === 'ember' ? 'frost' : 'ember')?.name} woke the dragon`, clues: `${s.teams[0].found} of ${s.teams[0].total} gems found` }[s.reason];
-      text(ctx, `${why} · here's the whole key`, mid, 180, { size: 22, weight: 700, color: '#c8b89a' });
-    }
-
-    // ---- Board ----
+    // ---- Stones ----
     const votes = new Map();
-    for (const v of s.votes) votes.set(v.tile, [...(votes.get(v.tile) ?? []), v.id]);
+    for (const v of s.votes) if (v.tile >= 0) votes.set(v.tile, [...(votes.get(v.tile) ?? []), v.id]);
     s.tiles.forEach((tile, i) => {
-      const [cx, cy] = tileXY(i);
-      const x = cx - TW / 2;
-      const y = cy - TH / 2;
+      const [x, y] = tileXY(i);
       const started = flips.get(i);
-      let k = 1; // 1 = fully shown
-      if (started != null) k = Math.min(1, (tnow - started) / FLIP_MS);
-      const showFace = tile.revealed && k >= 0.5;
-      const sx = tile.revealed && k < 1 ? Math.abs(Math.cos(k * Math.PI)) : 1;
-      const lift = tile.revealed && k < 1 ? Math.sin(k * Math.PI) * 14 : 0;
-      ctx.save();
-      ctx.translate(cx, cy - lift);
-      ctx.scale(Math.max(0.02, sx), 1 + lift / 200);
-      const w = tile.word.toUpperCase();
-      if (showFace) {
-        drawTile(ctx, tile.owner, 0, 0, TW, TH, { seed: i, t: T });
-        const dark = tile.owner !== 'dust';
-        text(ctx, w, 0, TH / 2 - 12, { size: fit(ctx, w, tile.owner === 'dust' ? 26 : 20, TW - (tile.owner === 'dust' ? 110 : 24)), weight: 900, color: dark ? '#fff6e0' : '#c8bca2', align: tile.owner === 'dust' ? 'center' : 'center' });
-      } else {
-        const key = s.phase === 'end' ? tile.owner : null;
-        drawTile(ctx, 'hidden', 0, 0, TW, TH, { seed: i, t: T, key });
-        text(ctx, w, 0, 12, { size: fit(ctx, w, 34, TW - 40), weight: 900, color: key === 'dragon' ? '#ffd2d2' : INK });
-      }
-      ctx.restore();
-
-      // Votes on this word
+      let flip = tile.revealed ? 1 : 0;
+      if (tile.revealed && started != null) flip = clamp01((tnow - started) / FLIP_MS);
+      const jit = red && !tile.revealed && since < 1.5 ? Math.sin(T * 50 + i) * 2 * (1 - wake) : 0;
       const v = votes.get(i);
+      const hot = v && !tile.revealed ? 0.6 + 0.4 * Math.sin(T * 5) : 0;
+      drawStone(ctx, x + jit, y, LAY[i].w, TH, { i, word: cap(tile.word), owner: tile.owner, revealed: tile.revealed }, T, { flip, rot: LAY[i].rot, key: s.phase === 'end' && !tile.revealed ? tile.owner : null, hot, dim: s.phase === 'end' && !tile.revealed ? 0.15 : 0 });
       if (v && !tile.revealed) {
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = at.color;
-        ctx.beginPath();
-        ctx.roundRect(x - 4, y - 4, TW + 8, TH + 8, 16);
-        ctx.stroke();
-        v.forEach((id, j) => {
+        v.forEach((id, k) => {
           const p = byId.get(id);
-          const px = x + 26 + j * 30;
-          const py = y + TH - 20;
-          ctx.fillStyle = '#140d0a';
-          ctx.beginPath();
-          ctx.arc(px, py, 15, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = p?.color ?? '#888';
-          ctx.beginPath();
-          ctx.arc(px, py, 12, 0, Math.PI * 2);
-          ctx.fill();
-          text(ctx, (p?.name ?? '?').charAt(0).toUpperCase(), px, py + 6, { size: 16, weight: 900, color: '#140d0a' });
+          if (p) drawBadge(ctx, x + LAY[i].w - 22 - k * 30, y - 4, 40, p);
         });
-        text(ctx, `${v.length}/${s.need}`, x + TW - 14, y + TH - 12, { size: 20, weight: 900, align: 'right', color: '#6b5a3e' });
+        const need = s.need || 1;
+        label(ctx, `${v.length}/${need}`, x + 26, y + TH - 6, { size: 20, font: 'display', color: CREAM, stroke: INK, lw: 5 });
       }
     });
 
-    // Once awake, its head rises in front of the board.
-    if (wake > 0) drawDragonHead(ctx, DRAGON.hx, DRAGON.hy - DRAGON.lift * wake, DRAGON.s * 0.9, wake, T);
+    // ---- The dragon ----
+    const head = drawDragon(ctx, T, { wake, eye: s.phase === 'end' && woke ? 1 : eye * (since < 4 ? 1 : 1) });
+    if (!woke) drawSmoke(ctx, head.hx + 70, head.hy - 20, T, 1);
+    for (const [tx, ty, ph] of [[338, 186, 0], [1262, 186, 1.7]]) drawTorch(ctx, tx, ty, T, ph);
+    if (fire > 0) drawFire(ctx, head.mouth[0], head.mouth[1], sweep, T, fire);
 
-    // ---- The dragon's fire, over the board ----
-    if (wakeAt != null && tnow - wakeAt < 2600 && tnow - wakeAt > 300) {
-      const hs = DRAGON.s * 0.9;
-      const headY = DRAGON.hy - DRAGON.lift * wake;
-      const mx = DRAGON.hx + hs * 0.62;
-      const my = headY + hs * 0.12;
-      const q = (tnow - wakeAt - 300) / 2300;
-      const aim = -0.28 + q * 0.42; // sweeps across the board
-      for (let i = 0; i < 7; i++) emit(mx, my, 1, ['#ff3a10', '#ff7a1a', '#ffb030', '#ffe070'][i % 4], { angle: aim, spread: 0.22, speed: 20, life: 1000, size: 14, kind: 'fire', grav: -0.01 });
-      ctx.fillStyle = `rgba(255,80,30,${0.18 * Math.sin(Math.min(1, q) * Math.PI)})`;
-      ctx.fillRect(0, 0, W, H);
-    }
+    // ---- Halls ----
+    if (s.mode === 'coop') {
+      hall(ctx, s, s.teams[0], HALL.l, byId, true, tnow, T);
+      lanternHall(ctx, s, HALL.r, T);
+    } else for (const t of s.teams) hall(ctx, s, t, hallX(s, t.key), byId, t.key === s.turnTeam, tnow, T);
+
+    // ---- The clue plaque ----
+    plaque(ctx, s, byId, T);
+
     drawFlights(ctx, s, tnow);
     drawParts(ctx, tnow);
     ctx.restore();
 
+    if (wave) {
+      if (!teamWave(ctx, W, H, T, wave.at, team(wave.key), byId)) wave = null;
+    }
     if (s.phase === 'brief') drawBrief(ctx, s, byId, W, H, T);
   },
 };
 
 function celebrate(teamKey) {
-  const c = TEAM_COLOR[teamKey] ?? '#ffc457';
-  for (let i = 0; i < 6; i++) emit(300 + Math.random() * 1000, 260 + Math.random() * 300, 24, i % 2 ? c : '#ffd76a', { speed: 6, size: 6, life: 1400, delay: i * 250 });
+  const c = TEAM[teamKey]?.glow ?? '#ffe7a0';
+  for (let i = 0; i < 6; i++) emit(400 + Math.random() * 800, 260 + Math.random() * 300, 24, i % 2 ? c : '#ffe7a0', { speed: 6, size: 6, life: 1400, delay: i * 250 });
 }
 
-// ---- Scenery ----------------------------------------------------------------------------------
+// ---- Halls ---------------------------------------------------------------------------------------
 
-function cave(ctx, W, H, T, wake) {
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#120c0a');
-  bg.addColorStop(0.7, '#1c1310');
-  bg.addColorStop(1, '#2a1a10');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-  // rock texture
-  ctx.fillStyle = 'rgba(255,230,200,.025)';
-  for (let i = 0; i < 40; i++) {
-    const x = (i * 397) % W;
-    const y = (i * 173) % H;
-    ctx.beginPath();
-    ctx.ellipse(x, y, 60 + (i % 5) * 20, 26 + (i % 3) * 10, (i % 7) * 0.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // warm glow from the hoard (redder once the dragon is up)
-  const glow = ctx.createRadialGradient(W / 2, H * 0.95, 60, W / 2, H * 0.9, W * 0.7);
-  glow.addColorStop(0, wake > 0 ? `rgba(255,90,40,${0.18 + 0.1 * wake})` : 'rgba(255,170,60,.16)');
-  glow.addColorStop(1, 'rgba(255,170,60,0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
-  // stalactites
-  ctx.fillStyle = '#0c0807';
-  for (let i = 0; i < 22; i++) {
-    const x = (i * 83 + 20) % W;
-    const len = 18 + ((i * 37) % 40);
-    ctx.beginPath();
-    ctx.moveTo(x - 14, 0);
-    ctx.lineTo(x + 14, 0);
-    ctx.lineTo(x + 2, len);
-    ctx.closePath();
-    ctx.fill();
-  }
-  drawTorch(ctx, 68, 330, 34, T);
-  drawTorch(ctx, W - 68, 330, 34, T + 1.7);
-  // gold under the dragon
-  drawCoins(ctx, 1480, 905, 300, 4, T);
-  drawCoins(ctx, 720, 912, 360, 9, T);
-  drawCoins(ctx, 160, 910, 260, 2, T);
-  for (const [x, y, t] of [[1380, 880, 'ember'], [1560, 870, 'frost'], [600, 892, 'frost'], [860, 896, 'ember']]) drawGem(ctx, x, y, 26, t, 0.5 + 0.5 * Math.sin(T * 2 + x));
-}
-
-function teamBanner(ctx, s, t, side, byId, active, tnow) {
-  const left = side === 'left';
-  const x = left ? 80 : 1520;
-  const dir = left ? 1 : -1;
-  const keeper = byId.get(t.keeper);
+/** A team hall: dark carved stone, a trim in the team's deep colour, crest, gems, Keeper and Seekers. */
+function hall(ctx, s, t, x, byId, active, tnow, T) {
+  const tm = TEAM[t.key];
+  const coop = s.mode === 'coop';
+  const live = active && (s.phase === 'clue' || s.phase === 'guess') && !coop;
+  const lost = s.phase === 'end' && !coop && s.winner && s.winner !== t.key;
+  const won = s.phase === 'end' && s.winner === t.key;
+  const { y, w, h } = HALL;
+  const dx = live ? (x < 800 ? 10 : -10) : 0;
   ctx.save();
-  ctx.globalAlpha = active || s.phase === 'end' || s.phase === 'brief' ? 1 : 0.55;
-  if (active && (s.phase === 'clue' || s.phase === 'guess') && s.mode === 'teams') {
-    const g = ctx.createRadialGradient(x + dir * 30, 110, 10, x + dir * 30, 110, 120);
-    g.addColorStop(0, `${t.color}55`);
-    g.addColorStop(1, `${t.color}00`);
-    ctx.fillStyle = g;
-    ctx.fillRect(x + dir * 30 - 120, -10, 240, 240);
+  ctx.translate(dx, 0);
+  if (lost) ctx.globalAlpha = 0.6;
+  if (live) { // the active hall glows: warm Ember, cold Frost
+    ctx.save();
+    ctx.shadowColor = t.key === 'ember' ? 'rgba(255,176,138,.7)' : 'rgba(190,214,255,.65)';
+    ctx.shadowBlur = 60;
+    ctx.fillStyle = CREAM;
+    ctx.beginPath(); ctx.roundRect(x - 4, y - 4, w + 8, h + 8, 34); ctx.fill();
+    ctx.restore();
   }
-  drawCrest(ctx, t.key, x + dir * 30, 104, 74);
-  serif(ctx, s.mode === 'coop' ? 'Your team' : t.name, x + dir * 84, 100, 42, t.color, left ? 'left' : 'right');
-  // Gems: found ones in their settings; flights still in the air don't count yet.
+  const g = ctx.createLinearGradient(x, y, x + w * 0.4, y + h);
+  g.addColorStop(0, live ? '#45403e' : '#36302f'); g.addColorStop(0.7, live ? '#262222' : '#1e1a1a');
+  ctx.fillStyle = 'rgba(0,0,0,.45)';
+  ctx.beginPath(); ctx.roundRect(x + 4, y + 10, w, h, 30); ctx.fill();
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 30); ctx.fill();
+  // fabric band across the top in the team's deep colour
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 30); ctx.clip();
+  ctx.globalAlpha *= 0.55;
+  ctx.fillStyle = tm.trim;
+  ctx.fillRect(x, y, w, 104);
+  ctx.strokeStyle = 'rgba(239,226,200,.35)'; ctx.lineWidth = 3;
+  if (tm.fabric === 'zigzag') { ctx.beginPath(); for (let k = 0; k <= 13; k++) ctx.lineTo(x + k * 20, y + 86 + (k % 2 ? -10 : 0)); ctx.stroke(); }
+  else for (let k = 0; k < 9; k++) star(ctx, x + 18 + k * 28, y + 88 + (k % 2) * 6, 5);
+  ctx.restore();
+  ctx.lineWidth = 6; ctx.strokeStyle = tm.trim;
+  ctx.beginPath(); ctx.roundRect(x + 3, y + 3, w - 6, h - 6, 28); ctx.stroke();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,246,234,.25)';
+  ctx.beginPath(); ctx.roundRect(x + 7, y + 7, w - 14, h - 14, 25); ctx.stroke();
+
+  // head: crest, name, gems to find
+  drawCrest(ctx, x + 50, y + 54, 66, t.key);
+  label(ctx, coop ? 'Your team' : t.name, x + 92, y + 44, { size: coop ? 32 : 42, font: 'display', align: 'left', maxW: w - 100 });
+  label(ctx, `${t.total} gems`, x + 94, y + 78, { size: 22, align: 'left', alpha: 0.9 });
+  if (live) { // turn flag
+    const txt = `${t.name}\u2019s turn`;
+    ctx.font = canvasFont('text', 22, 700);
+    const tw = ctx.measureText(txt).width + 28;
+    slab(ctx, x + w - 14 - tw, y - 20, tw, 34, 17, CREAM, { lip: 4 });
+    label(ctx, txt, x + w - 14 - tw / 2, y - 3, { size: 22, color: INK });
+  }
+
+  // gems found (flights still in the air don't count yet)
+  const rows = Math.ceil(t.total / 5);
+  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  ctx.beginPath(); ctx.roundRect(x + 14, y + 108, w - 28, rows * 46 + 6, 18); ctx.fill();
   const flying = flights.filter((f) => f.team === t.key && tnow < f.at + 900).length;
   const found = t.found - flying;
   for (let i = 0; i < t.total; i++) {
-    const gx = x + dir * (108 + i * 32);
-    if (i < found) drawGem(ctx, gx, 138, 26, t.key, 0);
-    else drawGemSlot(ctx, gx, 138, 22);
+    const [gx, gy] = slotXY(s, t.key, i);
+    if (i < found) drawGem(ctx, gx + dx * 0, gy, 17, t.key, { glow: 0.4 });
+    else drawGemSlot(ctx, gx, gy, 15, t.key);
   }
-  text(ctx, `Keeper: ${keeper?.name ?? '?'}`, x + dir * 84, 180, { size: 20, weight: 800, align: left ? 'left' : 'right', color: '#f2e9d8' });
-  const seekers = t.members.filter((id) => id !== t.keeper).map((id) => byId.get(id)?.name ?? '?');
-  text(ctx, clip(seekers.join(', '), 44), x + dir * 84, 202, { size: 16, weight: 600, align: left ? 'left' : 'right', color: '#a99f8f' });
+  const cy = y + 108 + rows * 46 + 40;
+  ctx.font = canvasFont('display', 38);
+  const n = String(t.found);
+  const nw = ctx.measureText(n).width;
+  ctx.font = canvasFont('text', 24, 700);
+  const rest = ` of ${t.total} found`;
+  const rw = ctx.measureText(rest).width;
+  label(ctx, n, x + w / 2 - (nw + rw) / 2, cy, { size: 38, font: 'display', align: 'left' });
+  label(ctx, rest, x + w / 2 - (nw + rw) / 2 + nw, cy + 3, { size: 24, align: 'left' });
+
+  // members: Keeper first, then Seekers
+  const ids = [t.keeper, ...t.members.filter((id) => id !== t.keeper)];
+  const top = cy + 34;
+  const step = ids.length > 5 ? 50 : 58;
+  ids.forEach((id, k) => {
+    const p = byId.get(id);
+    if (!p) return;
+    const yy = top + k * step;
+    const keeper = id === t.keeper;
+    ctx.fillStyle = won ? 'rgba(201,143,28,.55)' : 'rgba(0,0,0,.42)';
+    ctx.beginPath(); ctx.roundRect(x + 16, yy, w - 32, step - 8, 16); ctx.fill();
+    if (keeper) { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,246,234,.5)'; ctx.stroke(); }
+    drawBadge(ctx, x + 42, yy + (step - 8) / 2, step - 16, p, { dim: p.connected === false });
+    label(ctx, p.name, x + 68, yy + (step - 8) / 2 - 9, { size: 22, align: 'left', maxW: w - 100, weight: 700 });
+    const role = keeper ? (s.phase === 'clue' && active ? 'Keeper · thinking' : 'Keeper') : p.bot ? 'bot' : 'Seeker';
+    label(ctx, p.connected === false ? 'away' : role, x + 68, yy + (step - 8) / 2 + 13, { size: 17, align: 'left', alpha: 0.75, weight: 700 });
+  });
   ctx.restore();
 }
 
-/** A wooden sign hanging on chains, with the clue burnt into it. */
-function clueSign(ctx, word, n, color, x, y, T, thinking = false) {
-  const sw = Math.sin(T * 1.2) * 0.012;
+function star(ctx, x, y, r) {
+  ctx.beginPath();
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU - Math.PI / 2; const rr = k % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fillStyle = 'rgba(239,226,200,.45)'; ctx.fill();
+}
+
+/** Co-op: the right hall holds the lanterns, one per clue left. */
+function lanternHall(ctx, s, x, T) {
+  const { y, w, h } = HALL;
+  ctx.fillStyle = 'rgba(0,0,0,.45)';
+  ctx.beginPath(); ctx.roundRect(x + 4, y + 10, w, h, 30); ctx.fill();
+  const g = ctx.createLinearGradient(x, y, x + w * 0.4, y + h);
+  g.addColorStop(0, '#36302f'); g.addColorStop(0.7, '#1e1a1a');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 30); ctx.fill();
+  label(ctx, 'Lanterns', x + w / 2, y + 50, { size: 40, font: 'display' });
+  label(ctx, 'One goes out each turn', x + w / 2, y + 86, { size: 20, alpha: 0.85 });
+  const n = s.cluesTotal;
+  for (let i = 0; i < n; i++) drawLantern(ctx, x + 62 + (i % 3) * 64, y + 150 + Math.floor(i / 3) * 96, 44, i < s.cluesLeft, T + i);
+  label(ctx, `${s.cluesLeft} of ${n} left`, x + w / 2, y + 170 + Math.ceil(n / 3) * 96, { size: 30, font: 'display' });
+}
+
+// ---- The plaque ----------------------------------------------------------------------------------
+
+function plaque(ctx, s, byId, T) {
+  const { x, y, w, h } = PLAQUE;
+  const team = (k) => s.teams.find((t) => t.key === k);
+  const at = team(s.turnTeam);
+  const coop = s.mode === 'coop';
+  const fresh = outcome && T >= outcome.at && T < outcome.at + PLAQUE_HOLD;
+  let kind = 'plain';
+  if (s.phase === 'end') kind = s.winner || s.reason === 'gems' ? 'win' : 'dust';
+  else if (fresh) kind = outcome.kind === 'gem' ? 'win' : outcome.kind === 'bad' ? 'dust' : 'dust';
+  const face = { plain: ['#f6ead0', '#e1cda4', '#8b7550'], win: ['#fff3d0', '#e9c873', '#7a4c00'], dust: ['#d9d3c6', '#b3ab9c', '#5d5c55'] }[kind];
+  const land = fresh ? 1 + 0.2 * (1 - kease.back(clamp((T - outcome.at) / 0.5))) : 1;
   ctx.save();
-  ctx.translate(x, 0);
-  ctx.rotate(sw);
-  ctx.strokeStyle = '#6a6a72';
-  ctx.lineWidth = 3;
-  for (const d of [-1, 1]) {
-    for (let k = 0; k < 6; k++) {
-      ctx.beginPath();
-      ctx.ellipse(d * 200, 10 + k * 10, 3, 6, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-  }
-  const w = 540;
-  const h = 86;
-  const top = y - h / 2;
-  const wg = ctx.createLinearGradient(0, top, 0, top + h);
-  wg.addColorStop(0, '#8a5a30');
-  wg.addColorStop(1, '#5a3618');
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.scale(land, land);
+  ctx.translate(-w / 2, -h / 2);
   ctx.fillStyle = 'rgba(0,0,0,.4)';
-  ctx.beginPath();
-  ctx.roundRect(-w / 2 + 3, top + 6, w, h, 10);
-  ctx.fill();
-  ctx.fillStyle = wg;
-  ctx.beginPath();
-  ctx.roundRect(-w / 2, top, w, h, 10);
-  ctx.fill();
-  ctx.strokeStyle = '#2a180a';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  // wood grain
-  ctx.strokeStyle = 'rgba(40,20,8,.35)';
-  ctx.lineWidth = 1.5;
-  for (let i = 1; i < 4; i++) {
-    ctx.beginPath();
-    ctx.moveTo(-w / 2 + 10, top + (i * h) / 4);
-    ctx.bezierCurveTo(-w / 6, top + (i * h) / 4 + 4, w / 6, top + (i * h) / 4 - 4, w / 2 - 10, top + (i * h) / 4);
-    ctx.stroke();
-  }
-  ctx.fillStyle = '#c8c0b0';
-  for (const d of [-1, 1]) {
-    ctx.beginPath();
-    ctx.arc(d * 200, top + 10, 5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  if (thinking) {
-    const size = fit(ctx, word, 34, w - 60, SERIF);
-    serif(ctx, word, 0, y + 12, size, '#f6e6c8');
+  ctx.beginPath(); ctx.roundRect(4, 14, w, h, 28); ctx.fill();
+  ctx.fillStyle = face[2];
+  ctx.beginPath(); ctx.roundRect(0, 7, w, h, 28); ctx.fill();
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, face[0]); g.addColorStop(1, face[1]);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.roundRect(0, 0, w, h, 28); ctx.fill();
+  const brown = '#6b4f2c';
+  const clock = (left, limit) => {
+    if (left == null) return;
+    const cx = w - 70, cy = h / 2;
+    ctx.fillStyle = left <= 10 ? INK : 'rgba(29,16,32,.1)';
+    ctx.beginPath(); ctx.arc(cx, cy, 44, 0, TAU); ctx.fill();
+    ringArc(ctx, cx, cy, 38, clamp(left / limit), left <= 10 ? CREAM : INK, { lw: 7, track: left <= 10 ? 'rgba(255,246,234,.25)' : 'rgba(29,16,32,.15)' });
+    label(ctx, String(left), cx, cy + 2, { size: 34, font: 'display', color: left <= 10 ? CREAM : INK });
+  };
+  if (s.phase === 'end') {
+    const title = coop ? (s.reason === 'gems' ? 'The hoard is yours!' : s.reason === 'dragon' ? 'The dragon woke up!' : 'Out of clues!') : `${team(s.winner).name} wins!`;
+    const loser = s.teams.find((t) => t.key !== s.winner)?.name;
+    const why = { gems: coop ? 'Every gem found' : 'Every gem found', 'gems-other': 'Their last gem was found for them', dragon: coop ? 'Somebody poked the dragon' : `${loser} woke the dragon`, clues: `${s.teams[0].found} of ${s.teams[0].total} gems found` }[s.reason] ?? '';
+    if (s.winner) drawCrest(ctx, 64, h / 2, 76, s.winner);
+    label(ctx, title, s.winner ? 120 : w / 2, h / 2 - 16, { size: 56, font: 'display', color: INK, align: s.winner ? 'left' : 'center', maxW: w - 160 });
+    label(ctx, `${why} · here's the whole key`, s.winner ? 122 : w / 2, h / 2 + 32, { size: 24, color: brown, align: s.winner ? 'left' : 'center' });
+  } else if (fresh) {
+    label(ctx, outcome.text, 40, h / 2 - 14, { size: 52, font: 'display', color: INK, align: 'left', maxW: w - 200 });
+    label(ctx, outcome.sub, 42, h / 2 + 32, { size: 24, color: brown, align: 'left', maxW: w - 200 });
+    if (s.phase === 'guess' && s.clue) clock(s.left, 150);
+  } else if (s.phase === 'guess' && s.clue) {
+    const c = team(s.clue.team);
+    drawCrest(ctx, 58, h / 2, 64, c.key);
+    label(ctx, `${coop ? 'The' : c.name + '\u2019s'} clue`, 104, 30, { size: 22, color: brown, align: 'left' });
+    const word = s.clue.word.toUpperCase();
+    ctx.font = canvasFont('display', 68);
+    const ww = Math.min(ctx.measureText(word).width, 440);
+    label(ctx, word, 104, h / 2 + 14, { size: 68, font: 'display', color: INK, align: 'left', maxW: 440 });
+    const nx = 104 + ww + 20;
+    ctx.fillStyle = INK;
+    ctx.beginPath(); ctx.roundRect(nx, h / 2 - 32, 72, 72, 20); ctx.fill();
+    label(ctx, String(s.clue.n), nx + 36, h / 2 + 6, { size: 50, font: 'display', color: CREAM });
+    // guesses left as lanterns, and how many votes turn a stone
+    const total = (s.clue.n || 0) + 1;
+    const sx = w - 150;
+    const lw = Math.min(30, 200 / total);
+    for (let i = 0; i < total; i++) drawLantern(ctx, sx - (total - 1 - i) * lw, 40, 24, i < s.guessesLeft, T + i);
+    const stops = s.votes.filter((v) => v.tile === -1).length;
+    label(ctx, `${s.guessesLeft} guess${s.guessesLeft === 1 ? '' : 'es'} left`, sx + 10, 78, { size: 21, color: brown, align: 'right' });
+    label(ctx, stops ? `${stops} want to stop` : `${s.need === 1 ? '1 vote turns' : `${s.need} votes turn`} a word`, sx + 10, 104, { size: 21, color: brown, align: 'right' });
+    clock(s.left, 150);
+  } else if (s.phase === 'clue') {
+    const keeper = byId.get(at.keeper);
+    const dots = '.'.repeat(Math.floor(T * 2.5) % 4);
+    if (keeper) drawBadge(ctx, 60, h / 2, 64, keeper, {});
+    label(ctx, `${keeper?.name ?? 'The Keeper'} is thinking${dots}`, 108, h / 2 - 14, { size: 42, font: 'display', color: INK, align: 'left', maxW: w - 260 });
+    label(ctx, `${coop ? 'The' : at.name + '\u2019s'} Keeper is choosing a clue. Seekers: hands off the phones.`, 110, h / 2 + 30, { size: 22, color: brown, align: 'left', maxW: w - 260 });
+    clock(s.left, 120);
   } else {
-    const size = fit(ctx, word, 56, w - 160);
-    ctx.font = `900 ${size}px system-ui, -apple-system, sans-serif`;
-    ctx.fillStyle = '#fff3dc';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(word, -36, y + 3);
-    // the number on a medallion in the team's colour
-    const mx = w / 2 - 52;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(mx, y, 32, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#2a180a';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.fillStyle = '#1a120c';
-    ctx.font = '900 40px system-ui, -apple-system, sans-serif';
-    ctx.fillText(String(n), mx, y + 2);
+    label(ctx, 'Dragon Hoard', w / 2, h / 2, { size: 56, font: 'display', color: INK });
   }
   ctx.restore();
 }
 
-// ---- Flying things ----------------------------------------------------------------------------
+/** The team's turn: a wave in the team's deep colour with its crest (players keep their own colours). */
+function teamWave(ctx, W, H, T, t0, t, byId) {
+  if (!t) return false;
+  const dur = 1.6;
+  const q = (T - t0) / dur;
+  if (q < 0 || q >= 1) return q < 0;
+  const inQ = seg(q, 0, 0.28);
+  const outQ = seg(q, 0.78, 1);
+  const x0 = -W * 0.2 + W * 1.2 * kease.out(inQ);
+  const x1 = W * 1.2 * kease.in(outQ) - W * 0.2;
+  const left = Math.min(x1, x0);
+  const right = x0;
+  ctx.save();
+  ctx.fillStyle = TEAM[t.key].color;
+  ctx.beginPath(); ctx.moveTo(left, 0); ctx.lineTo(right + 120, 0); ctx.lineTo(right, H); ctx.lineTo(left - 120, H); ctx.closePath(); ctx.fill();
+  const show = Math.min(seg(q, 0.12, 0.3), 1 - outQ);
+  if (show > 0) {
+    ctx.globalAlpha = show;
+    drawCrest(ctx, W / 2 - 260, H * 0.5, 170, t.key);
+    label(ctx, `${t.name}\u2019s turn`, W / 2 - 140, H * 0.5 - 10, { size: 84, font: 'display', color: CREAM, align: 'left' });
+    label(ctx, `${byId.get(t.keeper)?.name ?? 'The Keeper'} gives the clue`, W / 2 - 140, H * 0.5 + 60, { size: 34, color: CREAM, align: 'left' });
+  }
+  ctx.restore();
+  return true;
+}
+
+// ---- Flying things -------------------------------------------------------------------------------
 
 function drawFlights(ctx, s, tnow) {
   flights = flights.filter((f) => tnow < f.at + 1100);
@@ -446,15 +481,15 @@ function drawFlights(ctx, s, tnow) {
     if (q >= 1) {
       if (!f.landed) {
         f.landed = true;
-        emit(ex, ey, 16, TEAM_COLOR[f.team], { speed: 3, size: 3 });
+        emit(ex, ey, 16, TEAM[f.team].glow, { speed: 3, size: 3 });
       }
       continue;
     }
     const k = ease(q);
     const x = sx + (ex - sx) * k;
-    const y = sy + (ey - sy) * k - Math.sin(k * Math.PI) * 120;
-    drawGem(ctx, x, y, 44 - 18 * k, f.team, 1);
-    if (Math.random() < 0.6) parts.push({ x, y, vx: (Math.random() - 0.5) * 2, vy: Math.random(), at: tnow, life: 400, color: TEAM_COLOR[f.team], size: 3, kind: 'spark', grav: 0.05 });
+    const y = sy + (ey - sy) * k - Math.sin(k * Math.PI) * 160;
+    drawGem(ctx, x, y, 30 - 13 * k, f.team, { glow: 1 });
+    if (Math.random() < 0.6) parts.push({ x, y, vx: (Math.random() - 0.5) * 2, vy: Math.random(), at: tnow, life: 400, color: TEAM[f.team].glow, size: 3, kind: 'spark', grav: 0.05 });
   }
 }
 
@@ -521,7 +556,7 @@ function drawBrief(ctx, s, byId, W, H, T) {
   const ty = top + 300;
   s.teams.forEach((t, i) => {
     const cx = coop ? W / 2 : W / 2 + (i === 0 ? -250 : 250);
-    drawCrest(ctx, t.key, cx, ty, 90);
+    oldCrest(ctx, t.key, cx, ty, 90);
     serif(ctx, coop ? 'Your team' : `${t.name}${i === 0 ? ' · goes first' : ''}`, cx, ty + 90, 32, coop ? '#3a2418' : t.key === 'ember' ? '#b8501a' : '#1f6fa8');
     text(ctx, `Keeper: ${byId.get(t.keeper)?.name ?? '?'}`, cx, ty + 128, { size: 24, weight: 800, color: '#3a2418' });
     const seekers = t.members.filter((id) => id !== t.keeper).map((id) => byId.get(id)?.name ?? '?');
@@ -560,7 +595,7 @@ function drawRules(ctx, art, t, box, now) {
       const label = ['Ember gem', 'Frost gem', 'Dust', 'The dragon!'][i];
       if (q >= 1) text(ctx, label, x, cy + 60, { size: 26, weight: 800, color: k === 'dragon' ? '#ff8f8f' : k === 'dust' ? '#c8bca2' : TEAM_COLOR[k] });
     });
-    drawCoins(ctx, cx, cy + 200, 300, 5, T);
+    oldCoins(ctx, cx, cy + 200, 300, 5, T);
   } else if (art === 'keeper') {
     // the Keeper's phone shows the key; the clue goes on the sign
     ctx.fillStyle = '#1b1f2a';
@@ -598,7 +633,7 @@ function drawRules(ctx, art, t, box, now) {
     tile(cx + 260, cy - 30, 'dust', 'PIANO');
     text(ctx, 'Keep going', cx - 130, cy + 70, { size: 26, weight: 800, color: TEAM_COLOR.ember });
     text(ctx, 'Turn over', cx + 260, cy + 70, { size: 26, weight: 800, color: '#c8bca2' });
-    drawGem(ctx, cx - 130, cy - 120 + Math.sin(T * 3) * 6, 50, 'ember', 1);
+    oldGem(ctx, cx - 130, cy - 120 + Math.sin(T * 3) * 6, 50, 'ember', 1);
   } else if (art === 'dragon') {
     const q = clamp01(((t % 4) - 0.8) / 0.8);
     drawSleepingDragon(ctx, cx - 300, cy + 140, cx + 420, 170, T, q, 160);
