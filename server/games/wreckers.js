@@ -108,6 +108,7 @@ export default {
       votes: new Map(), // id -> 'aye' | 'nay'
       lastVote: null, // { captain, crew, votes: [{ id, aye, auto }], approved }
       plays: new Map(), // id -> 'light' | 'douse'
+      refused: new Map(), // Keeper id -> when they tapped Douse (their phone says why, briefly)
       reveal: null, // { cards: ['light' | 'douse'], safe, douses }
       proposals: [], // every vote so far, for bots and the Ringleader: { night, captain, crew, votes: Map, approved, result }
       huntPick: null,
@@ -183,7 +184,7 @@ export default {
 
     function play(id, card) {
       if (!st.crew.includes(id) || st.plays.has(id)) return;
-      if (card === 'douse' && !isWrecker(id)) return;
+      if (card === 'douse' && !isWrecker(id)) return void st.refused.set(id, clock);
       st.plays.set(id, card);
       if (st.plays.size >= st.crew.length) closeVoyage();
     }
@@ -394,20 +395,33 @@ export default {
         .filter((x) => x.result)
         .map((x, i) => ({ art: x.result, label: `Night ${i + 1}: ${x.result === 'safe' ? 'safe' : `wrecked (${s(x.douses, 'douse')})`}`, sub: list(x.crew) }));
 
+    // Your letter (role), what you know, behind hold-to-peek. The closed letter looks the same on
+    // every phone, and the open parts of each screen read the same whatever your role, so a glance
+    // at the next phone over gives nothing away.
+    function secretFor(id) {
+      const r = role.get(id);
+      const known = knownCards(id);
+      return {
+        label: 'Your letter and what you know',
+        title: `You are ${r === 'keeper' ? 'a Keeper' : r === 'wrecker' ? 'a Wrecker' : `the ${ROLES[r].label}`}`,
+        hero: { art: `role:${r}` },
+        lines: roleLines(id),
+        cards: known.length ? known : [{ label: 'You know nobody', sub: 'Watch the crews and the douses.' }],
+      };
+    }
+
     function screenFor(id) {
       if (!role.has(id)) return { title: 'Game in progress', lines: ['You can join the next game. Watch the TV!'] };
       const r = role.get(id);
-      const tag = roleTag(id);
+      const secret = secretFor(id); // every screen but the end carries the sealed letter
       const cap = captainId();
       const timer = { left: st.left, limit: T[st.phase] };
 
       if (st.phase === 'roles') {
         return {
           title: 'Your secret role',
-          tag,
-          hero: { art: `role:${r}`, flip: true },
-          lines: roleLines(id),
-          cards: knownCards(id),
+          secret,
+          lines: ['Press and hold the letter to open it. Let go and it seals again, so nobody can read it over your shoulder.'],
           actions: st.ready.has(id) ? [] : [{ key: 'ready', label: 'Got it' }],
           footer: `${humansNotReady()} still reading · ${st.left}s`,
         };
@@ -417,7 +431,7 @@ export default {
         const won = teamOf(id) === st.winner;
         return {
           title: won ? 'You win!' : 'You lose',
-          tag,
+          tag: roleTag(id),
           hero: { art: `role:${r}`, small: true },
           lines: [endLine()],
           cards: roster.filter((x) => x !== id).map((x) => playerCard(x, ROLES[role.get(x)].label, { art: role.get(x), artColor: colorOf(x) })),
@@ -428,7 +442,7 @@ export default {
         if (id === hunter()) {
           return {
             title: 'Find the Lookout',
-            tag,
+            secret,
             lines: ['Three ships made it home, but one last chance: who has been steering the Keepers? Name the Lookout and the Wreckers win.'],
             choose: { key: 'hunt', cols: 2, options: roster.filter((x) => !isWrecker(x)).map((x) => ({ id: x, label: name(x), seat: seatOf(x), seatColor: colorOf(x) })) },
             timer,
@@ -436,8 +450,8 @@ export default {
         }
         return {
           title: isWrecker(id) ? 'Help find the Lookout' : 'The Wreckers are hunting',
-          tag,
-          lines: [isWrecker(id) ? `Talk it over out loud. ${name(hunter())} makes the final pick.` : `${name(hunter())} will name who they think the Lookout is.${r === 'lookout' ? ' Keep a straight face!' : ' Bluff if it helps!'}`],
+          secret,
+          lines: [isWrecker(id) ? `Talk it over out loud. ${name(hunter())} makes the final pick.` : `${name(hunter())} will name who they think the Lookout is. Keep a straight face, or bluff.`],
           footer: `${st.left}s`,
         };
       }
@@ -447,7 +461,7 @@ export default {
           const size = night().size;
           return {
             title: 'Pick your crew',
-            tag,
+            secret,
             lines: [`You are the Captain. Choose ${size} for the crew (you can pick yourself), then send them to a vote.`, `${st.turnedDown ? `${s(st.turnedDown, 'crew')} turned down in a row. ` : ''}${st.turnedDown === STORM - 1 ? 'If this one is turned down too, the Wreckers win!' : ''}`].filter(Boolean),
             choose: crewList(true),
             actions: [{ key: 'send', label: st.crew.length === size ? 'Send to a vote' : `Pick ${size - st.crew.length} more`, disabled: st.crew.length !== size }],
@@ -457,7 +471,7 @@ export default {
         }
         return {
           title: `${name(cap)} is picking`,
-          tag,
+          secret,
           lines: [`${name(cap)} is the Captain and is choosing a crew of ${night().size}. Talk it over: who do you trust?`],
           choose: crewList(false),
           cards: historyCards(),
@@ -470,7 +484,7 @@ export default {
         const storm = st.turnedDown === STORM - 1;
         return {
           title: mine ? 'Vote in' : 'Send this crew?',
-          tag,
+          secret,
           cards: [{ art: 'crew', label: list(st.crew), sub: `${name(cap)}'s crew for night ${st.night + 1}` }],
           lines: [storm ? 'Fifth crew in a row: if it is turned down, the storm wins it for the Wreckers.' : 'More Ayes than Nays sends them up the tower. You can change your vote until everyone is in.'],
           choose: {
@@ -491,7 +505,7 @@ export default {
         const me = v.votes.find((x) => x.id === id);
         return {
           title: v.approved ? 'The crew goes up' : 'Turned down',
-          tag,
+          secret,
           lines: [`${v.ayes} Aye, ${v.nays} Nay. You voted ${me.aye ? 'Aye' : 'Nay'}${me.auto ? ' (no vote)' : ''}.`, v.approved ? `${list(v.crew)} climb the tower.` : st.turnedDown >= STORM ? 'Five in a row: the storm is here.' : `${s(st.turnedDown, 'crew')} turned down in a row. ${STORM - st.turnedDown} more and the Wreckers win.`],
         };
       }
@@ -500,18 +514,21 @@ export default {
         const onCrew = st.crew.includes(id);
         if (onCrew) {
           const mine = st.plays.get(id);
-          const keeper = !isWrecker(id);
+          // Same words and the same two cards for everyone on the crew. A Keeper who taps Douse is
+          // told (briefly) that Keepers always light; the server never takes it.
+          const refused = !mine && clock - (st.refused.get(id) ?? -99) < 3;
           return {
-            title: mine ? (mine === 'light' ? 'You lit the lamp' : 'You doused the lamp') : 'Light or douse?',
-            tag,
-            lines: [mine ? 'Your card is in. Nobody will know which one was yours.' : keeper ? 'Keepers always light the lamp.' : `Nobody sees who played what, only how many douses.${night().needs > 1 ? ' Tonight it takes two douses to wreck the ship.' : ''}`],
+            title: mine ? 'Your card is in' : 'Light or douse?',
+            secret,
+            lines: [mine ? 'Nobody will know which one was yours.' : `Nobody sees who played what, only how many douses.${night().needs > 1 ? ' Tonight it takes two douses to wreck the ship.' : ''}`],
+            ...(refused ? { hint: 'Keepers always light the lamp.' } : {}),
             choose: {
               key: 'play',
               selected: mine,
               locked: !!mine,
               options: [
                 { id: 'light', label: 'Light the lamp', sub: 'Guide the ship home', art: 'light' },
-                { id: 'douse', label: 'Douse the lamp', sub: keeper ? 'Only Wreckers can' : 'Send it onto the rocks', art: 'douse', disabled: keeper },
+                { id: 'douse', label: 'Douse the lamp', sub: 'Send it onto the rocks', art: 'douse' },
               ],
             },
             footer: `${st.plays.size} of ${st.crew.length} in`,
@@ -520,7 +537,7 @@ export default {
         }
         return {
           title: 'The crew is in the tower',
-          tag,
+          secret,
           lines: [`${list(st.crew)} are deciding. Watch the TV.`],
           footer: `${st.plays.size} of ${st.crew.length} in · ${st.left}s`,
         };
@@ -530,7 +547,7 @@ export default {
       const rv = st.reveal;
       return {
         title: rv.safe ? 'Safe in harbor!' : 'On the rocks!',
-        tag,
+        secret,
         lines: [rv.douses ? `${s(rv.douses, 'douse')} in the tower.` : 'Every lamp was lit.', `${s(ships(), 'ship')} safe, ${s(wrecks(), 'wreck')}.`],
         cards: historyCards(),
       };

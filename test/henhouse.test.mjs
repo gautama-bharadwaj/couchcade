@@ -165,7 +165,8 @@ test('chasing off the Boss Fox wins for the hens; sniff shows the team only to t
   g.onAction(r, { key: 'power', value: target });
   assert.equal(st.phase, 'view');
   const team = roles.get(target) === 'hen' ? 'a hen' : 'a fox';
-  assert.match(g.playerView(r).screen.title, new RegExp(team));
+  assert.match(g.playerView(r).screen.secret.title, new RegExp(team)); // behind hold-to-peek
+  assert.ok(!JSON.stringify({ ...g.playerView(r).screen, secret: undefined }).includes(team), 'the sniff result is never in the open');
   assert.ok(!JSON.stringify(g.snapshot()).includes('"team"'));
   const others = order.filter((o) => o !== r);
   assert.ok(others.every((o) => !g.playerView(o).screen.title.includes(team) || o === target));

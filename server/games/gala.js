@@ -5,7 +5,7 @@
 //             the Detective investigates someone; the Bodyguard guards a room.
 //   reveal  → the TV shows what happened (gems stolen, thefts foiled). Each phone privately
 //             shows who you were with, plus any evidence you found.
-//   talk    → discuss out loud. The Gossip can post anonymous messages on the TV.
+//   talk    → discuss out loud. The Gossip's anonymous whispers (written at night) show on the TV.
 //   vote    → everyone votes at once; votes are revealed together. Plurality (2+ votes, no tie)
 //             escorts that person out; their role stays secret until the end. Voting out an innocent
 //             costs everyone who voted for them their vote next round.
@@ -29,7 +29,7 @@ const ROLES = {
   thief: { label: 'Thief', team: 'thieves', color: '#7a1f3d', blurb: 'Steal the gems without getting caught. Other Thieves are shown to you.' },
   detective: { label: 'Detective', team: 'guests', color: '#1f3b73', blurb: 'Every other night, secretly learn whether one guest is a Thief. Stay hidden: a caught Thief gets one guess at who you are.' },
   bodyguard: { label: 'Bodyguard', team: 'guests', color: '#17473a', blurb: 'Each night, guard a room. Any theft there is foiled.' },
-  gossip: { label: 'Gossip', team: 'guests', color: '#55286a', blurb: 'During the talk, post anonymous messages on the TV.' },
+  gossip: { label: 'Gossip', team: 'guests', color: '#55286a', blurb: 'At night, write anonymous whispers. They show on the TV in the morning.' },
   guest: { label: 'Guest', team: 'guests', color: '#5c5257', blurb: 'Watch who you share rooms with and find the Thieves.' },
 };
 
@@ -50,10 +50,10 @@ export default {
   controller: { type: 'screens' },
   // How to play, shown on the TV at the start (host can skip). Pictures: public/tv/games/rules/gala.js.
   rules: [
-    { art: 'roles', title: 'Thieves among the guests', text: 'One or two guests are secretly Thieves. Your phone shows your role. Keep it to yourself!' },
-    { art: 'night', title: 'Night: pick a room', text: 'Everyone secretly picks a room. Thieves can steal a gem, lie low, or plant fake evidence on someone.' },
-    { art: 'clues', title: 'Morning: what did you see?', text: 'Your phone shows who shared your room. Saw a gem vanish? You get a clue about who took it.' },
-    { art: 'powers', title: 'Special guests', text: 'The Detective checks one guest every other night. The Bodyguard guards a room. The Gossip posts anonymous notes on the TV.' },
+    { art: 'roles', title: 'Thieves among the guests', text: 'One or two guests are secretly Thieves. Press and hold the card on your phone to peek at your role. Keep it to yourself!' },
+    { art: 'night', title: 'Night: pick a room', text: 'Everyone secretly picks a room, then makes one more choice. Thieves can steal a gem, lie low, or plant fake evidence on someone.' },
+    { art: 'clues', title: 'Morning: what did you see?', text: 'Hold the card on your phone to read who shared your room. Saw a gem vanish? You get a clue about who took it.' },
+    { art: 'powers', title: 'Special guests', text: 'The Detective checks one guest every other night. The Bodyguard guards a room. The Gossip writes anonymous notes at night for the TV.' },
     { art: 'vote', title: 'Talk, then vote', text: 'Argue it out, then everyone votes. The most votes is escorted out. Vote out an innocent and you lose your next vote.' },
     { art: 'win', title: 'Who wins?', text: 'Guests win by catching every Thief. Thieves win by stealing enough gems, or by lasting until dawn.' },
   ],
@@ -82,7 +82,10 @@ export default {
       verdict: null, // { id, role, wasThief } | { nobody: true }
       nightLog: [], // public, per night: { night, stolen: [room], foiled: [room] }
       gossip: [], // public anonymous messages this talk
-      gossipCount: 0,
+      whispers: [], // the Gossip's notes written tonight, shown when the talk starts
+      gossipDone: new Set(), // Gossips finished writing tonight
+      planting: new Set(), // Thieves picking who to plant evidence on
+      hunch: new Map(), // everyone else's second night step: who they suspect (private, also keeps the night even)
       privateNotes: new Map(roster.map((id) => [id, []])), // what each phone remembers, newest first
       lastSeen: new Map(), // id -> names you were with last night
       lastGuessBy: null,
@@ -112,11 +115,12 @@ export default {
         st.move.clear();
         st.investigate.clear();
         st.guard.clear();
+        st.whispers = [];
+        st.gossipDone.clear();
+        st.planting.clear();
+        st.hunch.clear();
       }
-      if (phase === 'talk') {
-        st.gossip = [];
-        st.gossipCount = 0;
-      }
+      if (phase === 'talk') st.gossip = st.whispers.splice(0);
       if (phase === 'vote') st.votes.clear();
     }
 
@@ -129,13 +133,26 @@ export default {
       return [];
     }
 
+    // Every role has the same two steps at night (a room, then one more choice), so nobody's phone
+    // or speed gives away a power. Guests, and the Detective on a night off, note who they suspect.
+    function nightStep(id) {
+      const role = roles.get(id);
+      if (role === 'thief') return 'move';
+      if (role === 'detective' && detectiveCanAct()) return 'investigate';
+      if (role === 'bodyguard') return 'guard';
+      if (role === 'gossip') return 'whisper';
+      return 'suspect';
+    }
+
     function nightDone(id) {
       if (!st.room.has(id)) return false;
-      const role = roles.get(id);
-      if (role === 'thief') return st.move.has(id);
-      if (role === 'detective' && detectiveCanAct()) return st.investigate.has(id);
-      if (role === 'bodyguard') return st.guard.has(id);
-      return true;
+      return {
+        move: () => st.move.has(id),
+        investigate: () => st.investigate.has(id),
+        guard: () => st.guard.has(id),
+        whisper: () => st.gossipDone.has(id),
+        suspect: () => st.hunch.has(id),
+      }[nightStep(id)]();
     }
 
     function isDone(id) {
@@ -195,6 +212,7 @@ export default {
 
       // Detective
       for (const [det, target] of st.investigate) {
+        if (target === 'nobody') continue; // passed tonight
         const thief = roles.get(target) === 'thief';
         suspect(det, target, thief ? 100 : -100);
         note(det, `Investigation: ${name(target)}`, thief ? 'is a THIEF.' : 'is not a Thief.', thief ? ROLES.thief.color : ROLES.detective.color, 'magnifier');
@@ -276,13 +294,34 @@ export default {
     }
 
     // ---- Phone screens ----------------------------------------------------
+    // Roles stay secret until the end, also from whoever sits next to you: no screen shows a role
+    // or a private note in the open. They sit in `secret` (hold to peek), which looks the same on
+    // every phone, and the open parts of each screen read the same whatever your role.
     function roleTag(id) {
       const r = ROLES[roles.get(id)];
       return { label: r.label, color: r.color };
     }
 
-    function notesCards(id, max = 4) {
+    function notesCards(id, max = 6) {
       return st.privateNotes.get(id).slice(0, max);
+    }
+
+    function secretFor(id) {
+      const role = roles.get(id);
+      const lines = [ROLES[role].blurb];
+      if (role === 'thief') {
+        const mates = roster.filter((o) => o !== id && roles.get(o) === 'thief').map(name);
+        lines.push(mates.length ? `Your partner: ${mates.join(', ')}.` : 'You work alone.');
+      }
+      if (role === 'detective') lines.push(st.phase === 'night' && detectiveCanAct() ? 'Tonight you investigate: the guest you pick as your suspect is checked, and you learn if they are a Thief.' : st.phase === 'night' ? 'You rest tonight. Your pick is only a hunch.' : 'You investigate on nights 1, 3 and 5.');
+      const notes = notesCards(id);
+      return {
+        label: 'Your role and private notes',
+        title: `You are ${role === 'guest' ? 'a Guest' : `the ${ROLES[role].label}`}`,
+        hero: { art: `role:${role}` },
+        lines,
+        cards: notes.length ? notes : [{ label: 'No notes yet', sub: 'What you see at night shows up here.' }],
+      };
     }
 
     function others(id) {
@@ -292,7 +331,7 @@ export default {
     function screenFor(id) {
       if (!roster.includes(id)) return { title: 'Game in progress', lines: ['You can join the next game. Watch the TV!'] };
       const role = roles.get(id);
-      const tag = roleTag(id);
+      const secret = secretFor(id);
       const out = st.out.has(id);
       const waiting = () => {
         const left = needed().filter((o) => !isDone(o)).length;
@@ -301,18 +340,13 @@ export default {
 
       if (st.phase === 'end') {
         const won = ROLES[role].team === st.winner;
-        return { title: won ? 'You won!' : 'You lost', tag, hero: { art: `role:${role}` }, lines: [st.winReason] };
+        return { title: won ? 'You won!' : 'You lost', tag: roleTag(id), hero: { art: `role:${role}` }, lines: [st.winReason] };
       }
 
       if (st.phase === 'intro') {
-        const lines = [ROLES[role].blurb];
-        if (role === 'thief') {
-          const mates = roster.filter((o) => o !== id && roles.get(o) === 'thief').map(name);
-          lines.push(mates.length ? `Your partner: ${mates.join(', ')}.` : 'You work alone.');
-        }
-        lines.push(`Thieves need ${gemsToWin} gems. Dawn comes after night ${MAX_NIGHTS}.`, 'Keep your screen hidden!');
+        const lines = ['Press and hold the card to see your role. Let go and it hides again, so nobody can read it over your shoulder.', `Thieves need ${gemsToWin} gems. Dawn comes after night ${MAX_NIGHTS}.`];
         return {
-          title: 'Your secret role', tag, hero: { art: `role:${role}`, flip: true }, lines,
+          title: 'Your secret role', secret, lines,
           actions: [{ key: 'ready', label: st.ready.has(id) ? 'Ready ✓' : "Got it, I'm ready", disabled: st.ready.has(id) }],
           footer: waiting(),
         };
@@ -320,19 +354,19 @@ export default {
 
       if (st.phase === 'lastGuess') {
         if (id === st.lastGuessBy) {
-          return { title: 'Last guess!', tag, lines: ['Name the Detective. Get it right and the Thieves win.'], choose: { key: 'guess', cols: 2, options: roster.filter((o) => o !== id).map((o) => ({ id: o, label: st.out.has(o) ? `${name(o)} (out)` : name(o), color: color(o), seat: players.get(o)?.colorIndex, seatColor: color(o) })) }, footer: `${st.left}s` };
+          return { title: 'Last guess!', secret, lines: ['Name the Detective. Get it right and the Thieves win.'], choose: { key: 'guess', cols: 2, options: roster.filter((o) => o !== id).map((o) => ({ id: o, label: st.out.has(o) ? `${name(o)} (out)` : name(o), color: color(o), seat: players.get(o)?.colorIndex, seatColor: color(o) })) }, footer: `${st.left}s` };
         }
-        return { title: 'Last guess…', tag, lines: [`${name(st.lastGuessBy)} is guessing who the Detective is. Poker face!`] };
+        return { title: 'Last guess…', secret, lines: [`${name(st.lastGuessBy)} is guessing who the Detective is. Poker face!`] };
       }
       if (out) {
-        return { title: 'Escorted out', tag, hero: { art: `role:${role}`, small: true }, lines: ['You can watch, but no talking about your role!'], cards: notesCards(id), footer: '' };
+        return { title: 'Escorted out', secret, lines: ['You can watch, but no talking about your role!'], footer: '' };
       }
 
       if (st.phase === 'night') {
-        // Step 1: room. Step 2: your role's move.
+        // Step 1: room. Step 2: one more choice, for every role.
         if (!st.room.has(id)) {
           return {
-            title: `Night ${st.night}`, tag,
+            title: `Night ${st.night}`, secret,
             lines: ['Where do you spend the night?'],
             choose: { key: 'room', cols: 2, big: true, options: ROOMS.map((r) => ({ id: r.id, label: r.label, color: r.color, art: `room:${r.id}` })) },
             footer: `${st.left}s`,
@@ -340,50 +374,63 @@ export default {
         }
         const here = roomById.get(st.room.get(id)).label;
         const back = { key: 'changeRoom', label: `Change room (${here})`, style: 'secondary' };
-        if (role === 'thief' && !st.move.has(id)) {
-          return {
-            title: `Night ${st.night}`, tag, lines: [`You're in the ${here}. What's the plan?`],
-            choose: {
-              key: 'move',
-              options: [
-                { id: 'steal', art: 'steal', label: 'Steal a gem', sub: 'Anyone in your room may notice. Fails if the room is guarded.' },
-                { id: 'lie', art: 'lie', label: 'Lie low', sub: 'Do nothing suspicious tonight.' },
-                ...others(id).filter((o) => roles.get(o.id) !== 'thief').map((o) => ({ id: `plant:${o.id}`, art: 'plant', label: `Plant evidence on ${o.label}`, sub: 'A guest finds "their" glove.', color: o.color })),
-              ],
-            },
-            actions: [back],
-          };
+        const base = { title: `Night ${st.night}`, secret, actions: [back], footer: `${st.left}s` };
+        const pickLine = `You're in the ${here}. Who do you suspect? Only you see this.`;
+        const notSure = { id: 'nobody', art: 'nobody', label: 'Not sure yet' };
+        if (!nightDone(id)) {
+          const step = nightStep(id);
+          if (step === 'move' && st.planting.has(id)) {
+            return {
+              ...base, lines: [`You're in the ${here}. Whose glove do you leave behind?`],
+              choose: { key: 'plant', cols: 2, options: others(id).filter((o) => roles.get(o.id) !== 'thief') },
+              actions: [{ key: 'plantBack', label: 'Back', style: 'secondary' }],
+            };
+          }
+          if (step === 'move') {
+            return {
+              ...base, lines: [`You're in the ${here}. What's the plan?`],
+              choose: {
+                key: 'move', cols: 2,
+                options: [
+                  { id: 'steal', art: 'steal', label: 'Steal a gem', sub: 'Fails if the room is guarded' },
+                  { id: 'lie', art: 'lie', label: 'Lie low', sub: 'Nothing suspicious' },
+                  { id: 'plant', art: 'plant', label: 'Plant evidence', sub: 'Pick whose glove' },
+                ],
+              },
+            };
+          }
+          // The Detective's pick reads exactly like everyone else's "who do you suspect?" (the same
+          // words and tiles), so the phone doesn't show who is investigating.
+          if (step === 'investigate') return { ...base, lines: [pickLine], choose: { key: 'investigate', cols: 2, options: [...others(id), notSure] } };
+          if (step === 'guard') return { ...base, lines: [`You're in the ${here}. Which room do you guard?`], choose: { key: 'guard', cols: 2, big: true, options: ROOMS.map((r) => ({ id: r.id, label: r.label, color: r.color, art: `room:${r.id}` })) } };
+          if (step === 'whisper') {
+            const left = GOSSIP_MAX_PER_TALK - st.whispers.length;
+            return {
+              ...base, lines: [`You're in the ${here}. Write an anonymous whisper. It shows on the TV in the morning.`, ...(st.whispers.length ? [`Written: "${st.whispers.join('", "')}"`] : [])],
+              ...(left > 0 ? { input: { key: 'gossip', placeholder: 'A whisper for the morning', maxLength: 80, submitLabel: 'Save' } } : {}),
+              actions: [{ key: 'gossipDone', label: st.whispers.length ? 'Done' : 'No whisper tonight', style: 'secondary' }, back],
+            };
+          }
+          return { ...base, lines: [pickLine], choose: { key: 'suspect', cols: 2, options: [...others(id), notSure] } };
         }
-        if (role === 'detective' && detectiveCanAct() && !st.investigate.has(id)) {
-          return { title: `Night ${st.night}`, tag, lines: [`You're in the ${here}. Who do you investigate?`], choose: { key: 'investigate', cols: 2, options: others(id) }, actions: [back] };
-        }
-        if (role === 'bodyguard' && !st.guard.has(id)) {
-          return { title: `Night ${st.night}`, tag, lines: [`You're in the ${here}. Which room do you guard?`], choose: { key: 'guard', cols: 2, big: true, options: ROOMS.map((r) => ({ id: r.id, label: r.label, color: r.color, art: `room:${r.id}` })) }, actions: [back] };
-        }
-        const extra = role === 'detective' && !detectiveCanAct() ? ' You rest tonight (you investigate every other night).' : '';
-        return { title: `Night ${st.night}`, tag, lines: [`You're in the ${here}. Sleep tight.${extra}`], actions: [back], footer: waiting() };
+        return { ...base, lines: [`You're in the ${here}. Sleep tight.`], footer: waiting() };
       }
 
       if (st.phase === 'reveal') {
-        return { title: 'Morning', tag, lines: ['What you know:'], cards: notesCards(id), footer: 'Look at the TV' };
+        return { title: 'Morning', secret, lines: ['Look at the TV. Hold the card to read what you saw last night.'], footer: '' };
       }
 
       if (st.phase === 'talk') {
-        const s = { title: 'Discuss!', tag, lines: ['Share what you saw (or lie about it).'], cards: notesCards(id, 6) };
-        if (role === 'gossip') {
-          const leftMsgs = GOSSIP_MAX_PER_TALK - st.gossipCount;
-          s.lines.push(leftMsgs > 0 ? `Anonymous messages left today: ${leftMsgs}` : 'No anonymous messages left today.');
-          if (leftMsgs > 0) s.input = { key: 'gossip', placeholder: 'Post anonymously on the TV', maxLength: 80, submitLabel: 'Post' };
-        }
+        const s = { title: 'Discuss!', secret, lines: ['Share what you saw (or lie about it). Hold the card to check your notes.'] };
         s.actions = [{ key: 'ready', label: st.ready.has(id) ? 'Waiting to vote ✓' : 'Ready to vote', disabled: st.ready.has(id) }];
         s.footer = waiting();
         return s;
       }
 
       if (st.phase === 'vote') {
-        if (st.noVote.has(id)) return { title: 'Vote', tag, lines: ['You lost your vote this round.'], footer: waiting() };
+        if (st.noVote.has(id)) return { title: 'Vote', secret, lines: ['You lost your vote this round.'], footer: waiting() };
         return {
-          title: 'Vote', tag, lines: ['Who should be escorted out? Votes are revealed together.'],
+          title: 'Vote', secret, lines: ['Who should be escorted out? Votes are revealed together.'],
           choose: { key: 'vote', cols: 2, selected: st.votes.get(id), options: [...others(id), { id: 'nobody', art: 'nobody', label: 'Nobody' }] },
           footer: waiting(),
         };
@@ -392,11 +439,11 @@ export default {
       if (st.phase === 'verdict') {
         const v = st.verdict;
         // Roles stay secret until the end: nobody learns what the guest who left was (their own phone knows).
-        if (v.nobody) return { title: 'Nobody leaves', tag, lines: [v.reason] };
-        return { title: `${name(v.id)} is out`, tag, lines: [id === v.id ? 'You were escorted out. Keep your role to yourself until the end!' : `${name(v.id)} was escorted out. Their role stays secret until the end.`] };
+        if (v.nobody) return { title: 'Nobody leaves', secret, lines: [v.reason] };
+        return { title: `${name(v.id)} is out`, secret, lines: [id === v.id ? 'You were escorted out. Keep your role to yourself until the end!' : `${name(v.id)} was escorted out. Their role stays secret until the end.`] };
       }
 
-      return { title: '…', tag };
+      return { title: '…', secret };
     }
 
     // ---- Bots -------------------------------------------------------------
@@ -428,23 +475,25 @@ export default {
           return act('ready');
         case 'night': {
           if (!st.room.has(id)) return act('room', pick(ROOMS).id);
-          if (role === 'thief' && !st.move.has(id)) {
+          if (nightDone(id)) return;
+          const step = nightStep(id);
+          if (step === 'move') {
             const r = Math.random();
             return act('move', r < 0.55 ? 'steal' : r < 0.8 || !notThieves.length ? 'lie' : `plant:${pick(notThieves)}`);
           }
-          if (role === 'detective' && !st.investigate.has(id)) {
+          if (step === 'investigate') {
             const unknown = others.filter((o) => !susp.get(id).has(o) || Math.abs(susp.get(id).get(o)) < 100);
             return act('investigate', pick(unknown.length ? unknown : others));
           }
-          if (role === 'bodyguard' && !st.guard.has(id)) return act('guard', pick(ROOMS).id);
-          return;
+          if (step === 'guard') return act('guard', pick(ROOMS).id);
+          if (step === 'whisper') {
+            const target = mostSuspicious(id, others) ?? pick(others);
+            if (target && Math.random() < 0.5) act('gossip', pick([`Keep an eye on ${name(target)}.`, `${name(target)} was acting weird last night.`, `I don't trust ${name(target)}.`]));
+            return act('gossipDone');
+          }
+          return act('suspect', mostSuspicious(id, others) ?? 'nobody');
         }
         case 'talk':
-          if (role === 'gossip' && st.gossipCount < GOSSIP_MAX_PER_TALK && Math.random() < 0.5) {
-            const top = mostSuspicious(id, others);
-            const target = top ?? pick(others);
-            if (target) act('gossip', pick([`Keep an eye on ${name(target)}.`, `${name(target)} was acting weird last night.`, `I don't trust ${name(target)}.`]));
-          }
           return act('ready');
         case 'vote': {
           if (role === 'thief') return act('vote', Math.random() < 0.25 || !notThieves.length ? 'nobody' : mostSuspicious(id, notThieves) ?? pick(notThieves));
@@ -497,27 +546,40 @@ export default {
         if (st.phase === 'night') {
           if (key === 'room' && roomById.has(value)) st.room.set(id, value);
           if (key === 'changeRoom') st.room.delete(id);
-          if (key === 'move' && role === 'thief') {
+          if (key === 'move' && role === 'thief' && value === 'plant') st.planting.add(id);
+          if (key === 'plantBack') st.planting.delete(id);
+          if (key === 'plant' && role === 'thief') value = `plant:${value}`;
+          if ((key === 'move' || key === 'plant') && role === 'thief') {
             const ok = value === 'steal' || value === 'lie' || (value?.startsWith('plant:') && isOther(value.slice(6)) && roles.get(value.slice(6)) !== 'thief');
-            if (ok) st.move.set(id, value);
+            if (ok) {
+              st.move.set(id, value);
+              st.planting.delete(id);
+            }
           }
-          if (key === 'investigate' && role === 'detective' && detectiveCanAct() && isOther(value)) st.investigate.set(id, value);
+          if (key === 'suspect' && nightStep(id) === 'suspect' && (value === 'nobody' || isOther(value))) st.hunch.set(id, value);
+          if (key === 'gossip' && role === 'gossip' && typeof value === 'string' && value.trim() && st.whispers.length < GOSSIP_MAX_PER_TALK && !st.gossipDone.has(id)) {
+            st.whispers.push(value.trim().slice(0, 80));
+          }
+          if (key === 'gossipDone' && role === 'gossip') st.gossipDone.add(id);
+          if (key === 'investigate' && role === 'detective' && detectiveCanAct() && (isOther(value) || value === 'nobody')) st.investigate.set(id, value);
           if (key === 'guard' && role === 'bodyguard' && roomById.has(value)) st.guard.set(id, value);
           if (key === 'changeRoom') {
             st.move.delete(id);
             st.investigate.delete(id);
             st.guard.delete(id);
+            st.planting.delete(id);
+            st.hunch.delete(id);
+            st.gossipDone.delete(id); // whispers already written stay
           }
-        }
-        if (st.phase === 'talk' && key === 'gossip' && role === 'gossip' && value && st.gossipCount < GOSSIP_MAX_PER_TALK) {
-          st.gossip.push(value.slice(0, 80));
-          st.gossipCount++;
         }
         if (st.phase === 'vote' && key === 'vote' && !st.noVote.has(id) && (value === 'nobody' || isOther(value))) st.votes.set(id, value);
       },
 
       snapshot() {
         const done = new Set(needed().filter(isDone));
+        // At night the TV only counts how many are done, never who: a slow phone could mean a power.
+        const doneCount = done.size;
+        if (st.phase === 'night') done.clear();
         const nightLog = st.nightLog.at(-1);
         return {
           phase: st.phase,
@@ -536,6 +598,7 @@ export default {
             noVote: st.noVote.has(id),
           })),
           last: st.phase === 'reveal' && nightLog ? { ...nightLog, evidence: !!st.gloveFound } : null,
+          doneCount,
           gossip: st.gossip,
           votes: ['verdict'].includes(st.phase) ? st.lastVotes : null,
           verdict: ['verdict', 'lastGuess'].includes(st.phase) ? (st.verdict.nobody ? st.verdict : { id: st.verdict.id }) : null,

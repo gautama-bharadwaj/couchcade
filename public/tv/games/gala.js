@@ -185,7 +185,11 @@ export default {
         break;
       }
       case 'talk':
-        say(pick(LINES.talk), { delay: 0.2 });
+        // The Gossip's whispers were written at night; they land together as the talk starts.
+        if (s.gossip.length) {
+          sfx.whisper();
+          say(`${s.gossip.length === 1 ? 'A whisper' : 'Whispers'} from last night. ${s.gossip.join(' … ')}`, { rate: 0.85, pitch: 1.2, delay: 0.4 });
+        } else say(pick(LINES.talk), { delay: 0.2 });
         break;
       case 'vote':
         sfx.beep();
@@ -505,7 +509,8 @@ const HUD_TITLE = { intro: 'Secret roles', night: 'Pick a room', reveal: 'Mornin
 function header(ctx, s, W, now, tnow) {
   if (s.phase === 'end') return;
   const live = s.players.filter((p) => !p.out);
-  const done = live.filter((p) => p.done).length;
+  // At night the server sends only a count (never who is done: a slow phone could mean a power).
+  const done = s.phase === 'night' ? (s.doneCount ?? 0) : live.filter((p) => p.done).length;
   const timed = !['reveal', 'verdict'].includes(s.phase);
   let sub = '';
   if (['intro', 'night', 'talk'].includes(s.phase)) sub = `${done} of ${live.length} ${s.phase === 'talk' ? 'ready to vote' : 'done'}`;
@@ -622,7 +627,7 @@ function ribbon(ctx, str, x, y) {
 // ---- Guests on the lawn -----------------------------------------------------------------------
 
 function roster(ctx, s, T, since) {
-  const showDone = ['intro', 'night', 'talk', 'vote'].includes(s.phase);
+  const showDone = ['intro', 'talk', 'vote'].includes(s.phase);
   const verdictOn = s.phase === 'verdict' && s.verdict && !s.verdict.nobody;
   const counts = new Map();
   if (s.phase === 'verdict') for (const v of s.votes ?? []) if (v.target !== 'nobody') counts.set(v.target, (counts.get(v.target) ?? 0) + 1);
@@ -681,7 +686,7 @@ function introOverlay(ctx, s, since, T) {
     ctx.restore();
   }
   serif(ctx, `${s.thieves === 1 ? 'One Thief is' : `${s.thieves} Thieves are`} hiding among you`, 800, 352, 36, '#fff3dc');
-  text(ctx, `They need ${s.gemsToWin} gems before dawn. Keep your screen hidden!`, 800, 580, { size: 24, weight: 700, color: '#c8c0d8' });
+  text(ctx, `They need ${s.gemsToWin} gems before dawn. Hold the card on your phone to peek!`, 800, 580, { size: 24, weight: 700, color: '#c8c0d8' });
 }
 
 function gossip(ctx, s, T) {
