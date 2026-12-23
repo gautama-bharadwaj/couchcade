@@ -1,6 +1,7 @@
-// Rajdhani TV: the map of India on the left (sea, coast, rivers, the Himalaya, landmarks, every city
-// and route, everyone's train coaches), and on the right the card stand, whose turn it is and each
-// player's row: points, cards, coaches left and trips. Hands and trips stay on the phones.
+// Rajdhani TV: a station master's map of India on a teak desk (sea, coast, rivers, the Himalaya,
+// landmarks, every city and route, everyone's coaches with their seat mark), the card stand on a tray
+// in the Bay of Bengal, and on the right the station board: whose turn it is, then one seat chip per
+// player with points, coaches, cards and trips. Hands and trips stay on the phones.
 //
 // The map is drawn at one TV pixel per map unit, as big as the screen allows beside the panel, so
 // city names (19 px serif on a pill) and the line symbols on empty slots read from the couch.
@@ -11,6 +12,9 @@
 // from the deck, a built route fills coach by coach with a puff at both cities and the paid cards
 // fly off, drawn trips fly to the row as tickets, and the last round and the end get a ribbon.
 
+import { drawBadge, drawMark } from '../../kit/pawn.js';
+import { withSeat, canvasFont } from '../../kit/palette.js';
+import { turnWave, label as kitLabel } from '../../kit/fx.js';
 import { CREAM, INK, SERIF, clamp01, darken, ease, easeBack, lighten, outlined, particles, ribbon, roundRect } from '../../art/cards.js';
 import {
   LANDMARKS, drawBackdrop, drawCar, drawLandmark, drawLineCard, drawRoute, drawStation,
@@ -22,12 +26,16 @@ const OX = 38; // map units -> TV: x + OX, y + OY
 const OY = 26;
 const PANEL_X = 1180;
 const PANEL_R = 1556;
-const CARD_W = 54;
-const CARD_H = 78;
-const standPos = (i) => ({ x: PANEL_X + 30 + i * 61, y: 148 });
-const DECK_POS = { x: PANEL_X + 30 + 5 * 61 + 6, y: 148 };
-const ROWS_TOP = 214;
-const rowH = (n) => Math.min(118, Math.floor(600 / n));
+const CARD_W = 62;
+const CARD_H = 88;
+// The card stand: a tray on the Bay of Bengal (empty sea for most of the game).
+const TRAY = { x: 742, y: 726, w: 404, h: 146 };
+const standPos = (i) => ({ x: TRAY.x + 42 + i * 66, y: TRAY.y + 88 });
+const DECK_POS = { x: TRAY.x + 42 + 5 * 66 + 4, y: TRAY.y + 88 };
+const ROWS_TOP = 186;
+const rowH = (n) => Math.min(104, Math.floor(540 / n));
+let waveAt = -1e9;
+let waveFor = null;
 
 const fx = particles();
 let seen = null;
@@ -45,7 +53,7 @@ const Y = (y) => y + OY;
 const nameIn = (s, id) => s.players.find((p) => p.id === id)?.name ?? '?';
 const colorIn = (s, id) => s.players.find((p) => p.id === id)?.color ?? '#888';
 const rowIndex = (s, id) => Math.max(0, s.players.findIndex((p) => p.id === id));
-const rowCenter = (s, id) => ({ x: PANEL_X + 120, y: ROWS_TOP + rowIndex(s, id) * rowH(s.players.length) + rowH(s.players.length) / 2 });
+const rowCenter = (s, id) => ({ x: PANEL_X + 60, y: ROWS_TOP + rowIndex(s, id) * rowH(s.players.length) + rowH(s.players.length) / 2 });
 const station = (s, id) => s.stations.find((t) => t.id === id);
 
 function say(text, color, sub, dur = 2600) {
@@ -85,12 +93,12 @@ function onChange(prev, s, now) {
     }, land);
     const big = r.len >= 4;
     say(`+${move.points}`, darken(c, 0.05), `${nameIn(s, by)} builds ${station(s, r.a).name} – ${station(s, r.b).name}${big ? '!' : ''}`, big ? 3200 : 2400);
-    if (move.trips) setTimeout(() => say('Trip complete!', '#3c9a4a', `${nameIn(s, by)} joins a trip's cities`, 2400), 1500);
+    if (move.trips) setTimeout(() => say('Trip done!', '#8a5a00', `${nameIn(s, by)} joins a trip's cities`, 2400), 1500);
   }
   if (move.kind === 'tripsDraw') {
-    for (let k = 0; k < move.n; k++) flights.push({ kind: 'ticket', from: { x: DECK_POS.x, y: DECK_POS.y + 60 }, to: rowCenter(s, by), at: now + k * 120, dur: 640 });
+    for (let k = 0; k < move.n; k++) flights.push({ kind: 'ticket', from: { x: DECK_POS.x, y: DECK_POS.y }, to: rowCenter(s, by), at: now + k * 120, dur: 640 });
   }
-  if (move.lastRound) setTimeout(() => say('Last round!', '#c23b22', `${nameIn(s, by)} has ${s.players.find((p) => p.id === by)?.cars} coaches left. One more turn each.`, 3600), 900);
+  if (move.lastRound) setTimeout(() => say('Last round!', INK, `${nameIn(s, by)} has ${s.players.find((p) => p.id === by)?.cars} coaches left. One more turn each.`, 3600), 900);
   if (move.kind === 'over') overAt = now + 1200;
 }
 
@@ -157,15 +165,30 @@ export default {
     } else if (seen !== s) onChange(seen, s, now);
     seen = s;
 
-    ctx.fillStyle = '#17131f';
-    ctx.fillRect(0, 0, W, H);
+    desk(ctx, W, H);
     board(ctx, s, now);
+    if (s.lastTurns != null && s.phase === 'play') hazardFrame(ctx, now);
+    tray(ctx, s, now);
     panel(ctx, s, now, dt);
     drawFlights(ctx, now);
     fx.draw(ctx, dt);
     drawBanner(ctx, now);
     if (s.phase === 'pick') picking(ctx, s, now);
     if (s.phase === 'over') finale(ctx, s, now);
+    // Turn wave in the player's colour, only when the turn passes to a person (bots play too fast).
+    if (s.phase === 'play' && s.turn !== waveFor) {
+      waveFor = s.turn;
+      const p = s.players.find((q) => q.id === s.turn);
+      if (p && !p.bot && seen) waveAt = now;
+    }
+    if (now - waveAt < 1000) {
+      const p = withSeat(s.players.find((q) => q.id === waveFor) ?? s.players[0]);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(MAP.x, MAP.y, MAP.w, MAP.h); ctx.clip();
+      ctx.translate(MAP.x, MAP.y);
+      turnWave(ctx, MAP.w, MAP.h, now / 1000, waveAt / 1000, { ...p, name: plainName(p.name) }, { dur: 1.0, sub: s.lastTurns != null ? 'Last turn · make it count' : 'Take 2 cards, build or draw trips' });
+      ctx.restore();
+    }
   },
 };
 
@@ -211,7 +234,7 @@ function board(ctx, s, now) {
       const [x1, y1, x2, y2] = routeEnds(s, r);
       const at = builtAt.get(r.id);
       const grow = at == null ? 1 : clamp01((now - at - 300) / (r.len * 230));
-      drawRoute(ctx, x1, y1, x2, y2, r.len, 1, { line: r.line, owner: r.owner ? colorIn(s, r.owner) : null, lane: r.lane, grow });
+      drawRoute(ctx, x1, y1, x2, y2, r.len, 1, { line: r.line, owner: r.owner ? colorIn(s, r.owner) : null, ownerSeat: r.owner ? s.players.find((p) => p.id === r.owner)?.seat : null, lane: r.lane, grow });
     }
   }
   for (const st of s.stations) drawStation(ctx, X(st.x), Y(st.y), 1, { big: st.id === 'delhi' });
@@ -248,23 +271,73 @@ function compass(ctx, x, y) {
   ctx.restore();
 }
 
-// ---- The panel ------------------------------------------------------------------------------
+// ---- The desk, the tray and the station board ------------------------------------------------
 
-function panel(ctx, s, now, dt) {
+const plainName = (n) => String(n ?? '').replace(/ \(bot\)$/, '');
+
+function desk(ctx, W, H) {
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#4a2c18');
+  g.addColorStop(0.5, '#5c3720');
+  g.addColorStop(1, '#3a2213');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(20,10,4,.18)';
+  ctx.lineWidth = 2;
+  for (let y = 12; y < H; y += 26) { ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(W * 0.3, y + 8, W * 0.6, y - 8, W, y + 4); ctx.stroke(); }
+  // Lamp light over the board.
+  const l = ctx.createRadialGradient(1370, 120, 20, 1370, 120, 520);
+  l.addColorStop(0, 'rgba(255,214,150,.16)');
+  l.addColorStop(1, 'rgba(255,214,150,0)');
+  ctx.fillStyle = l;
+  ctx.fillRect(PANEL_X - 20, 0, W - PANEL_X + 20, H);
+}
+
+/** Last round: an ink-and-cream hazard frame round the map. */
+function hazardFrame(ctx, now) {
   ctx.save();
-  outlined(ctx, 'RAJDHANI', PANEL_X + 8, 62, { size: 30, color: '#ffd166', font: SERIF, align: 'left' });
-  ctx.font = '700 16px system-ui, sans-serif';
-  ctx.fillStyle = '#a99fbf';
-  ctx.textAlign = 'right';
-  ctx.fillText(`${s.deck} cards · ${s.trips} trips left`, PANEL_R, 60);
-  ctx.textAlign = 'left';
-  ctx.fillText('CARD STAND', PANEL_X + 8, 98);
+  ctx.beginPath();
+  roundRect(ctx, MAP.x - 12, MAP.y - 12, MAP.w + 24, MAP.h + 24, 34);
+  roundRect(ctx, MAP.x + 2, MAP.y + 2, MAP.w - 4, MAP.h - 4, 24);
+  ctx.clip('evenodd');
+  const off = (now / 40) % 40;
+  for (let x = -MAP.h - 40; x < MAP.w + MAP.h + 80; x += 40) {
+    ctx.fillStyle = '#e9dcc8';
+    ctx.beginPath();
+    ctx.moveTo(MAP.x + x + off, MAP.y - 20);
+    ctx.lineTo(MAP.x + x + off + 20, MAP.y - 20);
+    ctx.lineTo(MAP.x + x + off + 20 - MAP.h - 40, MAP.y + MAP.h + 20);
+    ctx.lineTo(MAP.x + x + off - MAP.h - 40, MAP.y + MAP.h + 20);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
 
-  // The stand and the deck.
+function tray(ctx, s, now) {
+  const { x, y, w, h } = TRAY;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,12,6,.35)';
+  roundRect(ctx, x + 4, y + 8, w, h, 18);
+  ctx.fill();
+  ctx.fillStyle = '#4a2c18';
+  roundRect(ctx, x, y, w, h, 18);
+  ctx.fill();
+  ctx.strokeStyle = '#2a170b';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  // Tab: deck and trip counts.
+  const tab = `Card stand · ${s.deck} cards · ${s.trips} trips`;
+  ctx.font = canvasFont('text', 17, 700);
+  const tw = ctx.measureText(tab).width + 28;
+  ctx.fillStyle = '#2a170b';
+  roundRect(ctx, x + 16, y - 18, tw, 32, 10);
+  ctx.fill();
+  kitLabel(ctx, tab, x + 16 + tw / 2, y - 2, { size: 17, color: CREAM });
   for (let i = 0; i < 5; i++) {
     const p = standPos(i);
-    ctx.fillStyle = 'rgba(255,255,255,.06)';
-    roundRect(ctx, p.x - CARD_W / 2, p.y - CARD_H / 2, CARD_W, CARD_H, 7);
+    ctx.fillStyle = 'rgba(255,255,255,.07)';
+    roundRect(ctx, p.x - CARD_W / 2, p.y - CARD_H / 2, CARD_W, CARD_H, 8);
     ctx.fill();
     const card = s.stand[i];
     if (!card) continue;
@@ -277,102 +350,113 @@ function panel(ctx, s, now, dt) {
   }
   if (s.deck) {
     for (let k = Math.min(3, Math.ceil(s.deck / 20)); k >= 0; k--) drawLineCard(ctx, 'back', DECK_POS.x + k * 1.5, DECK_POS.y - k * 1.5, CARD_W, CARD_H);
-  }
-
-  // Players.
-  const n = s.players.length;
-  const h = rowH(n);
-  s.players.forEach((p, i) => {
-    const y = ROWS_TOP + i * h;
-    const mine = s.turn === p.id;
-    const target = s.phase === 'over' ? s.final?.rows.find((r) => r.id === p.id)?.total ?? p.points : p.points;
-    const was = shown.get(p.id) ?? target;
-    const next = was === target ? target : was + Math.sign(target - was) * Math.max(dt * 12, Math.abs(target - was) * dt * 3);
-    shown.set(p.id, Math.abs(next - target) < 0.5 ? target : next);
-    ctx.save();
-    if (mine) {
-      ctx.shadowColor = p.color;
-      ctx.shadowBlur = 18 + 6 * Math.sin(now / 250);
-    }
-    ctx.fillStyle = mine ? '#2e2640' : '#221c2e';
-    roundRect(ctx, PANEL_X, y + 4, PANEL_R - PANEL_X, h - 10, 14);
-    ctx.fill();
-    ctx.restore();
-    if (mine) {
-      ctx.strokeStyle = p.color;
-      ctx.lineWidth = 3;
-      roundRect(ctx, PANEL_X, y + 4, PANEL_R - PANEL_X, h - 10, 14);
-      ctx.stroke();
-    }
-    ctx.fillStyle = p.color;
-    roundRect(ctx, PANEL_X, y + 4, 10, h - 10, 5);
-    ctx.fill();
-    const big = h >= 100;
-    drawCar(ctx, PANEL_X + 44, y + (big ? 34 : 30), 46, 18, 0, p.color);
-    ctx.font = `800 ${big ? 26 : 22}px system-ui, sans-serif`;
-    ctx.fillStyle = p.connected ? '#f2f4f8' : '#7d7890';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    let nm = p.name;
-    while (ctx.measureText(nm).width > 200 && nm.length > 3) nm = nm.slice(0, -1);
-    ctx.fillText(nm + (nm !== p.name ? '…' : ''), PANEL_X + 76, y + (big ? 44 : 38));
-    outlined(ctx, String(Math.round(shown.get(p.id))), PANEL_R - 16, y + (big ? 38 : 34), { size: big ? 40 : 32, color: '#ffd166', font: SERIF, align: 'right' });
-    // Cards, coaches, trips.
-    const iy = y + (big ? 80 : 70);
-    let x = PANEL_X + 26;
-    drawLineCard(ctx, 'back', x, iy, 18, 26);
-    x = stat(ctx, String(p.cards), x + 16, iy);
-    drawCar(ctx, x + 16, iy, 26, 11, 0, p.color);
-    x = stat(ctx, `${p.cars}`, x + 34, iy, p.cars <= 5 ? '#ff7a6b' : undefined);
-    drawTicket(ctx, x + 18, iy, 34, 22, '', '', '', { back: true });
-    x = stat(ctx, p.trips ? `${p.done}/${p.trips}` : '–', x + 40, iy);
-    if (p.picking) stat(ctx, 'picking trips…', x + 6, iy, '#a99fbf');
-    else if (mine && s.phase === 'play') {
-      const tleft = Math.max(0, s.left);
-      stat(ctx, s.step === 'second' ? 'one more card' : s.step === 'trips' ? 'choosing trips' : `${tleft}s`, x + 6, iy, tleft <= 10 ? '#ff7a6b' : '#c9c1dd');
-    }
-  });
-
-  // What routes score, under the rows when there's room.
-  if (ROWS_TOP + n * h < 700) {
-    const ky = 730;
-    ctx.font = '800 15px system-ui, sans-serif';
-    ctx.fillStyle = '#a99fbf';
-    ctx.textAlign = 'left';
-    ctx.fillText('ROUTE POINTS', PANEL_X + 8, ky);
-    [1, 2, 3, 4, 5, 6].forEach((len, i) => {
-      const x = PANEL_X + 8 + i * 62;
-      for (let c = 0; c < len; c++) drawCar(ctx, x + 6 + c * 8, ky + 22, 7, 9, 0, '#8c84a3');
-      outlined(ctx, String([1, 2, 4, 7, 11, 16][i]), x + 24, ky + 54, { size: 24, color: '#ffd166', font: SERIF });
-    });
-  }
-
-  // The latest line of the log, and the last-round warning.
-  if (s.lastTurns != null && s.phase === 'play') {
-    ctx.fillStyle = '#c23b22';
-    roundRect(ctx, PANEL_X, 812, PANEL_R - PANEL_X, 40, 12);
-    ctx.fill();
-    outlined(ctx, `LAST ROUND · ${s.lastTurns} turn${s.lastTurns === 1 ? '' : 's'} left`, (PANEL_X + PANEL_R) / 2, 833, { size: 20, color: '#fff', stroke: '#7a1f10' });
-  } else if (s.log.length) {
-    ctx.font = '600 17px system-ui, sans-serif';
-    ctx.fillStyle = '#a99fbf';
-    ctx.textAlign = 'left';
-    let line = s.log[s.log.length - 1];
-    while (ctx.measureText(line).width > PANEL_R - PANEL_X - 10 && line.length > 4) line = line.slice(0, -2);
-    ctx.fillText(line, PANEL_X + 6, 840);
+    kitLabel(ctx, String(s.deck), DECK_POS.x + 4, DECK_POS.y + CARD_H / 2 - 12, { size: 18, font: 'display', color: CREAM, stroke: INK, lw: 5 });
   }
   ctx.restore();
 }
 
-function stat(ctx, str, x, y, color = '#e6e1f0') {
-  ctx.font = '800 19px system-ui, sans-serif';
-  ctx.fillStyle = color;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(str, x, y + 1);
-  const w = ctx.measureText(str).width;
-  ctx.textBaseline = 'alphabetic';
-  return x + w + 12;
+function clockRing(ctx, x, y, r, left, limit) {
+  ctx.save();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(29,16,32,.25)';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = INK;
+  ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp01(left / limit)); ctx.stroke();
+  kitLabel(ctx, String(Math.max(0, left)), x, y + 1, { size: 20, font: 'display', color: INK });
+  ctx.restore();
+}
+
+function panel(ctx, s, now, dt) {
+  ctx.save();
+  const W = PANEL_R - PANEL_X;
+  // Board backing.
+  ctx.fillStyle = 'rgba(20,12,6,.35)';
+  roundRect(ctx, PANEL_X - 8, 24, W + 16, 852, 22);
+  ctx.fill();
+  ctx.fillStyle = '#2a1d14';
+  roundRect(ctx, PANEL_X - 12, 18, W + 16, 852, 22);
+  ctx.fill();
+  // Turn card in the active seat's colour.
+  const cur = s.players.find((p) => p.id === s.turn);
+  if (cur && s.phase === 'play') {
+    const p = withSeat(cur);
+    ctx.fillStyle = p.color;
+    roundRect(ctx, PANEL_X, 34, W - 8, 130, 18);
+    ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    drawBadge(ctx, PANEL_X + 42, 82, 56, p);
+    kitLabel(ctx, `${plainName(p.name)}'s turn`, PANEL_X + 80, 74, { size: 28, font: 'display', color: INK, align: 'left', maxW: W - 170 });
+    const what = s.step === 'second' ? 'Take one more card' : s.step === 'trips' ? 'Choosing new trips' : s.lastTurns != null ? 'Last turn · make it count' : 'Take 2 cards, build or draw trips';
+    kitLabel(ctx, what, PANEL_X + 80, 106, { size: 17, color: INK, align: 'left', maxW: W - 170 });
+    kitLabel(ctx, `${p.cars} coaches left`, PANEL_X + 80, 136, { size: 15, color: INK, align: 'left', alpha: 0.8 });
+    clockRing(ctx, PANEL_R - 50, 99, 28, Math.max(0, s.left), 75);
+  } else {
+    kitLabel(ctx, 'Rajdhani', PANEL_X + (W - 8) / 2, 80, { size: 40, font: 'display', color: CREAM });
+    kitLabel(ctx, s.phase === 'pick' ? 'Everyone picks their trips' : 'All aboard!', PANEL_X + (W - 8) / 2, 124, { size: 18, color: '#e9dcc8' });
+  }
+
+  // Seat chips.
+  const n = s.players.length;
+  const h = rowH(n);
+  s.players.forEach((q, i) => {
+    const p = withSeat(q);
+    const y = ROWS_TOP + i * h;
+    const mine = s.turn === p.id && s.phase === 'play';
+    const target = s.phase === 'over' ? s.final?.rows.find((r) => r.id === p.id)?.total ?? p.points : p.points;
+    const was = shown.get(p.id) ?? target;
+    const next = was === target ? target : was + Math.sign(target - was) * Math.max(dt * 12, Math.abs(target - was) * dt * 3);
+    shown.set(p.id, Math.abs(next - target) < 0.5 ? target : next);
+    const ch = h - 12;
+    ctx.fillStyle = mine ? '#3d2c20' : '#1e140e';
+    roundRect(ctx, PANEL_X, y + 4, W - 8, ch, ch / 2.4);
+    ctx.fill();
+    if (mine) { ctx.lineWidth = 4; ctx.strokeStyle = p.color; ctx.stroke(); }
+    const bs = Math.min(58, ch - 14);
+    drawBadge(ctx, PANEL_X + 12 + bs / 2, y + 4 + ch / 2, bs, p, { dim: p.connected ? 0 : 0.5 });
+    const tx = PANEL_X + 24 + bs;
+    drawMark(ctx, p.mark, tx + 8, y + 4 + ch * 0.36, 8, CREAM, null);
+    kitLabel(ctx, plainName(p.name), tx + 22, y + 4 + ch * 0.36, { size: ch > 70 ? 24 : 20, color: p.connected ? CREAM : '#9a8f86', align: 'left', maxW: W - bs - 120 });
+    const info = p.picking ? 'picking trips…' : `${p.cars} coaches · ${p.cards} cards · trips ${p.trips ? `${p.done}/${p.trips}` : '–'}`;
+    kitLabel(ctx, info, tx, y + 4 + ch * 0.7, { size: 15, color: p.cars <= 5 && !p.picking ? CREAM : '#cdbfae', align: 'left', maxW: W - bs - 110 });
+    // Points token.
+    const px = PANEL_R - 48, py = y + 4 + ch / 2;
+    ctx.beginPath(); ctx.arc(px, py, Math.min(26, ch * 0.36), 0, Math.PI * 2); ctx.fillStyle = CREAM; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    kitLabel(ctx, String(Math.round(shown.get(p.id))), px, py + 2, { size: 24, font: 'display', color: INK });
+    if (s.lastTurns != null && s.phase === 'play') {
+      ctx.font = canvasFont('text', 13, 700);
+      const flag = mine ? 'last turn' : '1 more turn';
+      const fw = ctx.measureText(flag).width + 14;
+      ctx.fillStyle = INK;
+      roundRect(ctx, PANEL_X + W - 92 - fw, y - 2, fw, 20, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#e9dcc8'; ctx.lineWidth = 1.5; ctx.stroke();
+      kitLabel(ctx, flag, PANEL_X + W - 92 - fw / 2, y + 8, { size: 13, color: '#e9dcc8' });
+    }
+  });
+
+  // What routes score, under the rows when there's room.
+  if (ROWS_TOP + n * h < 690) {
+    const ky = 724;
+    kitLabel(ctx, 'ROUTE POINTS', PANEL_X + 8, ky, { size: 15, color: '#cdbfae', align: 'left' });
+    [1, 2, 3, 4, 5, 6].forEach((len, i) => {
+      const x = PANEL_X + 8 + i * 60;
+      for (let c = 0; c < len; c++) drawCar(ctx, x + 6 + c * 8, ky + 24, 7, 9, 0, '#8c7f86');
+      kitLabel(ctx, String([1, 2, 4, 7, 11, 16][i]), x + 24, ky + 54, { size: 24, font: 'display', color: CREAM });
+    });
+  }
+
+  // The last round, or the latest line of the log.
+  if (s.lastTurns != null && s.phase === 'play') {
+    ctx.fillStyle = INK;
+    roundRect(ctx, PANEL_X, 808, W - 8, 46, 12);
+    ctx.fill();
+    ctx.strokeStyle = '#e9dcc8'; ctx.lineWidth = 3; ctx.stroke();
+    kitLabel(ctx, `LAST ROUND · ${s.lastTurns} turn${s.lastTurns === 1 ? '' : 's'} left`, PANEL_X + (W - 8) / 2, 832, { size: 20, font: 'display', color: '#e9dcc8' });
+  } else if (s.log.length) {
+    kitLabel(ctx, s.log[s.log.length - 1], PANEL_X + 8, 834, { size: 16, color: '#cdbfae', align: 'left', maxW: W - 20 });
+  }
+  ctx.restore();
 }
 
 // ---- Effects --------------------------------------------------------------------------------
@@ -434,30 +518,27 @@ function picking(ctx, s, now) {
   const x = MAP.x + MAP.w / 2 - w / 2;
   const y = MAP.y + MAP.h / 2 - h / 2;
   ctx.save();
-  ctx.fillStyle = 'rgba(23,19,31,.88)';
+  ctx.fillStyle = 'rgba(30,20,14,.92)';
   roundRect(ctx, x, y, w, h, 22);
   ctx.fill();
-  ctx.strokeStyle = '#ffd166';
+  ctx.strokeStyle = '#e9dcc8';
   ctx.lineWidth = 3;
   ctx.stroke();
-  outlined(ctx, 'Pick your trips', x + w / 2, y + 48, { size: 38, color: '#ffd166', font: SERIF });
+  kitLabel(ctx, 'Pick your trips', x + w / 2, y + 48, { size: 38, font: 'display', color: CREAM });
   ctx.font = '600 20px system-ui, sans-serif';
   ctx.fillStyle = '#c9c1dd';
   ctx.textAlign = 'center';
   ctx.fillText('Keep at least two of the four on your phone', x + w / 2, y + 92);
   s.players.forEach((p, i) => {
     const ry = y + 130 + i * 44;
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(x + 150, ry, 12, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = '700 24px system-ui, sans-serif';
+    drawBadge(ctx, x + 150, ry, 36, withSeat(p));
+    ctx.font = canvasFont('text', 24, 700);
     ctx.fillStyle = '#f2f4f8';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(p.name, x + 175, ry);
+    ctx.fillText(plainName(p.name), x + 178, ry);
     const dots = '.'.repeat(1 + (Math.floor(now / 400) % 3));
-    ctx.fillStyle = p.picking ? '#a99fbf' : '#4cd97b';
+    ctx.fillStyle = p.picking ? '#a99fbf' : CREAM;
     ctx.textAlign = 'right';
     ctx.fillText(p.picking ? `choosing${dots}` : '✓ ready', x + w - 100, ry);
   });
@@ -487,7 +568,7 @@ function finale(ctx, s, now) {
   ctx.strokeStyle = '#4a3220';
   ctx.lineWidth = 6;
   ctx.stroke();
-  outlined(ctx, f.winner ? `${nameIn(s, f.winner)} wins!` : 'A tie!', x + w / 2, y + 58, { size: 50, color: '#ffd166', stroke: INK, font: SERIF, line: 8 });
+  kitLabel(ctx, f.winner ? `${plainName(nameIn(s, f.winner))} wins!` : 'A tie!', x + w / 2, y + 58, { size: 50, font: 'display', color: CREAM, stroke: INK, lw: 8 });
   const cols = [['Routes', 470], ['Trips', 620], ['Longest line', 790], ['Total', 940]];
   ctx.font = '800 18px system-ui, sans-serif';
   ctx.fillStyle = '#6b5230';
@@ -503,12 +584,12 @@ function finale(ctx, s, now) {
     ctx.fillStyle = i === 0 ? 'rgba(255,209,102,.35)' : 'rgba(74,50,32,.07)';
     roundRect(ctx, x + 30, ry, w - 60, rh - 12, 14);
     ctx.fill();
-    drawCar(ctx, x + 84, ry + 40, 56, 22, 0, r.color);
+    drawBadge(ctx, x + 84, ry + 40, 52, withSeat({ ...r, seat: s.players.find((q) => q.id === r.id)?.seat }));
     ctx.font = '800 28px system-ui, sans-serif';
     ctx.fillStyle = '#2b1d0e';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(r.name, x + 128, ry + 32);
+    ctx.fillText(plainName(r.name), x + 128, ry + 32);
     ctx.font = '600 16px system-ui, sans-serif';
     ctx.fillStyle = '#6b5230';
     ctx.fillText(`${r.tripsDone.length} trip${r.tripsDone.length === 1 ? '' : 's'} done${r.tripsMissed.length ? `, ${r.tripsMissed.length} missed` : ''}`, x + 128, ry + 60);
@@ -516,11 +597,11 @@ function finale(ctx, s, now) {
     ctx.font = '800 30px system-ui, sans-serif';
     ctx.fillStyle = '#2b1d0e';
     ctx.fillText(String(r.routes), x + 470, ry + 40);
-    ctx.fillStyle = r.tripPoints < 0 ? '#c23b22' : '#2f7a3a';
+    ctx.fillStyle = '#2b1d0e';
     ctx.fillText(`${r.tripPoints >= 0 ? '+' : ''}${r.tripPoints}`, x + 620, ry + 40);
-    ctx.fillStyle = r.bonus ? '#2f7a3a' : '#2b1d0e';
+    ctx.fillStyle = '#2b1d0e';
     ctx.fillText(r.bonus ? `${r.longest} (+${r.bonus})` : String(r.longest), x + 790, ry + 40);
-    outlined(ctx, String(r.total), x + 940, ry + 40, { size: 40, color: i === 0 ? '#ffd166' : '#fff', stroke: INK, font: SERIF, line: 7 });
+    kitLabel(ctx, String(r.total), x + 940, ry + 40, { size: 40, font: 'display', color: CREAM, stroke: INK, lw: 7 });
     ctx.restore();
   });
   ctx.restore();
