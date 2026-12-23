@@ -39,6 +39,11 @@ let burstDone = '';
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const fmt = (n) => Number(n).toLocaleString('en-US');
+// Narrator lines built from typed or dealt text, kept in one place so they can be made ahead with audio.prepare.
+const factLine = (fact) => [fact.replace('___', 'blank'), 'Write a fake answer.'];
+const answerLine = (text) => `${text}.`;
+const truthLine = (text) => ['The truth is:', answerLine(text)]; // the answer piece is the same one a fake uses
+let soonMade = ''; // what was last handed to audio.prepare
 
 export default {
   drawRules,
@@ -55,9 +60,18 @@ export default {
       sfx.chime();
       say(s.round === 1 ? 'Round one. Get ready to fib.' : s.round === 2 ? 'Round two. Everything is worth double!' : 'The final fact. Triple points!', { delay: 0.2 });
     }
+    // Make what the narrator will read before it's needed: the next fact, each fake as it's written, and
+    // every answer on the board, and the words that announce the truth.
+    const soonKey = JSON.stringify([s.soon, s.phase === 'pick' && s.options]);
+    if (soonKey !== soonMade) {
+      soonMade = soonKey;
+      if (s.soon?.fact) audio.prepare(factLine(s.soon.fact));
+      for (const t of s.soon?.fakes ?? []) audio.prepare(answerLine(t));
+      if (s.phase === 'pick') for (const o of s.options) audio.prepare(truthLine(o.text));
+    }
     if (phaseChanged && s.phase === 'write' && s.fact) {
       sfx.swish();
-      say(`${s.fact.replace('___', 'blank')} Write a fake answer.`, { delay: 0.4, interrupt: true });
+      say(factLine(s.fact), { delay: 0.4, interrupt: true });
     }
     if (!prev) return;
     if (s.phase === 'write' && s.written.length > prev.written.length) sfx.click();
@@ -73,14 +87,14 @@ export default {
       sfx.whoosh();
       if (st.truth) {
         sfx.drumroll?.();
-        say(`The truth is: ${st.text}!`, { delay: 0.5, interrupt: true });
+        say(truthLine(st.text), { delay: 0.5, interrupt: true });
         setTimeout(() => {
           sfx.slam();
           sfx.fanfare();
         }, STAMP_AT * 1000);
       } else {
         const fooled = st.pickers.length;
-        say(`${st.text}. ${fooled === 1 ? `${nameOf(st.pickers[0])} fell for it.` : `${fooled} people fell for it.`}`, { delay: 0.2, interrupt: true });
+        say([answerLine(st.text), fooled === 1 ? `${nameOf(st.pickers[0])} fell for it.` : `${fooled} people fell for it.`], { delay: 0.2, interrupt: true });
         setTimeout(() => {
           sfx.slam();
           if (st.house) sfx.sadTrombone();

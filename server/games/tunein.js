@@ -327,6 +327,7 @@ export default {
           left: st.left,
           dj: st.dj,
           card: st.card,
+          offers: st.phase === 'pick' ? st.offers : null, // the TV makes both narrator lines while the DJ chooses
           clue: st.clue,
           station: st.phase === 'reveal' ? st.station : null,
           crowd: st.phase === 'tune' || st.phase === 'reveal' ? (st.reveal?.crowd ?? crowd()) : null,
