@@ -18,6 +18,8 @@
 
 import { PROMPTS, SPARES } from './openmic-prompts.js';
 
+import { phoneMode } from './phone-mode.js';
+
 const T = { write: 90, show: 7, vote: 20, reveal: 9, scores: 8, finalWrite: 75, finalVote: 30, finalReveal: 15 };
 export const MAX_ANSWER = 60;
 const ROUNDS = 3; // two duel rounds, then the final
@@ -482,12 +484,13 @@ export default {
                 }
               : null,
           last: Object.fromEntries(st.last),
-          players: roster.map((id) => ({ id, name: name(id), color: color(id), connected: connected(id), score: score.get(id) })),
+          players: roster.map((id) => ({ id, name: name(id), color: color(id), seat: players.get(id)?.colorIndex, bot: isBot(id), connected: connected(id), score: score.get(id) })),
         };
       },
 
       playerView(id) {
-        return { screen: { art: 'openmic', ...screenFor(id) } };
+        const screen = screenFor(id);
+        return { screen: { art: 'openmic', ...screen, mode: st.over ? undefined : phoneMode(screen) } };
       },
 
       // While answers are being written, a dropped phone pauses the game (the TV counts down for
