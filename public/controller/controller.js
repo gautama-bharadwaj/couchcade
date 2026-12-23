@@ -568,7 +568,7 @@ function renderScreen(screen) {
   for (const h of screen.hands ?? (screen.hand ? [screen.hand] : [])) {
     const { key, cards = [] } = h;
     if (h.title) wrap.append(el('div', 'htitle', h.title));
-    const hand = el('div', 'hand');
+    const hand = el('div', `hand${h.locked ? ' locked' : ''}${h.lift ? ' lift' : ''}`);
     for (const c of cards) {
       const drawn = !!(art?.drawHandCard && c.art);
       const b = el('button', `pcard${drawn ? ' drawn' : c.color ? '' : ' wild'}${c.dim ? ' dim' : ''}${c.selected ? ' sel' : ''}`);
@@ -664,6 +664,8 @@ function renderScreen(screen) {
 
   if (screen.wheel) wrap.append(buildWheel(screen.wheel, el, art));
   else wheelNudge = null;
+
+  if (screen.banner) wrap.append(el('div', `k-banner${screen.banner.hot ? ' hot' : ''}`, screen.banner.label));
 
   if (screen.actions?.length) {
     const acts = el('div', 'acts');

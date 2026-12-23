@@ -144,6 +144,18 @@ body.k-wait .k-steprow, body:not(.k-turn) .k-steprow { background: rgba(255, 255
 body.k-turn #screen .hand, body.k-wait #screen .hand { background: #231c26; border-radius: 16px; padding: 10px; box-shadow: inset 0 0 0 2px rgba(255, 246, 234, .16); }
 body.k-turn #screen .htitle { color: var(--ink); }
 body.k-turn #screen .pcard.drawn:not(:disabled):not(.dim) { box-shadow: 0 0 0 3px #e0b24a; }
+/* hand.lift: the cards you can play rise out of the tray; hand.locked: a hand to look at, not tap
+   (bright, not greyed, while you wait for your turn). */
+#screen .hand.lift .pcard.drawn:not(:disabled):not(.dim) { transform: translateY(-6px); }
+#screen .hand.lift .pcard.drawn:not(:disabled):not(.dim):active { transform: translateY(-6px) scale(.95); }
+#screen .hand.lift { padding-top: 14px; }
+#screen .hand.locked .pcard:disabled { opacity: 1; filter: none; }
+/* screen.banner: a big line by the thumb ("You're up in 3"); hot = cream, for "you're next". */
+#screen .k-banner { position: fixed; left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; padding: 16px 12px; border-radius: 18px; text-align: center; font: 400 22px/1.1 var(--font-display);
+  background: rgba(255, 246, 234, .08); box-shadow: inset 0 0 0 2px rgba(255, 246, 234, .16); }
+#screen:has(.k-banner) { padding-bottom: 96px; }
+body.k-wait #screen .k-banner { background: #1b3a52; }
+body #screen .k-banner.hot, body.k-wait #screen .k-banner.hot { background: var(--card, #fff6ea); color: var(--ink); box-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
 body.k-turn #screen .pcard.drawn.sel { box-shadow: 0 0 0 3px #fff6ea, 0 8px 18px rgba(0,0,0,.5); }
 
 /* choose.cols: 2 lays options out as a two-column grid; choose.big makes them tall tiles in the
