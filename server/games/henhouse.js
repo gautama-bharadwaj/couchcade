@@ -73,7 +73,7 @@ export default {
   controller: { type: 'screens' },
   // How to play, shown on the TV at the start (host can skip). Pictures: public/tv/games/rules/henhouse.js.
   rules: [
-    { art: 'teams', title: 'Hens, and foxes in disguise', text: 'Most of you are hens. A few are foxes in chicken suits, and one is the Boss Fox. Foxes know each other. Hens know nobody.' },
+    { art: 'teams', title: 'Hens, and foxes in disguise', text: 'Most of you are hens. A few are foxes in chicken suits, and one is the Boss Fox. Foxes know each other. Hens know nobody. Hold the card on your phone to peek at yours.' },
     { art: 'elect', title: 'The Rooster picks a Keeper', text: 'Each round a new Rooster picks a Keeper, and everyone votes yes or no. Three failed votes in a row and the coop panics: the top card gets played.' },
     { art: 'cards', title: 'Pass the cards', text: 'The Rooster draws three cards, secretly tosses one, and passes two. The Keeper plays one. Nobody else sees them, so talk it out. Foxes fib.' },
     { art: 'tracks', title: 'Eggs or tunnels', text: 'Five eggs in the nest and the hens win. Six tunnels under the fence and the foxes win.' },
@@ -632,6 +632,20 @@ export default {
       return [...out, ...notes.get(id)];
     }
 
+    // Your card, what you know and your private notes, behind hold-to-peek. The closed card looks
+    // the same on every phone, so a glance at a neighbour's phone never tells a hen from a fox.
+    function secretFor(id) {
+      const r = roles.get(id);
+      const notes = notesCards(id);
+      return {
+        label: 'Your card and private notes',
+        title: `You're ${r === 'hen' ? 'a hen' : r === 'boss' ? 'the Boss Fox' : 'a fox'}`,
+        hero: { art: `role:${r}` },
+        lines: teamLines(id),
+        cards: notes.length ? notes : [{ label: 'Nothing private yet', sub: 'Peeks and sniff tests show up here.' }],
+      };
+    }
+
     function claimActions(id) {
       const rec = claimable(id);
       if (!rec) return null;
@@ -645,21 +659,21 @@ export default {
 
     function screenFor(id) {
       if (!order.includes(id)) return { title: 'Watching', lines: ['This game started without you. Watch the TV, and join the next one!'] };
-      const s = { art: 'henhouse', tag: roleTag(id), lines: [], footer: footerFor() };
+      const s = { art: 'henhouse', secret: secretFor(id), lines: [], footer: footerFor() };
       const ph = st.phase;
       const me = st.alive.has(id);
-      const noteCards = notesCards(id);
 
       if (ph === 'roles') {
         s.title = 'Your secret card';
-        s.hero = { art: `role:${roles.get(id)}`, flip: true };
-        s.lines = teamLines(id);
+        s.lines = ['Press and hold the card to see what hatched: a hen or a fox. Let go and it hides again.'];
         s.actions = [{ key: 'ready', label: st.ready.has(id) ? 'Waiting for the others…' : 'Got it', style: 'primary', disabled: st.ready.has(id) }];
         s.footer = `${st.ready.size}/${n} ready`;
         return s;
       }
       if (ph === 'over') {
         const mine = teamOf(roles.get(id)) === (st.winner === 'hens' ? 'hen' : 'fox');
+        delete s.secret;
+        s.tag = roleTag(id);
         s.title = mine ? 'You win!' : 'You lose';
         s.hero = { art: `role:${roles.get(id)}`, small: true };
         const foxes = foxIds.length ? ` Foxes: ${foxIds.map(name).join(', ')}.` : '';
@@ -668,16 +682,15 @@ export default {
       }
       if (!me) {
         s.title = 'Chased off';
-        s.hero = { art: `role:${roles.get(id)}`, small: true };
         s.lines = ['You\'re out of the coop. Watch, but don\'t give your card away!'];
-        if (noteCards.length) s.cards = noteCards;
         return s;
       }
 
       const isRooster = st.rooster === id;
       const isKeeper = (st.keeper ?? st.nominee) === id;
-      if (isRooster) s.tag = { ...s.tag, label: `${s.tag.label} · Rooster` };
-      else if (isKeeper && ph !== 'nominate' && ph !== 'vote') s.tag = { ...s.tag, label: `${s.tag.label} · Keeper` };
+      // Rooster and Keeper are public jobs, so they can show; the hen or fox underneath can't.
+      if (isRooster) s.tag = { label: 'Rooster', color: '#6b4a1e' };
+      else if (isKeeper && ph !== 'nominate' && ph !== 'vote') s.tag = { label: 'Keeper', color: '#6b4a1e' };
       const timer = () => (s.timer = { left: Math.max(0, Math.ceil(st.left)), limit: st.limit });
 
       if (ph === 'nominate') {
@@ -772,9 +785,16 @@ export default {
             s.lines.push('Only you see these, in order. Tell the coop, or don\'t.');
             s.hand = cardHand('peek', st.view.cards, false);
           } else {
-            s.title = `${name(st.view.target)} is ${st.view.team === 'hen' ? 'a hen' : 'a fox'}`;
-            s.hero = { art: `team:${st.view.team}`, small: true, flip: true, key: `sniff:${st.round}` };
-            s.lines.push(st.view.team === 'hen' ? 'Nothing fishy. Tell the coop, or fib.' : 'They smell like fox (the Boss Fox smells the same). Tell the coop, or fib.');
+            // The result sits behind the hold, so the next cushion over can't read it.
+            s.title = `You sniffed ${name(st.view.target)}`;
+            s.lines.push('Hold the card to see their team. Then tell the coop, or fib.');
+            s.secret = {
+              ...s.secret,
+              title: `${name(st.view.target)} is ${st.view.team === 'hen' ? 'a hen' : 'a fox'}`,
+              hero: { art: `team:${st.view.team}` },
+              lines: [st.view.team === 'hen' ? 'Nothing fishy.' : 'They smell like fox (the Boss Fox smells the same).'],
+              cards: [],
+            };
           }
           s.actions = [{ key: 'done', label: 'Done', style: 'primary' }];
         } else {
@@ -792,7 +812,6 @@ export default {
         s.lines.push(cl.line);
         s.actions = [...(s.actions ?? []), ...cl.acts];
       }
-      if (noteCards.length) s.cards = noteCards;
       return s;
     }
 

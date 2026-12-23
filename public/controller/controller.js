@@ -457,6 +457,10 @@ function renderScreen(screen) {
   renderTimer(screen?.timer);
   const json = JSON.stringify(screen ? { ...screen, footer: undefined, timer: undefined } : null);
   currentScreen = screen;
+  if (peeking) {
+    if (screen?.secret) fillPeek();
+    else endPeek();
+  }
   // screen.mode: 'turn' floods the phone in your colour, 'wait' goes night blue (public/kit/kit.css)
   document.body.classList.toggle('k-turn', screen?.mode === 'turn');
   document.body.classList.toggle('k-wait', screen?.mode === 'wait');
@@ -499,6 +503,7 @@ function renderScreen(screen) {
     if (screen.tag.color) t.style.background = screen.tag.color;
     wrap.append(t);
   }
+  if (screen.secret) wrap.append(buildSecret(screen.secret, el, art));
   if (screen.swatch && art?.drawSwatch) {
     const w = Math.min(420, (body.clientWidth || 340) - 4);
     wrap.append(artCanvas(w, 104, (g) => art.drawSwatch(g, w, 104, screen.swatch.color, screen.swatch.label), 'art'));
@@ -532,25 +537,7 @@ function renderScreen(screen) {
   if (screen.tally) wrap.append(screen.tally.look === 'steppers' ? buildSteppers(screen.tally, parts) : buildTally(screen.tally, el, art));
   if (screen.tray) wrap.append(buildTray(screen.tray, parts));
 
-  if (screen.cards?.length) {
-    const cards = el('div', 'cards');
-    for (const c of screen.cards) {
-      const card = el('div', 'card');
-      if (c.color) card.style.borderLeftColor = c.color;
-      const body = el('div');
-      body.append(el('div', 't', c.label));
-      const strip = iconStrip(art, c.icons, 24);
-      if (strip) body.append(strip);
-      if (c.sub) body.append(el('div', 'd', c.sub));
-      if (art?.drawNamed && c.art) {
-        card.classList.add('withArt');
-        card.append(artCanvas(40, 40, (g) => art.drawNamed(g, c.art, 20, 20, 36, c.artColor)));
-      }
-      card.append(body);
-      cards.append(card);
-    }
-    wrap.append(cards);
-  }
+  if (screen.cards?.length) wrap.append(buildCards(screen.cards, el, art));
 
   if (screen.sketch) {
     const width = (body.clientWidth || 340) - 4;
@@ -717,6 +704,88 @@ function renderScreen(screen) {
   // The hand fan sits along the bottom edge, under everything else (even the footer), and stays
   // there while a long screen scrolls.
   if (screen.fan) $('screenFan').append(buildFan(screen.fan, parts));
+}
+
+// Read-only info tiles (screen.cards, and the notes inside a secret).
+function buildCards(list, el, art) {
+  const cards = el('div', 'cards');
+  for (const c of list) {
+    const card = el('div', 'card');
+    if (c.color) card.style.borderLeftColor = c.color;
+    const body = el('div');
+    body.append(el('div', 't', c.label));
+    const strip = iconStrip(art, c.icons, 24);
+    if (strip) body.append(strip);
+    if (c.sub) body.append(el('div', 'd', c.sub));
+    if (art?.drawNamed && c.art) {
+      card.classList.add('withArt');
+      card.append(artCanvas(40, 40, (g) => art.drawNamed(g, c.art, 20, 20, 36, c.artColor)));
+    }
+    card.append(body);
+    cards.append(card);
+  }
+  return cards;
+}
+
+// Hold to peek (screen.secret): a face-down card that looks the same on every phone. While a finger
+// (or the H key) holds it, a sheet over the whole screen shows what's inside (a role card, what you
+// know, private notes); letting go hides it again. Hidden-role games put everything private here, so
+// a glance at a neighbour's phone never gives a role away.
+let peeking = false;
+let peekShown = null;
+const mkEl = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+function fillPeek() {
+  const sheet = $('peek');
+  const secret = peeking ? currentScreen?.secret : null;
+  const art = secret ? artModule(currentScreen.art) : null;
+  const json = secret ? JSON.stringify(secret) + !!art : null; // redraw once the art has loaded
+  if (json === peekShown) return;
+  peekShown = json;
+  sheet.innerHTML = '';
+  sheet.hidden = !secret;
+  if (!secret) return;
+  const lines = secret.lines ?? [];
+  const cards = secret.cards ?? [];
+  if (secret.title) sheet.append(mkEl('h2', '', secret.title));
+  if (secret.hero && art?.drawHero) sheet.append(buildHero({ ...secret.hero, flip: false, small: lines.length + cards.length > 3 }, mkEl, art));
+  for (const line of lines) sheet.append(mkEl('p', '', line));
+  if (cards.length) sheet.append(buildCards(cards, mkEl, art));
+  sheet.append(mkEl('div', 'peekHint', 'Let go to hide it'));
+}
+function startPeek() {
+  if (peeking || !currentScreen?.secret) return;
+  peeking = true;
+  navigator.vibrate?.(20);
+  fillPeek();
+}
+function endPeek() {
+  if (!peeking) return;
+  peeking = false;
+  fillPeek();
+}
+for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, endPeek);
+document.addEventListener('visibilitychange', endPeek);
+
+function buildSecret(secret, el, art) {
+  const box = el('button', 'secret');
+  box.type = 'button';
+  box.setAttribute('aria-label', `${secret.label ?? 'Your secret'}: press and hold to peek`);
+  if (art?.drawHeroBack) box.append(artCanvas(48, 68, (g) => art.drawHeroBack(g, 24, 34, 44, 64), 'art back'));
+  const txt = el('div');
+  txt.append(el('div', 't', secret.hold ?? 'Hold to peek'));
+  txt.append(el('div', 'd', secret.label ?? 'Your secret card'));
+  box.append(txt);
+  box.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    startPeek();
+  });
+  box.addEventListener('contextmenu', (e) => e.preventDefault());
+  return box;
 }
 
 // A big illustrated card (see "hero" in server/games/index.js), e.g. a secret role. With `flip` it
@@ -1531,11 +1600,13 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     return dialNudge(nudge[0] || -nudge[1] * 5);
   }
+  if (e.code === 'KeyH' && currentScreen?.secret && phase?.controller?.type === 'screens') return void startPeek();
   if (e.repeat) return;
   keys.add(e.code);
   sendInput();
 });
 window.addEventListener('keyup', (e) => {
+  if (e.code === 'KeyH') endPeek();
   keys.delete(e.code);
   sendInput();
 });

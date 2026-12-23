@@ -8,7 +8,8 @@ function setup(n) {
   for (let i = 1; i <= n; i++) players.set(String(i), { id: String(i), name: `P${i}`, color: '#ff5a5f', connected: true });
   const g = wreckers.create({ players });
   const ids = [...players.keys()];
-  const role = (id) => g.playerView(id).screen.tag.label;
+  const LABEL = { keeper: 'Keeper', lookout: 'Lookout', wrecker: 'Wrecker', ringleader: 'Ringleader' };
+  const role = (id) => LABEL[g.playerView(id).screen.secret.hero.art.slice('role:'.length)]; // behind hold-to-peek
   for (const id of ids) g.onAction(id, { key: 'ready' });
   g.update(0.01);
   return { g, ids, role, snap: () => g.snapshot() };
