@@ -5,7 +5,8 @@
 // context and a centre + size (or a box), and leaves the context as it found it.
 
 export const TEAM_COLOR = { ember: '#8e2a3a', frost: '#2c5aa0' }; // deep garnet / sapphire, never a seat colour
-import { drawStone } from './cave.js';
+// Word cards keep their bright team tones (the v0.6.0 cards); halls and crests use the deep TEAM_COLOR.
+const CARD_COLOR = { ember: '#ff8a3d', frost: '#4cb8ff' };
 
 export const INK = '#2b2418';
 const OUT = '#140d0a';
@@ -658,7 +659,7 @@ export function drawTile(g, kind, x, y, w, h, o = {}) {
     }
     g.stroke();
     if (o.key) {
-      g.fillStyle = o.key === 'dust' ? 'rgba(120,110,90,.38)' : o.key === 'dragon' ? 'rgba(110,10,20,.82)' : rgba(TEAM_COLOR[o.key], 0.5);
+      g.fillStyle = o.key === 'dust' ? 'rgba(120,110,90,.38)' : o.key === 'dragon' ? 'rgba(110,10,20,.82)' : rgba(CARD_COLOR[o.key], 0.5);
       g.fillRect(-w / 2, -h / 2, w, h);
     }
     g.restore();
@@ -694,7 +695,7 @@ export function drawTile(g, kind, x, y, w, h, o = {}) {
       else drawGem(g, mx, my, m, o.key, 0);
     }
   } else if (kind === 'ember' || kind === 'frost') {
-    const c = TEAM_COLOR[kind];
+    const c = CARD_COLOR[kind];
     const vg = g.createRadialGradient(0, -h * 0.1, 4, 0, 0, w * 0.6);
     vg.addColorStop(0, shade(c, -0.15));
     vg.addColorStop(1, shade(c, -0.6));
@@ -929,9 +930,9 @@ export function drawNamed(g, name, x, y, s) {
  */
 export function drawCell(g, art, w, h, cell) {
   const [a, b] = String(art).split(':');
-  const i = Number(cell?.id ?? 0);
-  // The same carved stones as the TV (public/art/cave.js); the phone writes the word on top,
-  // so a turned-over stone shows its find small in the corner.
-  const tile = { i, word: '', owner: a === 'key' || a === 'hidden' ? null : a, revealed: a !== 'key' && a !== 'hidden' };
-  drawStone(g, 1, 1, w - 2, h - 9, tile, performance.now() / 1000, { key: a === 'key' ? b : null, compact: true });
+  const seed = Number(cell?.id ?? 0) + 1;
+  // Words sit in the middle on the phone, so turned-over cards keep their picture small.
+  if (a === 'key') drawTile(g, 'hidden', w / 2, h / 2, w - 2, h - 4, { key: b, seed });
+  else if (a === 'hidden') drawTile(g, 'hidden', w / 2, h / 2, w - 2, h - 4, { seed });
+  else drawTile(g, a, w / 2, h / 2, w - 2, h - 4, { seed, compact: true });
 }
