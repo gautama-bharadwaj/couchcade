@@ -226,6 +226,19 @@ async function main() {
   await stop(clash);
   await stop(main);
 
+  // Rooms on (online play): / is the landing page, but a link with a room code goes straight to the phone page.
+  const online = launch({ PORT: String(TEST_PORT), ROOMS: '1' });
+  try {
+    const op = await bannerPort(online);
+    const home = await get(op, '/');
+    ok(home.status === 200 && home.body.includes('/landing/landing.js'), 'rooms on: / is the landing page', `${home.status}`);
+    const join = await get(op, '/?room=BKTW');
+    ok(join.status === 200 && join.body.includes('/controller/controller.js'), 'rooms on: /?room= is the phone page', `${join.status}`);
+    ok((await get(op, '/landing/landing.js')).status === 200, 'GET /landing/landing.js');
+  } finally {
+    await stop(online);
+  }
+
   // No PORT and 3000 taken: it moves up to the next free port. DISABLE_LOG_API rides along.
   const release = await occupy(3000);
   const fallback = launch({ PORT: undefined, DISABLE_LOG_API: '1' });
