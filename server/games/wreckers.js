@@ -392,7 +392,7 @@ export default {
     const historyCards = () =>
       st.nights
         .filter((x) => x.result)
-        .map((x, i) => ({ art: x.result, label: `Night ${i + 1}: ${x.result === 'safe' ? 'safe' : `wrecked (${s(x.douses, 'douse')})`}`, sub: list(x.crew) }));
+        .map((x, i) => ({ art: x.result, label: `Night ${i + 1}: ${x.result === 'wreck' ? `wrecked (${s(x.douses, 'douse')})` : x.douses ? `safe (${s(x.douses, 'douse')}, it held)` : 'safe'}`, sub: list(x.crew) }));
 
     function screenFor(id) {
       if (!role.has(id)) return { title: 'Game in progress', lines: ['You can join the next game. Watch the TV!'] };
@@ -531,7 +531,7 @@ export default {
       return {
         title: rv.safe ? 'Safe in harbor!' : 'On the rocks!',
         tag,
-        lines: [rv.douses ? `${s(rv.douses, 'douse')} in the tower.` : 'Every lamp was lit.', `${s(ships(), 'ship')} safe, ${s(wrecks(), 'wreck')}.`],
+        lines: [!rv.douses ? 'Every lamp was lit.' : rv.safe ? `${s(rv.douses, 'douse')} in the tower, but it took ${night().needs} tonight.` : `${s(rv.douses, 'douse')} in the tower.`, `${s(ships(), 'ship')} safe, ${s(wrecks(), 'wreck')}.`],
         cards: historyCards(),
       };
     }
