@@ -1,15 +1,16 @@
 // TV sound: synthesized effects (Web Audio) and a narrator.
 // The narrator is a natural neural voice (Kokoro, see voice/) that the TV downloads once, in the background;
-// until it is ready, or if it can't run, the browser's own speech synthesis reads the lines.
+// the browser's own speech synthesis reads the lines only when it is off, can't run, or is still on its first download.
 // No audio files ship with Couchcade.
 //
 // Browsers only allow sound after a user gesture, so tv.js calls unlock() on the first key or click.
 // Games use this through their renderer's optional onSnapshot(prev, cur, audio) hook.
 //   audio.cue(name, arg)  the shared sound vocabulary (see CUES below); same meaning in every game
 //   audio.sfx.<name>(…)   older one-shot effects (see sfx below)
-//   audio.say(text, opts)  narrator line; opts { rate, pitch, interrupt, delay }
+//   audio.say(text, opts)  narrator line; opts { rate, pitch, interrupt, delay, wait (s it may be late, default 4) }
 //   audio.ambience('night' | null)
 //   audio.prepare(text, opts) make a line ahead of time (a player's name, the next rules step) so it plays at once
+//   audio.newScene()       the lobby or a game is starting: the narrator picks its voice for it (see narratorVoice)
 
 import * as kokoro from './voice/kokoro.js';
 
@@ -85,6 +86,7 @@ export function toggleNatural() {
   hush();
   if (naturalOn && unlocked && narratorOn) kokoro.start();
   if (!naturalOn) kokoro.stop();
+  newScene(); // a choice made by hand takes effect at once
   savePrefs();
   return naturalOn;
 }
@@ -398,13 +400,50 @@ function pickVoice() {
   synth.onvoiceschanged = choose;
 }
 
-// Lines play one after another, like the browser's speech queue. The natural voice makes each line in a
-// background worker; a line that isn't ready within LATE_MS of its turn is read by the system voice instead,
-// so the narrator never falls far behind the game (and the finished line is kept for next time).
-const LATE_MS = 2500;
-const lines = []; // waiting: { text, rate, pitch, pcm: Promise | null, group }
-let speaking = null; // { source?, gen }
+// One voice per game: which voice reads the lines is picked when the lobby or a game starts and kept until the
+// next one, so the narrator never switches voices mid-game. The natural voice is used whenever it can be:
+// when it's ready, and while it loads from the browser's cache (a few seconds; lines wait for it). The system
+// voice reads only when the natural voice is off, can't run, or is still on its first download.
+// Lines play one after another, like the browser's speech queue. When a natural line's turn comes and it
+// still isn't made, it may wait `wait` seconds (counted from when it was said, its turn came, or the voice
+// finished loading, whichever is last); after that it is skipped, so the narrator doesn't describe a move
+// long after it happened. It is never read by the other voice instead.
+const WAIT_S = 4;
+const lines = []; // waiting: { text, rate, pitch, pcm: Promise | null, at (when it should start), wait (ms) }
+let readyAt = 0; // when the natural voice finished loading
+let speaking = null; // { source?, gen, wake? }
 let gen = 0; // bumped by hush(), so lines made before it are dropped
+let sceneVoice = null; // 'natural' | 'system' for this game; null: pick at the next line
+let sceneSpoke = false; // the natural voice has read a line in this game
+
+function voiceNow() {
+  if (!naturalOn) return 'system';
+  const { state, downloading } = kokoro.status();
+  if (state === 'ready' || (state === 'loading' && !downloading)) return 'natural';
+  return 'system';
+}
+
+/** A new game (or the lobby) is starting: pick its narrator voice at the next line. */
+export function newScene() {
+  sceneVoice = null;
+  sceneSpoke = false;
+}
+
+/** The voice reading this game: 'natural' or 'system'. */
+export const narratorVoice = () => (sceneVoice ??= voiceNow());
+
+// The natural voice can still drop out mid-game: if it fails, or turns out to need its first download
+// before it has said anything, the rest of the game is read by the system voice.
+kokoro.onStatus(({ state, downloading }) => {
+  if (state === 'ready' && !readyAt) readyAt = performance.now();
+  if (state !== 'ready' && state !== 'loading') readyAt = 0;
+  if (sceneVoice !== 'natural') return;
+  if (state === 'failed' || state === 'off' || (downloading && !sceneSpoke)) {
+    sceneVoice = 'system';
+    for (const l of lines) l.pcm = null;
+    speaking?.wake?.();
+  }
+});
 
 const speedFor = (rate) => Math.min(1.4, Math.max(0.7, rate / 0.95)); // the system voice's 0.95 is Kokoro's 1
 const clean = (text) => text.replace(/ \(bot\)/g, ''); // "Ada (bot)" is read as "Ada"
@@ -428,18 +467,21 @@ function sentences(text) {
   return out;
 }
 
-/** Speak a line. interrupt: cut off whatever is being said. delay: seconds before speaking. */
-export function say(text, { rate = 0.95, pitch = 0.9, interrupt = false, delay = 0 } = {}) {
+/**
+ * Speak a line. interrupt: cut off whatever is being said. delay: seconds before speaking.
+ * wait: how many seconds late the natural voice may be before the line is skipped.
+ */
+export function say(text, { rate = 0.95, pitch = 0.9, interrupt = false, delay = 0, wait = WAIT_S } = {}) {
   if (!unlocked || muted || !narratorOn) return;
   text = clean(String(text));
-  const natural = naturalOn && kokoro.isReady();
+  const natural = narratorVoice() === 'natural';
   if (!natural && !window.speechSynthesis) return;
   // Start making the line now, so the delay counts toward the time it takes.
-  const group = {}; // once one sentence falls back to the system voice, the rest of the line follows it
-  const parts = natural ? sentences(text).map((t) => ({ text: t, rate, pitch, group, pcm: kokoro.make(t, { speed: speedFor(rate) }) })) : [{ text, rate, pitch, pcm: null }];
-  const at = gen;
+  const at = performance.now() + delay * 1000;
+  const parts = natural ? sentences(text).map((t) => ({ text: t, rate, pitch, at, wait: wait * 1000, pcm: kokoro.make(t, { speed: speedFor(rate) }) })) : [{ text, rate, pitch, pcm: null }];
+  const g = gen;
   const go = () => {
-    if (muted || !narratorOn || at !== gen) return;
+    if (muted || !narratorOn || g !== gen) return;
     if (interrupt) hush();
     lines.push(...parts);
     next();
@@ -469,10 +511,27 @@ async function next() {
     speaking = null;
     next();
   };
-  const pcm = line.pcm && !line.group?.system && (await Promise.race([line.pcm, new Promise((r) => setTimeout(r, LATE_MS, null))]));
-  if (speaking !== me) return; // hushed while it was being made
-  if (!pcm && line.group) line.group.system = true;
+  let pcm = null;
+  if (line.pcm) {
+    // Wait for the natural voice (it stays the voice); give up only once the line is too late to be useful.
+    const turn = performance.now();
+    const stale = Symbol('stale');
+    let timer = 0;
+    const overdue = new Promise((r) => {
+      timer = setInterval(() => {
+        if (kokoro.isReady() && performance.now() > Math.max(line.at, turn, readyAt) + line.wait) r(stale);
+      }, 100);
+    });
+    pcm = await Promise.race([line.pcm, new Promise((r) => (me.wake = () => r(null))), overdue]);
+    clearInterval(timer);
+    if (speaking !== me) return; // hushed while it was being made
+    if (pcm === stale || (!pcm && sceneVoice === 'natural')) {
+      console.warn('Narrator skipped a line it could not make in time:', line.text);
+      return done();
+    }
+  }
   if (pcm && ctx && !muted) {
+    sceneSpoke = true;
     const buf = ctx.createBuffer(1, pcm.length, kokoro.SAMPLE_RATE);
     buf.copyToChannel(pcm, 0);
     const src = ctx.createBufferSource();
@@ -508,4 +567,4 @@ export function hush() {
 /** Pick a random line from a list. */
 export const pick = (lines) => lines[Math.floor(Math.random() * lines.length)];
 
-export default { unlock, isUnlocked, isMuted, narratorEnabled, toggleMute, toggleNarrator, toggleNatural, naturalVoice, onNaturalVoice, sfx, cue, ambience, say, prepare, hush, pick };
+export default { unlock, isUnlocked, isMuted, narratorEnabled, toggleMute, toggleNarrator, toggleNatural, naturalVoice, onNaturalVoice, narratorVoice, newScene, sfx, cue, ambience, say, prepare, hush, pick };

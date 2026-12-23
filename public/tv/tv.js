@@ -225,7 +225,7 @@ function onIntro(msg) {
   intro = { step: msg.intro.step, id: msg.intro.id, at: now - shown, until: now + msg.intro.msLeft };
   const step = msg.rules?.[msg.intro.step];
   if (isNew && step && msg.rulesVoice !== false) {
-    audio.say(step.text, { interrupt: true, rate: 1, delay: 0.25 });
+    audio.say(step.text, { interrupt: true, rate: 1, delay: 0.25, wait: 10 }); // late is better than silent here
     for (const s of msg.rules.slice(msg.intro.step + 1)) audio.prepare(s.text, { rate: 1 }); // the next steps, in order
   }
 }
@@ -408,6 +408,8 @@ function onSnapshot(msg, prevData) {
 }
 
 function phaseSounds(prevPhase, msg) {
+  // The narrator keeps one voice through a game; a new game (or the lobby) may pick again.
+  if (msg.phase !== prevPhase && msg.phase !== 'results') audio.newScene();
   if (msg.phase !== 'playing') audio.ambience(null);
   if (msg.phase === 'playing' && prevPhase !== 'playing') audio.sfx.whoosh();
   if (msg.phase === 'results' && prevPhase !== 'results' && msg.results) {
@@ -426,7 +428,9 @@ function unlockSound() {
 let voiceShown = '';
 audio.onNaturalVoice(({ state }) => {
   if (state === voiceShown) return;
-  if (state === 'ready' && voiceShown === 'loading') showToast('Natural narrator voice ready · V to switch');
+  if (state === 'ready' && voiceShown === 'loading') {
+    showToast(audio.narratorVoice() === 'natural' ? 'Natural narrator voice ready · V to switch' : 'Natural narrator voice ready · it takes over next game');
+  }
   if (state === 'loading' && phase) prepareLines(phase);
   voiceShown = state;
 });

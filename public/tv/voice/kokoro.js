@@ -7,13 +7,14 @@ let worker = null;
 let state = 'off'; // off | loading | ready | failed
 let backend = '';
 let progress = 0; // 0..1 while the model downloads
+let downloading = false; // the model isn't in the browser's cache, so loading takes a while
 const jobs = new Map(); // id -> { resolve }
 const kept = new Map(); // key -> Promise<Float32Array | null>, oldest first
 const pending = new Map(); // key -> job id, while the worker hasn't made it yet
 let nextId = 1;
 const listeners = new Set();
 
-export const status = () => ({ state, backend, progress });
+export const status = () => ({ state, backend, progress, downloading });
 export const isReady = () => state === 'ready';
 export function onStatus(fn) {
   listeners.add(fn);
@@ -34,12 +35,16 @@ export function start() {
   }
   worker.onmessage = (e) => {
     const m = e.data;
-    if (m.t === 'progress') {
+    if (m.t === 'source') {
+      downloading = !m.cached;
+      for (const fn of listeners) fn(status());
+    } else if (m.t === 'progress') {
       progress = m.loaded / m.total;
       for (const fn of listeners) fn(status());
     } else if (m.t === 'ready') {
       backend = m.backend;
       progress = 1;
+      downloading = false;
       setState('ready');
     } else if (m.t === 'failed') {
       console.warn('Natural voice unavailable, using the system voice:', m.error);
@@ -66,6 +71,7 @@ export function stop(to = 'off') {
   jobs.clear();
   kept.clear();
   pending.clear();
+  downloading = false;
   setState(to);
 }
 
