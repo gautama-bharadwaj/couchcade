@@ -37,6 +37,8 @@ const POINTS = [4, 3, 2, 1];
 const pointsFor = (d) => POINTS[d] ?? 0;
 const CALLED_IT = 1;
 
+import { phoneMode } from './phone-mode.js';
+
 const T = { pick: 20, clue: 50, guess1: 35, guess2: 30, reveal: 10 };
 
 // Basic color words (and -ish / -y forms) can't be clues.
@@ -388,12 +390,13 @@ export default {
           firsts: st.phase === 'guess2' || st.phase === 'reveal' ? [...st.first].map(([g, cell]) => ({ id: g, cell })) : [],
           locked: [...st.locked],
           reveal: st.reveal,
-          players: roster.map((id) => ({ id, name: name(id), color: players.get(id)?.color ?? '#888', connected: connected(id), score: score.get(id) })),
+          players: roster.map((id) => ({ id, name: name(id), color: players.get(id)?.color ?? '#888', seat: players.get(id)?.colorIndex, bot: isBot(id), connected: connected(id), score: score.get(id) })),
         };
       },
 
       playerView(id) {
-        return { screen: { art: 'tint', ...screenFor(id) } }; // drawn pins, paint chips (public/art/tint.js)
+        const screen = screenFor(id);
+        return { screen: { art: 'tint', ...screen, mode: st.over ? undefined : phoneMode(screen) } }; // drawn pins, paint chips (public/art/tint.js)
       },
 
       waitingOn: () => (!st.over && ['pick', 'clue1', 'clue2'].includes(st.phase) ? [st.teller] : []),

@@ -1,21 +1,27 @@
-// Tint & Tell TV: a painter's studio. The color wheel sits in a turned-wood rim on the left, with a
-// closed paint tin in the middle and everyone's push pins on it; the clues are paper notes taped to
-// the panel on the right, above the scores. All the drawn pieces are in public/art/tint.js.
+// Tint & Tell TV: a paint-mixing bench under a daylight lamp, neutral grey so the swatches read true.
+// The color wheel sits in the middle in a cream rim, with a closed paint tin in its hub and everyone's
+// push pins on it (pin heads carry the seat mark). The Teller's card is top left, the clues are paper
+// notes taped top right, and the players sit in two docks either side of the wheel (5 + 5, fits 10).
+// The wheel's pieces are in public/art/tint.js.
 //
-// Things that happen get a little show: a ribbon names each new Teller, clues slap onto the panel,
+// Things that happen get a little show: the Teller's turn wave, clues slap onto the bench,
 // pins drop in and bounce. At the reveal the tin rattles through a drumroll, the lid pops off and the
 // secret color splashes out, the scoring zone ripples out around it, and the points fly from each
 // pin to its owner's row. The wheel's swatches are always drawn in their exact colors.
 
 import { text } from './util.js';
 import { drawBlob, drawBrush, drawCheck, drawChip, drawPalette, drawSplat, drawTube, rng, wheelMiddle, wheelPin, wheelRim } from '../../art/tint.js';
+import { CREAM, INK, canvasFont } from '../../kit/palette.js';
+import { drawPawn, drawBadge } from '../../kit/pawn.js';
+import { label, slab, ringArc, turnWave } from '../../kit/fx.js';
+import { seated } from './look.js';
 
-const CX = 540;
-const CY = 468;
-const R = 350;
+const CX = 800;
+const CY = 482;
+const R = 330;
 const R0 = R * 0.22;
 const REVEAL_DELAY = 1300; // ms of drumroll before the answer shows
-const PANEL = { x: 1000, y: 40, w: 550, h: 820 };
+const DOCK = { l: 60, r: 1270, w: 270, h: 62, gap: 12 };
 const SERIF = 'Georgia, "Times New Roman", serif';
 const GOLD = '#ffd27a';
 const PIN = 28;
@@ -97,12 +103,12 @@ export default {
       else if (s.left !== bannerTurn.left) {
         bannerTurn = { turn: s.turn, left: null };
         const p = s.players.find((x) => x.id === s.teller);
-        banner = { text: `${p?.name ?? 'Someone'} is the Teller`, color: p?.color ?? '#fff', at: now };
+        banner = p && !p.bot ? { p: seated(p), at: now / 1000 } : null;
       }
     }
     ctx.drawImage(background(W, H), 0, 0, W, H);
 
-    const byId = new Map(s.players.map((p) => [p.id, p]));
+    const byId = new Map(s.players.map((p) => [p.id, seated(p)]));
     const teller = byId.get(s.teller);
     const geo = geometry(s, CX, CY, R, R0);
     if (s.phase === 'reveal' && s.seq !== revealSeq) {
@@ -119,7 +125,7 @@ export default {
     while (clueAt.length < s.clues.length) clueAt.push(now);
 
     // ---- The wheel ----
-    wheelRim(ctx, CX, CY, R + 2);
+    creamRim(ctx, CX, CY, R + 2);
     if (!wheelCache || wheelCache.key !== s.colors.join()) wheelCache = buildWheel(s);
     ctx.drawImage(wheelCache.canvas, CX - R - 4, CY - R - 4);
 
@@ -194,7 +200,7 @@ export default {
         pinPos.set(id, [x, y]);
         const p = byId.get(id);
         ctx.globalAlpha = clamp01(q * 3);
-        wheelPin(ctx, x, y - (1 - bounce(q)) * 70, PIN, p?.color ?? '#888', (p?.name ?? '?').charAt(0).toUpperCase());
+        pushPin(ctx, x, y - (1 - bounce(q)) * 70, p);
         ctx.globalAlpha = 1;
       });
     }
@@ -205,13 +211,11 @@ export default {
 
     // Points pop over each pin, then fly to the scoreboard.
     // During the reveal the rows keep their order from before the points, so nothing jumps mid-flight.
-    const before = new Map((s.reveal?.rows ?? []).map((r) => [r.id, r.pts + r.bonus]));
-    if (s.reveal) before.set(s.teller, s.reveal.tellerPts);
-    const order = (p) => p.score - (s.phase === 'reveal' ? (before.get(p.id) ?? 0) : 0);
-    const rowsSorted = [...s.players].sort((a, b) => order(b) - order(a));
-    // Row centres run from 520 down to 760, clear of the scoring chips under the board.
-    const rowH = Math.min(48, 240 / Math.max(1, rowsSorted.length - 1));
-    const rowYOf = (id) => 520 + rowsSorted.findIndex((p) => p.id === id) * rowH;
+    // The docks keep the players in seat order, so nothing jumps while points fly.
+    const rowsSorted = s.players;
+    const rowH = 0;
+    const scoreAt = (id) => dockScoreXY(s.players.length, s.players.findIndex((p) => p.id === id));
+    const rowYOf = (id) => scoreAt(id)[1];
     const flying = new Map(); // id -> landed (for the row flash)
     if (revealed) {
       for (const r of s.reveal.rows) {
@@ -225,8 +229,7 @@ export default {
         if (pop <= 0) continue;
         const sx = pos[0] - 10;
         const sy = pos[1] - 54;
-        const ex = PANEL.x + PANEL.w - 110;
-        const ey = rowYOf(r.id);
+        const [ex, ey] = scoreAt(r.id);
         const e = ease(q);
         const x = sx + (ex - sx) * e;
         const y = sy + (ey - sy) * e - Math.sin(q * Math.PI) * 80;
@@ -239,8 +242,8 @@ export default {
         const q = clamp01((rt - 1.9) / 0.7);
         if (q < 1 && rt > 0.6) {
           const e = ease(q);
-          const ey = rowYOf(s.teller);
-          pointsBadge(ctx, CX + (PANEL.x + PANEL.w - 110 - CX) * e, CY - 40 + (ey - CY + 40) * e - Math.sin(q * Math.PI) * 120, `+${s.reveal.tellerPts}`, teller?.color ?? '#fff', 0.9);
+          const [ex, ey] = scoreAt(s.teller);
+          pointsBadge(ctx, CX + (ex - CX) * e, CY - 40 + (ey - CY + 40) * e - Math.sin(q * Math.PI) * 120, `+${s.reveal.tellerPts}`, teller?.color ?? '#fff', 0.9);
         }
         flying.set(s.teller, q >= 1 ? rt - 2.6 : -1);
       }
@@ -249,120 +252,152 @@ export default {
     // ---- Panel ----
     drawPanel(ctx, s, now, { byId, teller, revealed, rt, rowsSorted, rowH, flying, sinceReveal });
 
-    // ---- New Teller ribbon ----
-    if (banner) {
-      const t = (now - banner.at) / 1000;
-      if (t > 2.6) banner = null;
-      else ribbon(ctx, banner, t);
-    }
+    // ---- New Teller: the turn wave in their colour ----
+    if (banner && !turnWave(ctx, W, H, now / 1000, banner.at, banner.p, { title: `${banner.p.name} is the Teller`, sub: 'Picking a secret colour', drawPawn })) banner = null;
   },
 };
 
 // ---- Panel ---------------------------------------------------------------------------------------
 
-function drawPanel(ctx, s, now, { byId, teller, revealed, rt, rowsSorted, rowH, flying, sinceReveal }) {
-  const { x: X0, y: Y0, w: PW, h: PH } = PANEL;
-  const X = X0 + 30;
-  const XR = X0 + PW - 30;
-  ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,.35)';
-  ctx.beginPath();
-  ctx.roundRect(X0 + 6, Y0 + 10, PW, PH, 26);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(22,18,24,.94)';
-  ctx.beginPath();
-  ctx.roundRect(X0, Y0, PW, PH, 26);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,210,122,.18)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.restore();
+function dockPos(n, i) {
+  const left = Math.ceil(n / 2);
+  const side = i < left ? 0 : 1;
+  const k = side ? i - left : i;
+  const m = side ? n - left : left;
+  const top = CY - (m * (DOCK.h + DOCK.gap) - DOCK.gap) / 2 + 40;
+  return [side ? DOCK.r : DOCK.l, top + k * (DOCK.h + DOCK.gap), side];
+}
+function dockScoreXY(n, i) {
+  const [x, y, side] = dockPos(n, Math.max(0, i));
+  return [side ? x + 34 : x + DOCK.w - 34, y + DOCK.h / 2];
+}
 
-  serif(ctx, 'TINT & TELL', X, Y0 + 62, 38, GOLD);
-  text(ctx, `Turn ${s.turn} of ${s.turns}`, XR, Y0 + 58, { size: 22, weight: 700, align: 'right', color: '#a69ba8' });
-
+function drawPanel(ctx, s, now, { byId, teller, revealed, rt, flying }) {
+  const T = now / 1000;
+  // ---- The Teller's card, top left ----
   if (teller) {
-    drawBrush(ctx, X + 20, Y0 + 112, 34, -0.7, teller.color);
-    text(ctx, `${teller.name} is the Teller`, X + 50, Y0 + 116, { size: 28, weight: 800, align: 'left', color: teller.color });
+    const x = 60, y = 46, w = 450, h = 108;
+    slab(ctx, x, y, w, h, 24, teller.color, { lip: 7 });
+    drawPawn(ctx, x + 52, y + h - 14, 72, teller, { t: T, pose: s.phase === 'reveal' && revealed ? 'cheer' : 'idle', shadow: false });
+    label(ctx, teller.name, x + 104, y + 38, { size: 40, font: 'display', color: INK, align: 'left', maxW: w - 210 });
+    label(ctx, `is the Teller · Turn ${s.turn} of ${s.turns}`, x + 106, y + 78, { size: 22, color: INK, align: 'left', maxW: w - 210 });
+    if (s.phase !== 'reveal') {
+      const left = s.left;
+      const cx = x + w - 54, cy = y + h / 2;
+      ctx.fillStyle = left <= 5 ? INK : 'rgba(29,16,32,.14)';
+      ctx.beginPath(); ctx.arc(cx, cy, 38, 0, Math.PI * 2); ctx.fill();
+      ringArc(ctx, cx, cy, 32, clamp01(left / seqTotal.left), left <= 5 ? CREAM : INK, { lw: 6, track: 'rgba(29,16,32,.15)' });
+      label(ctx, String(left), cx, cy + 2, { size: 30, font: 'display', color: left <= 5 ? CREAM : INK });
+    } else if (revealed && rt > 2.4 && s.reveal) {
+      const best = [...s.reveal.rows].filter((r) => r.cell != null).sort((a, b) => a.steps - b.steps)[0];
+      if (best && best.steps === 0) label(ctx, `Bullseye! ${byId.get(best.id)?.name ?? ''}`, x + w - 20, y + h + 26, { size: 26, font: 'display', color: CREAM, stroke: INK, lw: 6, align: 'right' });
+    }
   }
 
-  // Clues: paper notes, taped on. The latest is the big one.
-  const clueTop = Y0 + 150;
-  if (!s.clues.length) {
-    const wait = s.phase === 'pick' ? 'Choosing a secret color' : 'Thinking of one word';
-    dashedNote(ctx, X, clueTop, PW - 60, 92, wait + '.'.repeat(Math.floor(now / 400) % 4));
-  }
-  let y = clueTop;
-  s.clues.forEach((c, i) => {
-    const latest = i === s.clues.length - 1;
-    const h = latest ? 116 : 76;
-    const age = (now - (clueAt[i] ?? 0)) / 1000;
-    note(ctx, X, y, PW - 60, h, `“${cap(c)}”`, latest ? 58 : 36, i === 0 ? -0.018 : 0.012, age, i === 0 ? 'One word' : 'Two words', teller?.color);
-    y += h + 18;
+  // ---- Clue notes, top right ----
+  const nx = 1150, nw = 390;
+  const slots = [['One-word clue', 'one word'], ['Two-word clue', 'two words']];
+  slots.forEach(([empty, cap2], i) => {
+    const y = 46 + i * 78;
+    const c = s.clues[i];
+    if (c) note(ctx, nx, y, nw, 64, cap(c), 36, i === 0 ? -0.015 : 0.01, (now - (clueAt[i] ?? 0)) / 1000, cap2);
+    else {
+      const typing = (i === 0 && s.phase === 'clue1') || (i === 1 && s.phase === 'clue2');
+      ctx.save();
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = 'rgba(255,246,234,.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(nx, y, nw, 64, 10); ctx.stroke();
+      ctx.restore();
+      label(ctx, typing ? `${teller?.name ?? 'The Teller'} is thinking${'.'.repeat(Math.floor(now / 400) % 4)}` : empty, nx + 22, y + 33, { size: 22, color: 'rgba(255,246,234,.7)', align: 'left', maxW: nw - 40 });
+    }
   });
-  if (s.phase === 'clue2') dashedNote(ctx, X, y, PW - 60, 76, 'Two words coming' + '.'.repeat(Math.floor(now / 400) % 4));
-
-  // Status + timer ring.
+  // what to do now, under the notes
   const status = {
-    pick: '',
+    pick: 'The Teller picks a secret colour',
     clue1: '',
-    guess1: 'Tap your phone to place a pin',
+    guess1: 'Place your pin on your phone',
     clue2: '',
     guess2: 'Move your pin, or keep it for +1',
-    reveal: revealed ? (s.reveal.rows.some((r) => r.steps === 0) ? 'Bullseye!' : 'Here it is!') : 'And the color is…',
+    reveal: revealed ? (s.reveal.rows.some((r) => r.steps === 0) ? 'Bullseye!' : 'Here it is!') : 'And the colour is…',
   }[s.phase];
-  text(ctx, status, X, 472, { size: 26, weight: 800, align: 'left', color: '#ffc93c' });
-  if (s.phase !== 'reveal') timerRing(ctx, XR - 26, 462, 24, s.left, seqTotal.left);
+  if (status) label(ctx, status, nx + nw, 216, { size: 24, color: CREAM, align: 'right', weight: 700 });
 
-  // Scoreboard, best first. During a guess, a tick shows who's locked in.
+  // ---- The docks: everyone, in seat order ----
   const locked = new Set(s.locked);
+  const firsts = new Map(s.firsts.map((f) => [f.id, f.cell]));
+  const pins = new Map(s.pins.map((p) => [p.id, p.cell]));
   const gained = new Map((s.reveal?.rows ?? []).map((r) => [r.id, r.pts + r.bonus]));
+  const rowOf = new Map((s.reveal?.rows ?? []).map((r) => [r.id, r]));
   if (s.reveal) gained.set(s.teller, s.reveal.tellerPts);
-  ctx.strokeStyle = 'rgba(255,255,255,.08)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(X, 496);
-  ctx.lineTo(XR, 496);
-  ctx.stroke();
-  rowsSorted.forEach((p, i) => {
-    const ry = 520 + i * rowH;
-    ctx.globalAlpha = p.connected ? 1 : 0.5;
+  const n = s.players.length;
+  s.players.forEach((p0, i) => {
+    const p = byId.get(p0.id);
+    const [x, y, side] = dockPos(n, i);
+    const isTeller = p.id === s.teller;
     const land = flying.get(p.id) ?? -1;
-    if (p.id === s.teller || land >= 0) {
-      const flash = land >= 0 && land < 0.6 ? 1 - land / 0.6 : 0;
-      ctx.fillStyle = flash ? `rgba(255,210,122,${0.08 + flash * 0.3})` : 'rgba(255,255,255,.06)';
-      ctx.beginPath();
-      ctx.roundRect(X - 12, ry - rowH / 2 + 2, PW - 36, rowH - 4, 10);
-      ctx.fill();
+    ctx.save();
+    ctx.globalAlpha = p.connected ? 1 : 0.5;
+    const flash = land >= 0 && land < 0.6 ? 1 - land / 0.6 : 0;
+    if (isTeller) slab(ctx, x, y, DOCK.w, DOCK.h, 18, p.color, { lip: 4 });
+    else {
+      ctx.fillStyle = flash ? `rgba(201,143,28,${0.4 + flash * 0.4})` : 'rgba(26,22,24,.82)';
+      ctx.beginPath(); ctx.roundRect(x, y, DOCK.w, DOCK.h, 18); ctx.fill();
     }
-    const r = Math.min(16, rowH * 0.36);
-    drawBlob(ctx, X + 14, ry, r, p.color, p.name.charAt(0).toUpperCase(), i * 13 + 5);
-    ctx.font = `700 ${Math.min(26, rowH * 0.6)}px system-ui, sans-serif`;
-    text(ctx, fit(ctx, p.name, 250), X + 40, ry + 9, { size: Math.min(26, rowH * 0.6), weight: 700, align: 'left' });
-    let note = '';
-    if (p.id === s.teller) note = revealed && rt > 2.6 ? `Teller +${s.reveal.tellerPts}` : 'Teller';
-    else if ((s.phase === 'guess1' || s.phase === 'guess2') && locked.has(p.id)) drawCheck(ctx, X + 330, ry, Math.min(24, rowH * 0.6));
-    else if (revealed && land >= 0 && gained.get(p.id)) note = `+${gained.get(p.id)}`;
-    text(ctx, note, X + 318, ry + 8, { size: 20, weight: 800, align: 'left', color: note.startsWith('+') ? GOLD : '#a69ba8' });
-    // The score ticks up when the points land.
+    const ink = isTeller ? INK : CREAM;
+    const bx = side ? x + DOCK.w - 34 : x + 34;
+    const sx = side ? x + 34 : x + DOCK.w - 34;
+    drawBadge(ctx, bx, y + DOCK.h / 2, 44, p, {});
+    const tx = side ? x + DOCK.w - 66 : x + 66;
+    const al = side ? 'right' : 'left';
+    label(ctx, p.name, tx, y + 22, { size: 22, color: ink, align: al, maxW: DOCK.w - 140, weight: 700 });
+    let word = 'waiting';
+    const g1 = s.phase === 'guess1', g2 = s.phase === 'guess2';
+    if (isTeller) word = revealed && rt > 2.6 ? `Teller +${s.reveal.tellerPts}` : 'Teller';
+    else if (g1 || g2) word = locked.has(p.id) ? (g2 && firsts.has(p.id) ? (firsts.get(p.id) === pins.get(p.id) ? 'kept' : 'moved') : 'locked in') : 'thinking';
+    else if (revealed && land >= 0 && gained.get(p.id)) word = `+${gained.get(p.id)}${rowOf.get(p.id)?.bonus ? ' · called it' : ''}`;
+    else if (s.phase === 'reveal' && rowOf.get(p.id)?.cell == null) word = 'no pin';
+    else if (s.phase === 'reveal') word = rowOf.get(p.id) ? `${rowOf.get(p.id).steps} away` : '';
+    label(ctx, p.connected === false ? 'away' : word, tx, y + 44, { size: 17, color: ink, align: al, alpha: 0.8, weight: 700, maxW: DOCK.w - 140 });
+    // score in a cream disc; it ticks up when the points land
     const shown = revealed && land < 0 && gained.get(p.id) ? p.score - gained.get(p.id) : p.score;
     const bump = land >= 0 && land < 0.3 ? 1 + 0.35 * Math.sin((land / 0.3) * Math.PI) : 1;
-    serif(ctx, String(shown), XR, ry + 12 * bump, Math.min(34, rowH * 0.8) * bump, GOLD, 'right');
-    ctx.globalAlpha = 1;
+    ctx.fillStyle = isTeller ? INK : CREAM;
+    ctx.beginPath(); ctx.arc(sx, y + DOCK.h / 2, 21 * bump, 0, Math.PI * 2); ctx.fill();
+    label(ctx, String(shown), sx, y + DOCK.h / 2 + 2, { size: 24 * bump, font: 'display', color: isTeller ? CREAM : INK });
+    ctx.restore();
   });
 
-  // How scoring works, under the board: little chips fading out with distance.
-  const ly = Y0 + PH - 72;
-  ['#fff', 'rgba(255,255,255,.7)', 'rgba(255,255,255,.45)', 'rgba(255,255,255,.25)'].forEach((c, i) => {
-    const cx = X + 12 + i * 124;
-    ctx.fillStyle = c;
-    ctx.beginPath();
-    ctx.roundRect(cx - 10, ly - 12, 20, 20, 4);
-    ctx.fill();
-    text(ctx, `${i} away = ${4 - i}`, cx + 16, ly + 4, { size: 16, weight: 700, align: 'left', color: '#8f8494' });
-  });
-  text(ctx, 'The Teller scores the best guess', X, ly + 30, { size: 16, weight: 600, align: 'left', color: '#6f6574' });
-  void sinceReveal;
+  // How scoring works, small, bottom right.
+  label(ctx, 'Bullseye 4 · 1 step 3 · 2 steps 2 · 3 steps 1 · Teller scores the best guess', CX, 876, { size: 17, color: 'rgba(255,246,234,.6)', align: 'center', weight: 700 });
+}
+
+/** A push pin: a needle into the swatch and a head in the player's colour with their seat mark. */
+function pushPin(ctx, x, y, p) {
+  if (!p) return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  ctx.beginPath(); ctx.ellipse(x + 3, y + 2, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#d9d4cc'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 6, y - 16); ctx.stroke();
+  ctx.restore();
+  drawBadge(ctx, x - 9, y - 26, PIN, p, {});
+}
+
+/** The wheel's cream rim, sitting on the bench. */
+function creamRim(ctx, cx, cy, R) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  ctx.beginPath(); ctx.arc(cx + 6, cy + 14, R + 26, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#b7a78c';
+  ctx.beginPath(); ctx.arc(cx, cy + 6, R + 26, 0, Math.PI * 2); ctx.fill();
+  const g = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+  g.addColorStop(0, '#fff6ea'); g.addColorStop(1, '#e6d8c0');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx, cy, R + 26, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(29,16,32,.18)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, R + 8, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
 }
 
 /** A paper note taped to the panel; it slaps down when it first appears. */
@@ -397,17 +432,17 @@ function note(ctx, x, y, w, h, str, size, tilt, age, caption, color) {
   ctx.rotate(-0.06);
   ctx.fillRect(-46, -h / 2 - 11, 92, 22);
   ctx.rotate(0.06);
-  ctx.font = `italic 900 ${size}px ${SERIF}`;
-  const fitSize = Math.min(size, (size * (w - 70)) / Math.max(1, ctx.measureText(str).width));
-  ctx.font = `italic 900 ${fitSize}px ${SERIF}`;
-  ctx.fillStyle = '#2a1f16';
+  ctx.font = canvasFont('display', size);
+  const fitSize = Math.min(size, (size * (w - 130)) / Math.max(1, ctx.measureText(str).width));
+  ctx.font = canvasFont('display', fitSize);
+  ctx.fillStyle = INK;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(str, -w / 2 + 36, 4);
-  ctx.font = '700 14px system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(42,31,22,.5)';
+  ctx.fillText(str, -w / 2 + 22, 3);
+  ctx.font = canvasFont('text', 16, 700);
+  ctx.fillStyle = 'rgba(29,16,32,.55)';
   ctx.textAlign = 'right';
-  ctx.fillText(caption.toUpperCase(), w / 2 - 12, -h / 2 + 16);
+  ctx.fillText(caption, w / 2 - 14, 4);
   ctx.restore();
 }
 
@@ -547,43 +582,33 @@ function background(W, H) {
   c.width = W;
   c.height = H;
   const g = c.getContext('2d');
-  const bg = g.createRadialGradient(CX, CY, 200, CX, CY, 1100);
-  bg.addColorStop(0, '#2a2330');
-  bg.addColorStop(1, '#120f15');
+  // a warm grey bench: planks with seams and grain, lit from above (no hue competes with the wheel)
+  const bg = g.createRadialGradient(CX, CY - 120, 120, CX, CY, 1050);
+  bg.addColorStop(0, '#6a625d');
+  bg.addColorStop(1, '#2f2a28');
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
-  // canvas weave
-  g.strokeStyle = 'rgba(255,255,255,.018)';
-  g.lineWidth = 1;
-  for (let i = 0; i < W; i += 4) {
-    g.beginPath();
-    g.moveTo(i, 0);
-    g.lineTo(i, H);
-    g.stroke();
-  }
-  for (let i = 0; i < H; i += 4) {
-    g.beginPath();
-    g.moveTo(0, i);
-    g.lineTo(W, i);
-    g.stroke();
-  }
-  // old splats, faint
   const rand = rng(42);
-  const pal = ['#ff5a5f', '#ffc93c', '#4cd97b', '#3fa7ff', '#b96bff', '#ff8ad8', '#ff9a4a'];
-  for (let i = 0; i < 26; i++) {
-    const x = rand() * W;
-    const y = rand() * H;
-    g.globalAlpha = 0.06 + rand() * 0.08;
-    drawSplat(g, x, y, 10 + rand() * 40, pal[i % pal.length], i + 3);
+  for (let y = 0; y < H; y += 112) {
+    g.fillStyle = 'rgba(0,0,0,.28)';
+    g.fillRect(0, y, W, 3);
+    g.fillStyle = 'rgba(255,255,255,.05)';
+    g.fillRect(0, y + 3, W, 2);
+    for (let k = 0; k < 7; k++) {
+      g.strokeStyle = `rgba(0,0,0,${0.05 + rand() * 0.06})`;
+      g.lineWidth = 1 + rand() * 1.5;
+      const yy = y + 12 + rand() * 90;
+      g.beginPath(); g.moveTo(0, yy);
+      g.bezierCurveTo(W * 0.3, yy + (rand() - 0.5) * 14, W * 0.7, yy + (rand() - 0.5) * 14, W, yy + (rand() - 0.5) * 8);
+      g.stroke();
+    }
   }
-  g.globalAlpha = 1;
-  // studio things in the corners around the wheel
-  drawTube(g, 120, 118, 110, 0.5, '#3fa7ff');
-  drawTube(g, 88, 210, 96, -0.3, '#ffc93c');
-  drawPalette(g, 110, 780, 150);
-  drawBrush(g, 200, 850, 150, -0.25, '#ff5a5f');
-  drawBrush(g, 905, 845, 120, -2.6, '#4cd97b');
-  drawTube(g, 930, 90, 90, 2.4, '#b96bff');
+  // props in the bottom corners, all neutral: two brushes, a stir stick, a tape roll, a rag
+  const prop = (fn) => { g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowOffsetY = 8; g.shadowBlur = 10; fn(); g.restore(); };
+  prop(() => { g.translate(150, 800); g.rotate(-0.35); g.fillStyle = '#d8cfc2'; g.fillRect(-110, -7, 170, 14); g.fillStyle = '#8f877d'; g.fillRect(60, -9, 26, 18); g.fillStyle = '#3d3734'; g.beginPath(); g.ellipse(100, 0, 22, 10, 0, 0, Math.PI * 2); g.fill(); });
+  prop(() => { g.translate(190, 852); g.rotate(-0.12); g.fillStyle = '#e8e1d6'; g.fillRect(-90, -6, 150, 12); g.fillStyle = '#9a9187'; g.fillRect(60, -8, 22, 16); });
+  prop(() => { g.translate(1290, 820); g.fillStyle = '#e8e1d6'; g.beginPath(); g.arc(0, 0, 30, 0, Math.PI * 2); g.fill(); g.fillStyle = '#3a3532'; g.beginPath(); g.arc(0, 0, 15, 0, Math.PI * 2); g.fill(); });
+  prop(() => { g.translate(1450, 815); g.rotate(0.15); g.fillStyle = '#8a837c'; g.beginPath(); g.moveTo(-80, -20); g.quadraticCurveTo(0, -55, 85, -18); g.quadraticCurveTo(95, 25, 40, 38); g.quadraticCurveTo(-30, 50, -85, 25); g.closePath(); g.fill(); });
   bgCache = c;
   return c;
 }
