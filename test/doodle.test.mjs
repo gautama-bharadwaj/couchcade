@@ -30,6 +30,29 @@ test('guesses match with case, articles, plurals and one typo', () => {
   assert.ok(!sameWords('haunted house', 'haunted toaster'));
 });
 
+test('a guess that spells a different real word is not a typo', () => {
+  for (const [guess, word] of [['house', 'horse'], ['mouse', 'house'], ['brain', 'train'], ['clown', 'crown'], ['moose', 'mouse'], ['plant', 'planet'], ['money', 'monkey'], ['haunted hose', 'haunted house']]) {
+    assert.ok(!sameWords(guess, word), `${guess} for ${word}`);
+  }
+  assert.ok(sameWords('horce', 'horse'));
+  assert.ok(sameWords('munkey', 'monkey'));
+  assert.ok(sameWords('girafe', 'giraffe'));
+});
+
+test('no two words in the list count as the same guess', async () => {
+  const { ALL } = await import('../server/games/doodle-words.js');
+  for (const a of ALL) for (const b of ALL) if (a !== b) assert.ok(!sameWords(a, b), `${a} matches ${b}`);
+});
+
+test('other names and accents still match', () => {
+  assert.ok(sameWords('Bunny', 'rabbit'));
+  assert.ok(sameWords('a plane', 'airplane'));
+  assert.ok(sameWords('aeroplane', 'airplane'));
+  assert.ok(sameWords('TV', 'television'));
+  assert.ok(sameWords('UFO', 'flying saucer'));
+  assert.ok(sameWords('café', 'cafe'));
+});
+
 test('every bot doodle is a valid drawing', () => {
   for (const name of DOODLE_NAMES) {
     const ink = drawDoodle(name);
