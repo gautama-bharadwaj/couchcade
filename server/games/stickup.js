@@ -660,7 +660,7 @@ export default {
     // ---- Snapshot / views -------------------------------------------------------
     function standings() {
       return [...fighters.entries()]
-        .map(([id, f]) => ({ id, name: players.get(id)?.name ?? '?', color: players.get(id)?.color ?? '#888', score: f.score }))
+        .map(([id, f]) => ({ id, name: players.get(id)?.name ?? '?', color: players.get(id)?.color ?? '#888', seat: players.get(id)?.colorIndex, bot: !!players.get(id)?.bot, score: f.score }))
         .sort((x, y) => y.score - x.score);
     }
 
@@ -687,7 +687,7 @@ export default {
           players: [...fighters.entries()]
             .filter(([, f]) => f.inRound)
             .map(([id, f]) => ({
-              id, name: players.get(id)?.name ?? '?', color: players.get(id)?.color ?? '#888', connected: !!players.get(id)?.connected,
+              id, name: players.get(id)?.name ?? '?', color: players.get(id)?.color ?? '#888', seat: players.get(id)?.colorIndex, bot: !!players.get(id)?.bot, connected: !!players.get(id)?.connected,
               x: Math.round(f.x), y: Math.round(f.y), vx: Math.round(f.vx), vy: Math.round(f.vy), facing: f.facing, aim: Math.round(f.aim * 100) / 100,
               hp: Math.max(0, Math.round(f.hp)), alive: f.alive, grounded: f.grounded, weapon: f.weapon, ammo: f.ammo === Infinity ? null : f.ammo,
               swing: f.swingT > 0, hurt: f.hurtT > 0, shield: f.shield > 0, charging: Math.round((f.charging / WEAPONS.railgun.charge) * 100) / 100, score: f.score,
@@ -705,7 +705,7 @@ export default {
       playerView(id) {
         const f = fighters.get(id);
         if (!f?.inRound) return { status: 'Next round…' };
-        if (!f.alive) return { status: 'Out! Watch the TV' };
+        if (!f.alive) return { status: 'Out! Watch the TV', out: phase === 'play' };
         const w = WEAPONS[f.weapon];
         return { status: `${Math.max(0, Math.round(f.hp))} HP · ${w.label}${f.ammo !== Infinity ? ` (${f.ammo})` : ''}` };
       },

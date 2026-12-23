@@ -102,6 +102,9 @@ function connect() {
         $('hudStatus').textContent = msg.data.status ?? '';
         if (msg.data.screen !== undefined) renderScreen(msg.data.screen);
         for (const el of document.querySelectorAll('.btn[data-key="a"]')) el.classList.toggle('dim', msg.data.dashReady === false);
+        // Arcade pads: out of the round goes night blue, holding the bomb goes charcoal (public/kit/kit.css).
+        document.body.classList.toggle('k-out', !!msg.data.out);
+        document.body.classList.toggle('k-hot', !!msg.data.hot);
         break;
       case 'pong':
         rtt = Math.round(performance.now() - msg.at);
@@ -209,6 +212,7 @@ function show(id) {
   document.body.classList.toggle('playing', id === 'pad');
   document.body.classList.toggle('screens', id === 'screen');
   if (id !== 'screen') document.body.classList.remove('k-turn', 'k-wait');
+  if (id !== 'pad') document.body.classList.remove('k-out', 'k-hot');
 }
 
 function render() {

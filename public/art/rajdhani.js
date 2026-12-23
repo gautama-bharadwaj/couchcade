@@ -7,15 +7,18 @@
 // Every line also has its own little symbol (berries, a pod, a star…), drawn on its cards and
 // on its routes' empty slots, so colours never have to be told apart by hue alone.
 
+import { drawMark } from '../kit/pawn.js';
+import { seatOf } from '../kit/palette.js';
 import { CREAM, INK, SERIF, cardBody, darken, lighten, mix, outlined, rng, roundRect, star } from './cards.js';
 
 export const LINE_COLORS = {
-  jamun: '#8f5bd8',
-  cardamom: '#3c9a4a',
-  turmeric: '#f0b21c',
-  rose: '#e9679f',
-  indigo: '#2f84d6',
-  chilli: '#e0512b',
+  // Deep kit suit tones, never a player colour (server/games/rajdhani.js LINES match).
+  jamun: '#55286a',
+  cardamom: '#17473a',
+  turmeric: '#8a6a1e',
+  rose: '#7a1f3d',
+  indigo: '#1f3b73',
+  chilli: '#3f4a5c',
 };
 export const LINE_LABELS = { jamun: 'Jamun', cardamom: 'Cardamom', turmeric: 'Turmeric', rose: 'Rose', indigo: 'Indigo', chilli: 'Chilli', tatkal: 'Tatkal' };
 export const GREY = '#b3a98f';
@@ -182,7 +185,7 @@ export function drawCar(g, x, y, w, h, a, color) {
 // ---- Cards --------------------------------------------------------------------------------
 
 const cardColors = (name) =>
-  name === 'tatkal' ? [GOLD, '#c98f12'] : name === 'back' ? ['#2c3550', '#151a2a'] : [lighten(LINE_COLORS[name] ?? GREY, 0.12), darken(LINE_COLORS[name] ?? GREY, 0.18)];
+  name === 'tatkal' ? ['#3a2e40', INK] : name === 'back' ? ['#2c3550', '#151a2a'] : [lighten(LINE_COLORS[name] ?? GREY, 0.12), darken(LINE_COLORS[name] ?? GREY, 0.18)];
 
 /** A line card (or a Tatkal card, or the deck's back) centred at x, y, w x h. */
 export function drawLineCard(g, name, x, y, w, h, { glow = null, dim = false } = {}) {
@@ -213,7 +216,7 @@ export function drawLineCard(g, name, x, y, w, h, { glow = null, dim = false } =
       if (name === 'tatkal') {
         // A gold card with a dashed ticket edge and the clock.
         c.setLineDash([3, 3]);
-        c.strokeStyle = 'rgba(120,70,0,.55)';
+        c.strokeStyle = 'rgba(233,220,200,.6)';
         c.lineWidth = Math.max(1, w * 0.03);
         c.strokeRect(-iw / 2 + iw * 0.08, -ih / 2 + iw * 0.08, iw * 0.84, ih - iw * 0.16);
         c.setLineDash([]);
@@ -777,6 +780,7 @@ export function drawRoute(g, x1, y1, x2, y2, len, k, opts = {}) {
       g.save();
       g.globalAlpha *= Math.min(1, arrive * 1.5);
       drawCar(g, cx, cy - drop, w, thick * 1.2, a, owner);
+      if (i % 2 === 0 && k >= 0.8) drawMark(g, seatOf(opts.ownerSeat != null ? { seat: opts.ownerSeat } : owner).mark, cx, cy - drop, thick * 0.34, INK, null);
       g.restore();
     } else slot(g, cx, cy, w, thick, a, fill, line, k, symbols);
   }
@@ -790,15 +794,16 @@ function slot(g, cx, cy, w, h, a, fill, line, k, symbols) {
   g.fillStyle = 'rgba(0,0,0,.22)';
   roundRect(g, -w / 2 + 1, -h / 2 + 1.5, w, h, h * 0.3);
   g.fill();
-  g.fillStyle = mix(fill, LAND, 0.22);
+  // Unbuilt slots are hollow: a pale bed, an outline and the symbol in the line's colour (owned coaches are solid).
+  g.fillStyle = line === 'grey' ? mix(fill, LAND, 0.35) : mix(fill, LAND, 0.78);
   roundRect(g, -w / 2, -h / 2, w, h, h * 0.3);
   g.fill();
-  g.lineWidth = Math.max(1, 1.5 * k);
-  g.strokeStyle = darken(fill, 0.35);
+  g.lineWidth = Math.max(1.5, 2.4 * k);
+  g.strokeStyle = line === 'grey' ? darken(fill, 0.35) : fill;
   g.stroke();
   if (symbols && line !== 'grey' && h > 8) {
     g.rotate(-a);
-    drawSymbol(g, line, 0, 0, h * 0.62, 'rgba(255,255,255,.85)');
+    drawSymbol(g, line, 0, 0, h * 0.62, fill);
   }
   g.restore();
 }

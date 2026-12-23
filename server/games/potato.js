@@ -484,7 +484,7 @@ export default {
     // ---- Snapshot / views -------------------------------------------------------
     function standings() {
       return [...bodies.entries()]
-        .map(([id, b]) => ({ id, name: players.get(id)?.name ?? '?', color: players.get(id)?.color ?? '#888', score: b.score }))
+        .map(([id, b]) => ({ id, name: players.get(id)?.name ?? '?', color: players.get(id)?.color ?? '#888', seat: players.get(id)?.colorIndex, bot: !!players.get(id)?.bot, score: b.score }))
         .sort((x, y) => y.score - x.score);
     }
 
@@ -515,7 +515,7 @@ export default {
           players: [...bodies.entries()]
             .filter(([, b]) => b.inRound)
             .map(([id, b]) => ({
-              id, name: players.get(id)?.name ?? '?', color: players.get(id)?.color ?? '#888', connected: !!players.get(id)?.connected,
+              id, name: players.get(id)?.name ?? '?', color: players.get(id)?.color ?? '#888', seat: players.get(id)?.colorIndex, bot: !!players.get(id)?.bot, connected: !!players.get(id)?.connected,
               x: Math.round(b.x), y: Math.round(b.y), vx: Math.round(b.vx), vy: Math.round(b.vy),
               fx: Math.round(b.fx * 100) / 100, fy: Math.round(b.fy * 100) / 100,
               alive: b.alive, tackling: b.tackleT > 0, dodging: b.dodgeT > 0, dizzy: b.dizzyT > 0, score: b.score,
@@ -527,8 +527,8 @@ export default {
       playerView(id) {
         const b = bodies.get(id);
         if (!b?.inRound) return { status: 'Next round…' };
-        if (!b.alive) return { status: `Boom! You're out · ${b.score} pts` };
-        if (bomb?.holder === id) return { status: '💣 You have the bomb! Tackle someone!' };
+        if (!b.alive) return { status: `Boom! You're out · ${b.score} pts`, out: phase === 'play' };
+        if (bomb?.holder === id) return { status: 'You have the bomb! Tackle someone!', hot: true };
         if (b.dizzyT > 0) return { status: 'Dizzy!' };
         if (!bomb) return { status: `Phew · ${b.score} pts` };
         return { status: `Run! ${players.get(bomb.holder)?.name ?? '?'} has the bomb · ${b.score} pts` };

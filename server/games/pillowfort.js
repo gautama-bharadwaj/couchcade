@@ -54,8 +54,8 @@ const CUSHION_HP = 2;
 const STUN_S = 0.45;
 
 const TEAMS = [
-  { name: 'Team Moon', color: '#5aa9ff' },
-  { name: 'Team Sun', color: '#ffb23c' },
+  { name: 'Team Moon', color: '#27306a' }, // navy star quilt (kit SEMANTIC.teams), never a player colour
+  { name: 'Team Sun', color: '#efe2c8' }, // cream ticking with wine stripes
 ];
 
 export default {
@@ -748,7 +748,7 @@ export default {
     // ---- Snapshot / views -------------------------------------------------------
     function standings() {
       return [...kids.entries()]
-        .map(([id, k]) => ({ id, name: players.get(id)?.name ?? '?', color: players.get(id)?.color ?? '#888', score: teams[k.team].wins, knocks: k.knocks, team: k.team }))
+        .map(([id, k]) => ({ id, name: players.get(id)?.name ?? '?', color: players.get(id)?.color ?? '#888', seat: players.get(id)?.colorIndex, bot: !!players.get(id)?.bot, score: teams[k.team].wins, knocks: k.knocks, team: k.team }))
         .sort((x, y) => y.score - x.score || y.knocks - x.knocks)
         .map(({ id, name, color, score }) => ({ id, name, color, score }));
     }
@@ -788,7 +788,7 @@ export default {
               const place = col != null && colHeight(k.team, col) < MAX_ROWS ? { x: ZONE_X[k.team] + col * CELL, y: GROUND - (colHeight(k.team, col) + 1) * CELL } : null;
               const hand = handPos(k);
               return {
-                id, name: p?.name ?? '?', color: p?.color ?? '#888', connected: !!p?.connected, t: k.team,
+                id, name: p?.name ?? '?', color: p?.color ?? '#888', seat: p?.colorIndex, bot: !!p?.bot, connected: !!p?.connected, t: k.team,
                 x: Math.round(k.x), y: Math.round(k.y), facing: k.facing, grounded: k.grounded,
                 aim: Math.round(k.aim * 100) / 100, carry: k.carry, stun: k.stun > 0,
                 charge: k.charging ? Math.round((k.charge / CHARGE_S) * 100) / 100 : null,

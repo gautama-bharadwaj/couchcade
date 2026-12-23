@@ -253,7 +253,7 @@ export default {
       return [...bodies.entries()]
         .map(([id, b]) => {
           const p = players.get(id);
-          return { id, name: p?.name ?? '?', color: p?.color ?? '#888', score: b.score };
+          return { id, name: p?.name ?? '?', color: p?.color ?? '#888', seat: p?.colorIndex, bot: !!p?.bot, score: b.score };
         })
         .sort((x, y) => y.score - x.score);
     }
@@ -283,6 +283,8 @@ export default {
                 id,
                 name: p?.name ?? '?',
                 color: p?.color ?? '#888',
+                seat: p?.colorIndex,
+                bot: !!p?.bot,
                 connected: !!p?.connected,
                 x: Math.round(b.x),
                 y: Math.round(b.y),
@@ -307,7 +309,7 @@ export default {
         else if (phase === 'roundover') status = roundWinner ? `${roundWinner} wins the round` : 'Draw!';
         else if (!b.alive) status = 'You fell! Watch the TV';
         else status = dashReady ? 'Dash ready' : 'Dash recharging…';
-        return { status, score: b.score, dashReady: b.alive && dashReady };
+        return { status, score: b.score, dashReady: b.alive && dashReady, out: b.inRound && !b.alive && phase === 'play' };
       },
 
       isOver: () => matchDone,

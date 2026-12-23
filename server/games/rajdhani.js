@@ -22,12 +22,13 @@
 import { LONG_TRIPS, ROUTES, SHORT_TRIPS, STATIONS } from './rajdhani-map.js';
 
 export const LINES = [
-  { id: 'jamun', label: 'Jamun', color: '#8f5bd8' },
-  { id: 'cardamom', label: 'Cardamom', color: '#3c9a4a' },
-  { id: 'turmeric', label: 'Turmeric', color: '#f0b21c' },
-  { id: 'rose', label: 'Rose', color: '#e9679f' },
-  { id: 'indigo', label: 'Indigo', color: '#2f84d6' },
-  { id: 'chilli', label: 'Chilli', color: '#e0512b' },
+  // Deep kit suit tones (public/kit/palette.js SEMANTIC.suits), never a player colour; each line also has its symbol.
+  { id: 'jamun', label: 'Jamun', color: '#55286a' },
+  { id: 'cardamom', label: 'Cardamom', color: '#17473a' },
+  { id: 'turmeric', label: 'Turmeric', color: '#8a6a1e' },
+  { id: 'rose', label: 'Rose', color: '#7a1f3d' },
+  { id: 'indigo', label: 'Indigo', color: '#1f3b73' },
+  { id: 'chilli', label: 'Chilli', color: '#3f4a5c' },
 ];
 const lineById = new Map(LINES.map((l) => [l.id, l]));
 const LINE_IDS = LINES.map((l) => l.id);
@@ -757,7 +758,7 @@ export default {
           players: order.map((id) => {
             const me = P.get(id);
             return {
-              id, name: name(id), color: color(id), connected: players.get(id)?.connected ?? false,
+              id, name: name(id), color: color(id), seat: players.get(id)?.colorIndex, bot: isBot(id), connected: players.get(id)?.connected ?? false,
               cards: handCount(id), cars: me.cars, points: me.points,
               trips: me.trips.length, done: me.trips.filter((t) => t.done).length, picking: !!me.offer,
             };
@@ -766,7 +767,9 @@ export default {
       },
 
       playerView(id) {
-        return { status: '', screen: screenFor(id) };
+        const screen = screenFor(id);
+        const acting = (st.phase === 'pick' && !!P.get(id)?.offer) || (st.phase === 'play' && current() === id);
+        return { status: '', screen: screen && { ...screen, mode: acting ? 'turn' : 'wait' } };
       },
 
       waitingOn() {
