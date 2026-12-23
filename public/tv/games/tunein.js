@@ -45,6 +45,7 @@ let waveTurn = { turn: 0, left: null }; // the turn whose wave has shown (or is 
 let notes = []; // things floating out of the speakers: { x, y, vx, vy, at, life, color, kind, size }
 let emitted = -1; // the reveal seq that has sent its notes
 let bgCache = null;
+const cardLine = (card) => `From ${card[0]} to ${card[1]}.`; // the narrator's half of the clue line, made early
 
 export default {
   drawRules, // the how-to-play pictures; the steps themselves are in server/games/tunein.js
@@ -61,10 +62,12 @@ export default {
       cue('turn');
       say(s.turn === 1 ? `${nameOf(s.dj)} is the first DJ.` : pick([`${nameOf(s.dj)} is the DJ.`, `Over to ${nameOf(s.dj)}.`, `${nameOf(s.dj)}, you're on the air.`]), { delay: 0.3 });
     }
+    // Both cards the DJ is choosing between are made now, so the clue line plays the moment the clue comes in.
+    if (s.offers && JSON.stringify(s.offers) !== JSON.stringify(prev?.offers)) for (const c of s.offers) audio.prepare(cardLine(c));
     if (!prev) return;
     if (s.clue && !prev.clue) {
       sfx.jingle();
-      say(`From ${s.card[0]} to ${s.card[1]}. The clue is: ${s.clue}.`, { delay: 0.4, interrupt: true });
+      say([cardLine(s.card), `The clue is: ${s.clue}.`], { delay: 0.4, interrupt: true });
     }
     if (s.locked.length > prev.locked.length) cue('pop');
     if (s.phase === 'tune' && s.left !== prev.left && s.left <= 5 && s.left > 0) cue('tick');

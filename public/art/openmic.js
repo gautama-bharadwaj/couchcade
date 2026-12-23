@@ -12,8 +12,8 @@ export const CREAM = '#fbf3e0';
 export const VELVET = '#a3162b';
 export const BRICK = '#8a3b2a';
 // The letter on each answer's cue card (same as LETTERS / LETTER_COLORS in server/games/openmic.js).
-export const LETTERS = 'ABCDEFGH';
-export const LETTER_COLORS = ['#3a7bd5', '#e0533d', '#2fa866', '#c98a12', '#8b5cf6', '#d9467f', '#1d9aa8', '#7a6a58'];
+export const LETTERS = 'ABCDEFGHIJ';
+export const LETTER_COLORS = ['#3a7bd5', '#e0533d', '#2fa866', '#c98a12', '#8b5cf6', '#d9467f', '#1d9aa8', '#7a6a58', '#5d8a1c', '#b5532a'];
 
 /** The club's back wall: rows of bricks with a little variety, darker toward the edges. */
 export function drawBrickWall(g, w, h, seed = 7) {

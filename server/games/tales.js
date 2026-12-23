@@ -142,6 +142,7 @@ export default {
       left: 0,
       seq: 0,
       fact: null,
+      upcoming: null, // the next fact, drawn one early
       fakes: [], // { id, text, authors: [ids], house: bool }
       fakeOf: new Map(), // player -> fake id
       error: new Map(), // player -> why their last fake was refused
@@ -169,7 +170,8 @@ export default {
         st.over = true;
         return;
       }
-      st.fact = drawFact();
+      st.fact = st.upcoming ?? drawFact();
+      st.upcoming = st.q + 1 < QUESTIONS.length ? drawFact() : null; // drawn early so the TV can make its narration
       st.fakes = [];
       st.fakeOf = new Map();
       st.error = new Map();
@@ -438,6 +440,12 @@ export default {
           fact: st.fact && st.phase !== 'round' ? st.fact.text : null,
           answer: st.phase === 'reveal' && st.reveal[st.step]?.truth ? st.fact.answer : st.phase === 'scores' ? st.fact.answer : null,
           written: [...st.fakeOf.keys()],
+          // Text the narrator will read soon, so the TV can make it ahead (it isn't drawn on the screen):
+          // the fact during its round card, the next fact while this one is revealed, and each fake once written.
+          soon: {
+            fact: st.phase === 'round' ? (st.fact?.text ?? null) : ['reveal', 'scores'].includes(st.phase) ? (st.upcoming?.text ?? null) : null,
+            fakes: st.phase === 'write' ? st.fakes.map((f) => f.text) : [],
+          },
           options: showOptions ? st.options.map((o) => ({ id: o, text: o === 'truth' ? st.fact.answer : st.fakes.find((f) => f.id === o)?.text ?? '' })) : [],
           picked: st.phase === 'pick' ? [...st.picks.keys()] : [],
           // The whole reveal (the TV holds back each step's points until its stamp comes down).

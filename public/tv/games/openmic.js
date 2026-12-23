@@ -29,6 +29,10 @@ const SHOW_B = 2.6; // seconds into a duel before the second card arrives
 let bgCache = null;
 let lastNow = 0;
 let phaseKey = '';
+// Narrator pieces built from typed or dealt text, kept in one place so they can be made ahead with audio.prepare.
+const line = (text) => `${text}.`;
+const ENCORE = 'The encore! Everyone answers the same prompt:';
+let soonMade = ''; // what was last handed to audio.prepare
 let phaseAt = 0;
 let floats = []; // rising "+300"s: { x, y, text, color, at }
 let floatedFor = '';
@@ -47,6 +51,14 @@ export default {
   onSnapshot(prev, s, audio) {
     const { sfx, say, pick } = audio;
     const nameOf = (id) => s.players.find((p) => p.id === id)?.name ?? 'Someone';
+    // Make what the narrator will read before it's needed: prompts and answers as they come in (each is its
+    // own piece of the line that reads it), and the encore's prompt a round early.
+    const soonKey = JSON.stringify(s.soon);
+    if (soonKey !== soonMade) {
+      soonMade = soonKey;
+      for (const t of [...(s.soon?.prompts ?? []), ...(s.soon?.answers ?? [])]) audio.prepare(line(t));
+      if (s.soon?.encore) audio.prepare([ENCORE, line(s.soon.encore)]);
+    }
     const entered = !prev || prev.seq !== s.seq;
     if (!entered) {
       if ((s.phase === 'vote' || s.phase === 'finalVote' || s.phase === 'write' || s.phase === 'finalWrite') && s.left !== prev.left && s.left <= 5 && s.left > 0) sfx.tick();
@@ -60,16 +72,17 @@ export default {
         break;
       case 'finalWrite':
         sfx.fanfare();
-        say(`The encore! Everyone answers the same prompt: ${s.final.prompt}`, { delay: 0.6, interrupt: true });
+        say([ENCORE, line(s.final.prompt)], { delay: 0.6, interrupt: true });
         break;
       case 'show': {
         const d = s.duel;
         sfx.jingle();
         const [a, b] = d.answers;
-        if (a && b && d.noVote) say(`${d.prompt}. Oh no.`, { delay: 0.2, interrupt: true });
-        else if (a && b) say(`${d.prompt}. ${a.text}. Or. ${b.text}.`, { delay: 0.2, interrupt: true });
-        else if (a || b) say(`${d.prompt}. ${(a ?? b).text}. And, the other one is blank.`, { delay: 0.2, interrupt: true });
-        else say(`${d.prompt}. Nobody answered this one.`, { delay: 0.2, interrupt: true });
+        const p = line(d.prompt);
+        if (a && b && d.noVote) say([p, 'Oh no.'], { delay: 0.2, interrupt: true });
+        else if (a && b) say([p, line(a.text), 'Or.', line(b.text)], { delay: 0.2, interrupt: true });
+        else if (a || b) say([p, line((a ?? b).text), 'And, the other one is blank.'], { delay: 0.2, interrupt: true });
+        else say([p, 'Nobody answered this one.'], { delay: 0.2, interrupt: true });
         break;
       }
       case 'vote':
@@ -112,8 +125,8 @@ export default {
       }
       case 'finalVote': {
         sfx.jingle();
-        const list = s.final.answers.map((a, i) => `${LETTERS[i]}: ${a.text}.`).join(' ');
-        say(`Here's what you wrote. ${list} Vote for your favorite!`, { delay: 0.3, interrupt: true });
+        const list = s.final.answers.flatMap((a, i) => [`${LETTERS[i]}:`, line(a.text)]);
+        say(["Here's what you wrote.", ...list, 'Vote for your favorite!'], { delay: 0.3, interrupt: true });
         break;
       }
       case 'finalReveal': {

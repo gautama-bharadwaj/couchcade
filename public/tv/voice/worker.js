@@ -165,7 +165,8 @@ function phonemes(lang, text) {
 // Abbreviations. The phonemizer only sees words in capitals, so which words were written in capitals is
 // worked out here, per line: a short capitalised word it has no entry for (DJ, GB, HP, JRR) is read as
 // letters, and so is "US" inside an ordinary sentence ("a US state"). Capitalised words it knows
-// (TV, PIN, OK, KABOOM) keep their dictionary sound. Roman numerals become words ("World War II").
+// (TV, PIN, OK, KABOOM) keep their dictionary sound. A label letter ("A:") is read as its name. Roman numerals
+// become words ("World War II").
 const LETTERS = { A: 'ˈA', B: 'bˈi', C: 'sˈi', D: 'dˈi', E: 'ˈi', F: 'ˈɛf', G: 'ʤˈi', H: 'ˈAʧ', I: 'ˈI', J: 'ʤˈA', K: 'kˈA', L: 'ˈɛl', M: 'ˈɛm', N: 'ˈɛn', O: 'ˈO', P: 'pˈi', Q: 'kjˈu', R: 'ˈɑɹ', S: 'ˈɛs', T: 'tˈi', U: 'jˈu', V: 'vˈi', W: 'dˈʌbəlju', X: 'ˈɛks', Y: 'wˈI', Z: 'zˈi' };
 const LETTER_WORDS = new Set(['US']); // in the dictionary as a word, but in capitals mid-sentence it's letters
 
@@ -202,6 +203,8 @@ function speakable(lang, text) {
     const short = base.length <= 3 || !/[AEIOU]/.test(base);
     if ((!known && short) || (mixed && LETTER_WORDS.has(base))) lang.spell.set(w.toUpperCase(), spellOut(base, !!end));
   }
+  // A letter labelling an answer ("A: a cat.") is the letter's name, not the word "a".
+  for (const [, c] of text.matchAll(/(?:^|\s)([A-Z]):/g)) lang.spell.set(c, spellOut(c, false));
   return text;
 }
 

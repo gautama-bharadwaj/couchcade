@@ -7,7 +7,8 @@
 // Games use this through their renderer's optional onSnapshot(prev, cur, audio) hook.
 //   audio.cue(name, arg)  the shared sound vocabulary (see CUES below); same meaning in every game
 //   audio.sfx.<name>(…)   older one-shot effects (see sfx below)
-//   audio.say(text, opts)  narrator line; opts { rate, pitch, interrupt, delay, wait (s it may be late, default 4) }
+//   audio.say(text, opts)  narrator line, or a list of pieces (see prepare); opts { rate, pitch, interrupt, delay,
+//                          wait (s it may be late, default 4) }
 //   audio.ambience('night' | null)
 //   audio.prepare(text, opts) make a line ahead of time (a player's name, the next rules step) so it plays at once
 //   audio.newScene()       the lobby or a game is starting: the narrator picks its voice for it (see narratorVoice)
@@ -473,12 +474,14 @@ function sentences(text) {
  */
 export function say(text, { rate = 0.95, pitch = 0.9, interrupt = false, delay = 0, wait = WAIT_S } = {}) {
   if (!unlocked || muted || !narratorOn) return;
-  text = clean(String(text));
+  const pieces = pieceList(text);
   const natural = narratorVoice() === 'natural';
   if (!natural && !window.speechSynthesis) return;
   // Start making the line now, so the delay counts toward the time it takes.
   const at = performance.now() + delay * 1000;
-  const parts = natural ? sentences(text).map((t) => ({ text: t, rate, pitch, at, wait: wait * 1000, pcm: kokoro.make(t, { speed: speedFor(rate) }) })) : [{ text, rate, pitch, pcm: null }];
+  const parts = natural
+    ? pieces.flatMap(sentences).map((t) => ({ text: t, rate, pitch, at, wait: wait * 1000, pcm: kokoro.make(t, { speed: speedFor(rate) }) }))
+    : [{ text: pieces.join(' '), rate, pitch, pcm: null }];
   const g = gen;
   const go = () => {
     if (muted || !narratorOn || g !== gen) return;
@@ -490,10 +493,14 @@ export function say(text, { rate = 0.95, pitch = 0.9, interrupt = false, delay =
   else go();
 }
 
-/** Make a line ahead of time so say() can play it at once (same text and rate). */
+// A line can be a list of pieces: each piece is made on its own, never merged with its neighbours, so a piece
+// known early (a typed answer, a card) can be made ahead with prepare() and the line still plays at once.
+const pieceList = (text) => (Array.isArray(text) ? text : [text]).map((t) => clean(String(t)).trim()).filter(Boolean);
+
+/** Make a line (or pieces of one) ahead of time so say() can play it at once (same text and rate). */
 export function prepare(text, { rate = 0.95 } = {}) {
   if (!narratorOn || !naturalOn) return;
-  for (const t of sentences(clean(String(text)))) kokoro.make(t, { speed: speedFor(rate), urgent: false });
+  for (const t of pieceList(text).flatMap(sentences)) kokoro.make(t, { speed: speedFor(rate), urgent: false });
 }
 
 // Effects dip to about 40% while a line plays, and come back when the narrator is done.

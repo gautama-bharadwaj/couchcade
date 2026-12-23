@@ -135,7 +135,7 @@ export default {
       }
       st.last = new Map();
       if (st.round === ROUNDS) {
-        st.final = { prompt: fillName(drawPrompt()), answers: new Map(), order: [], result: null };
+        st.final = { prompt: st.finalPrompt ?? fillName(drawPrompt()), answers: new Map(), order: [], result: null };
         st.votes = new Map();
         setPhase('finalWrite');
         return;
@@ -157,6 +157,8 @@ export default {
         }
       }
       st.duel = -1;
+      // The encore's prompt is drawn a round early so the TV can make its narration ahead.
+      if (st.round === ROUNDS - 1) st.finalPrompt = fillName(drawPrompt());
       setPhase('write');
     }
 
@@ -484,6 +486,13 @@ export default {
                 }
               : null,
           last: Object.fromEntries(st.last),
+          // Text the narrator will read soon, so the TV can make it ahead (it isn't drawn on the screen):
+          // this round's prompts and each answer as it comes in, and the encore's prompt before it starts.
+          soon: {
+            prompts: st.phase === 'write' ? st.duels.map((d) => d.prompt) : [],
+            answers: st.phase === 'write' ? st.duels.flatMap((d) => d.answers.filter(Boolean).map((a) => a.text)) : st.phase === 'finalWrite' ? [...st.final.answers.values()].map((a) => a.text) : [],
+            encore: st.round === ROUNDS - 1 && st.finalPrompt && !['write'].includes(st.phase) ? st.finalPrompt : null,
+          },
           players: roster.map((id) => ({ id, name: name(id), color: color(id), seat: players.get(id)?.colorIndex, bot: isBot(id), connected: connected(id), score: score.get(id) })),
         };
       },
