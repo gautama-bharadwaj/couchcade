@@ -5,7 +5,7 @@ import shed, { makeDeck, handPoints } from '../server/games/shed.js';
 
 const player = (id, bot = false) => ({ id, name: id, color: '#fff', connected: true, bot, input: { x: 0, y: 0, a: false, b: false } });
 const newGame = (ids) => shed.create({ players: new Map(ids.map((id) => [id, player(id)])) });
-const turnOf = (g, ids) => ids.find((p) => g.playerView(p).screen.title === 'Your turn');
+const turnOf = (g, ids) => ids.find((p) => g.playerView(p).screen.title === 'Your turn!');
 const handIds = (g, id) => g.playerView(id).screen.hand.cards.map((c) => c.id).sort();
 
 test('the deck has 112 cards: four suits with a Swap each, 4 Wild and 4 Storm +4', () => {
@@ -35,7 +35,7 @@ test('suit names show on the phone and the wild suit picker', () => {
     const id = turnOf(g, ids);
     const wild = g.playerView(id).screen.hand.cards.find((c) => (c.art === 'wild' || c.art === 'storm') && c.playable);
     if (!wild) continue;
-    assert.match(g.playerView(id).screen.cards[0].label, /^Top: (Sun|Leaf|Ember|Moon) \d$/);
+    assert.match(g.playerView(id).screen.cards[0].label, /^Top card: (Sun|Leaf|Ember|Moon) \d$/);
     g.onAction(id, { key: 'play', value: wild.id });
     const s = g.playerView(id).screen;
     assert.deepEqual(s.choose.options.map((o) => o.label), ['Sun', 'Leaf', 'Ember', 'Moon']);
@@ -84,7 +84,7 @@ test('Back puts the Swap back without playing it', () => {
   g.onAction(id, { key: 'swap', value: id }); // can't swap with yourself
   assert.equal(g.playerView(id).screen.title, 'Swap hands with…');
   g.onAction(id, { key: 'back' });
-  assert.equal(g.playerView(id).screen.title, 'Your turn');
+  assert.equal(g.playerView(id).screen.title, 'Your turn!');
   assert.deepEqual(handIds(g, id), before);
 });
 

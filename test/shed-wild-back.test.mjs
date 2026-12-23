@@ -9,7 +9,7 @@ const player = (id) => ({ id, name: id, color: '#fff', connected: true, input: {
 function gameWithWild() {
   for (let i = 0; i < 500; i++) {
     const g = shed.create({ players: new Map(['p1', 'p2'].map((id) => [id, player(id)])) });
-    const id = g.snapshot().players?.find?.((p) => p.current)?.id ?? ['p1', 'p2'].find((p) => g.playerView(p).screen.title === 'Your turn');
+    const id = g.snapshot().players?.find?.((p) => p.current)?.id ?? ['p1', 'p2'].find((p) => g.playerView(p).screen.mode === 'turn');
     if (!id) continue;
     const wild = g.playerView(id).screen.hand.cards.find((c) => c.art === 'wild' && c.playable);
     if (wild) return { g, id, wild };
@@ -33,7 +33,7 @@ test('Back returns to the hand without playing the wild', () => {
   g.onAction(id, { key: 'play', value: wild.id });
   g.onAction(id, { key: 'back' });
   const s = g.playerView(id).screen;
-  assert.equal(s.title, 'Your turn');
+  assert.equal(s.title, 'Your turn!');
   assert.equal(s.choose, undefined);
   assert.equal(s.hand.cards.length, before);
   assert.ok(s.hand.cards.some((c) => c.id === wild.id));
@@ -43,7 +43,7 @@ test('tapping the raised wild again also goes back', () => {
   const { g, id, wild } = gameWithWild();
   g.onAction(id, { key: 'play', value: wild.id });
   g.onAction(id, { key: 'play', value: wild.id });
-  assert.equal(g.playerView(id).screen.title, 'Your turn');
+  assert.equal(g.playerView(id).screen.title, 'Your turn!');
 });
 
 test('drawing is ignored while the suit picker is open', () => {

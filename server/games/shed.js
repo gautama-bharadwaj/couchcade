@@ -238,11 +238,16 @@ export default {
       if (st.winner) {
         s.title = st.winner === id ? 'You won!' : `${name(st.winner)} won`;
         s.lines = [st.winner === id ? 'Nice hand.' : `You have ${hand.length} card${hand.length === 1 ? '' : 's'} left (${handPoints(hand)} points).`];
-        s.hand = { key: 'none', cards: hand.map((c) => cardView(c, false)) };
+        s.hand = { key: 'none', cards: hand.map((c) => cardView(c, false)), locked: true };
         return s;
       }
 
-      s.cards.push({ label: `Top: ${cardName(t, st.color)}`, sub: myTurn ? 'Your turn!' : `${name(current())}'s turn`, color: colorById.get(st.color).hex, art: t.kind === 'number' ? `number:${t.value}` : t.kind, artColor: colorById.get(st.color).hex });
+      // The top card, and what fits on it (on your turn) or the last move (while you wait).
+      const suit = colorById.get(st.color);
+      const match = t.kind === 'number' ? `Match ${t.value}, or` : isWild(t) ? 'Match' : `Match ${KIND_NAME[t.kind]}, or`;
+      const last = st.log.at(-1);
+      const sub = !myTurn ? (last ? `Last: ${last}` : '') : st.pending ? `Stack a ${st.pendingKind === 'draw2' ? '+2 or +4' : '+4'}, or draw ${st.pending}` : `${match} ${suit.label}`;
+      s.cards.push({ label: `Top card: ${cardName(t, st.color)}`, sub, color: suit.hex, art: t.kind === 'number' ? `number:${t.value}` : t.kind, artColor: suit.hex });
 
       const canPlay = (c) => myTurn && playable(c) && (!st.drewThisTurn || c.id === st.drewThisTurn);
 
@@ -275,8 +280,17 @@ export default {
         return s;
       }
 
-      s.title = myTurn ? 'Your turn' : 'Your hand';
-      s.hand = { key: 'play', cards: hand.map((c) => cardView(c, canPlay(c))) };
+      // On your turn the cards that fit lift out of the tray; while you wait the hand stays bright
+      // (but untappable) so you can plan.
+      const fits = hand.filter(canPlay).length;
+      s.title = myTurn ? 'Your turn!' : `${name(current())}\u2019s turn`;
+      s.hand = {
+        key: 'play',
+        title: `Your hand \u00b7 ${hand.length}`,
+        note: myTurn ? `${fits} ${fits === 1 ? 'card fits' : 'cards fit'}` : 'plan your next move',
+        cards: hand.map((c) => cardView(c, canPlay(c))),
+        ...(myTurn ? { lift: true } : { locked: true }),
+      };
 
       s.actions = [];
       if (myTurn && st.pending) {
@@ -287,6 +301,7 @@ export default {
       } else if (myTurn) {
         if (!st.drewThisTurn) s.actions.push({ key: 'draw', label: 'Draw a card', style: 'secondary' });
         else s.actions.push({ key: 'pass', label: 'Keep it and pass', style: 'secondary' });
+        if (!st.drewThisTurn) s.lines.push(fits ? 'Tap a lifted card to play it.' : 'Nothing fits: draw a card.');
         if (st.drewThisTurn) s.lines.push(hand.some((c) => c.id === st.drewThisTurn && playable(c)) ? 'You drew a card that fits. Play it or pass.' : "The card you drew doesn't fit. Pass.");
       }
       if (hand.length === 1 && !st.called.has(id)) s.actions.unshift({ key: 'last', label: 'Shed!', style: 'primary' });
@@ -493,7 +508,7 @@ export default {
             const i = order.indexOf(current());
             const j = order.indexOf(id);
             const steps = ((((j - i) * st.dir) % n) + n) % n;
-            screen.footer = steps === 1 ? 'You\u2019re up next: get ready' : `You\u2019re up in ${steps}`;
+            screen.banner = steps === 1 ? { label: 'You\u2019re up next', hot: true } : { label: `You\u2019re up in ${steps}` };
           }
         }
         return { status: '', screen };
@@ -536,6 +551,8 @@ function makeDeck() {
   }
   return deck; // 112
 }
+
+const KIND_NAME = { skip: 'Skip', reverse: 'Reverse', draw2: '+2', swap: 'Swap' };
 
 function cardName(card, activeColor) {
   const color = colorById.get(card.color ?? activeColor)?.label ?? '';

@@ -1,13 +1,13 @@
 // Shed! art, drawn in code: card faces, the card back and little symbols. Shared by the TV
 // renderer (public/tv/games/shed.js) and the phones (screens with art: 'shed'; see "Drawn art" in
-// server/games/index.js). The face is Shed!'s own: a card in one of four suits (Sun, Leaf, Ember,
-// Moon), each with its symbol in the corners and a faint watermark of it top and bottom, a
-// scalloped cream seal in the middle, and drawn symbols for the action cards (a hop for Skip, a
-// loop for Reverse, a fanned pair for +2, two cards trading places for Swap). The Wilds have a
-// light cream face showing all four suit symbols, a four-colour pinwheel (Wild) or a fan of four
-// cards (Storm +4) on a dark seal.
+// server/games/index.js). The face is Shed!'s own seed-packet card: a band across the top in one of
+// four suits (Sun, Leaf, Ember, Moon), each with its symbol and its own pattern, a crimped edge, and
+// the number or a drawn action symbol big on the cream below (a hop for Skip, a loop for Reverse,
+// two cards trading places for Swap). Wilds band all four suits; Storm +4 is a dark card with a
+// storm cloud. The back is a moss-green garden trellis.
 
-import { CREAM, INK, SERIF, cardBody, darken, lighten, outlined, roundRect, star } from './cards.js';
+import { CREAM, INK, SERIF, darken, lighten, outlined, roundRect } from './cards.js';
+import { canvasFont } from '../kit/palette.js';
 
 /** Suit colours, the same as COLORS in server/games/shed.js. */
 export const SUITS = { sun: '#8a6512', leaf: '#1f5f4a', ember: '#8c2440', moon: '#5e2f7a' }; // deep tones, never a player colour
@@ -78,27 +78,9 @@ export function drawSuitTile(g, suit, x, y, s) {
   g.fillStyle = c;
   roundRect(g, x - s / 2 + 2, y - s / 2 + 2, s - 4, s - 4, s * 0.16);
   g.fill();
+  if (PATTERN[suit]) pattern(g, PATTERN[suit], x - s / 2 + 2, y - s / 2 + 2, s - 4, s - 4, 'rgba(255,246,234,.18)', Math.max(0.3, s / 120));
   g.restore();
   suitIcon(g, suit, x, y, s * 0.62, CREAM);
-}
-
-/** A scalloped seal (a circle with bumps), centred on (x, y). */
-function seal(g, x, y, r, fill, stroke) {
-  g.beginPath();
-  const n = 14;
-  for (let i = 0; i <= n * 2; i++) {
-    const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2;
-    const rr = i % 2 ? r * 0.9 : r;
-    g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-  }
-  g.closePath();
-  g.fillStyle = fill;
-  g.fill();
-  if (stroke) {
-    g.strokeStyle = stroke;
-    g.lineWidth = Math.max(1, r * 0.05);
-    g.stroke();
-  }
 }
 
 function arrowHead(g, x, y, a, s, fill) {
@@ -270,120 +252,289 @@ export function drawSymbol(g, kind, value, x, y, s, ink, { t = 0, small = false 
   g.restore();
 }
 
-const SHORT = { skip: null, reverse: null, draw2: '+2', swap: null, wild: null, storm: '+4' };
+// The seed-packet face: a cream card whose top is a band in the suit's colour (with the suit's own
+// pattern and symbol, so colour is never the only cue) and a crimped edge, and the number or action
+// drawn big on the cream below. Wilds band all four suits; Storm +4 is a dark card with a storm cloud.
+const PATTERN = { sun: 'checks', leaf: 'dots', ember: 'stripes', moon: 'zigzag' };
+const PAPER = '#fff6ea';
+const STORM_BG = '#2a2236';
+const NAME = { skip: 'Skip', reverse: 'Reverse', draw2: 'Draw two', swap: 'Swap', wild: 'Wild', storm: 'Storm' };
+const INDEX = { draw2: '+2', storm: '+4' };
 
-/**
- * A Shed! card face, w x h, centred on (x, y). card = { kind, value, color? } and hex = its suit
- * colour (null for a Wild). chosen = the suit colour a played Wild was given. t animates the
- * pinwheel / loop.
- */
-export function drawFace(g, card, hex, x, y, w, h, { chosen = null, t = 0, rot = 0, glow = null, shadow = true } = {}) {
-  const kind = card?.kind ?? 'number';
-  const wild = isWildKind(kind);
-  const ink = wild ? INK : hex ?? '#888888';
-  const suit = wild ? null : suitOf(card?.color) ?? suitOf(hex);
+/** A suit's pattern over (x, y, w, h), in ink (faint cream on the band). */
+function pattern(g, kind, x, y, w, h, ink, k) {
+  const s = 14 * k;
   g.save();
-  g.translate(x, y);
-  if (rot) g.rotate(rot);
-  cardBody(g, w, h, {
-    top: wild ? '#fffaf0' : lighten(ink, 0.12),
-    bottom: wild ? '#eadfc6' : darken(ink, 0.28),
-    shadow,
-    glow,
-    inside(g2, iw, ih) {
-      // Faint diagonal stripes.
-      g2.strokeStyle = wild ? 'rgba(120,100,60,.08)' : 'rgba(255,255,255,.1)';
-      g2.lineWidth = iw * 0.07;
-      for (let i = -6; i <= 6; i++) {
-        g2.beginPath();
-        g2.moveTo(i * iw * 0.22 - ih, -ih);
-        g2.lineTo(i * iw * 0.22 + ih, ih);
-        g2.stroke();
+  g.beginPath();
+  g.rect(x, y, w, h);
+  g.clip();
+  g.strokeStyle = ink;
+  g.fillStyle = ink;
+  if (kind === 'checks') {
+    for (let yy = y, r = 0; yy < y + h; yy += s, r++) for (let xx = x + (r % 2) * s; xx < x + w; xx += s * 2) g.fillRect(xx, yy, s, s);
+  } else if (kind === 'dots') {
+    for (let yy = y + s * 0.5, r = 0; yy < y + h + s; yy += s, r++) {
+      for (let xx = x + (r % 2 ? s : s * 0.5); xx < x + w + s; xx += s) {
+        g.beginPath();
+        g.arc(xx, yy, 2.2 * k, 0, Math.PI * 2);
+        g.fill();
       }
-      if (wild) {
-        // All four suit symbols: two by the top corner mark, two by the bottom one.
-        const at = [[0.12, -0.4], [0.34, -0.4], [-0.34, 0.4], [-0.12, 0.4]];
-        SUIT_ORDER.forEach((k, i) => suitIcon(g2, k, at[i][0] * iw, at[i][1] * ih, iw * 0.17, SUITS[k]));
-      } else if (suit) {
-        // A faint watermark of the suit, above and below the seal.
-        g2.globalAlpha = 0.18;
-        suitIcon(g2, suit, 0, ih * 0.36, iw * 0.3, '#ffffff', 'rgba(0,0,0,0)');
-        suitIcon(g2, suit, 0, -ih * 0.36, iw * 0.3, '#ffffff', 'rgba(0,0,0,0)');
-        g2.globalAlpha = 1;
-      }
-    },
-  });
-  // The seal in the middle.
-  const r = w * 0.36;
-  seal(g, 0, 0, r, wild ? (chosen ? lighten(chosen, 0.1) : '#2a2638') : CREAM, INK);
-  if (chosen && wild) {
-    g.beginPath();
-    g.arc(0, 0, r * 0.78, 0, Math.PI * 2);
-    g.fillStyle = '#211d2e';
-    g.fill();
-  } else if (!wild) {
-    g.beginPath();
-    g.arc(0, 0, r * 0.8, 0, Math.PI * 2);
-    g.strokeStyle = lighten(ink, 0.35);
-    g.lineWidth = Math.max(1, w * 0.012);
-    g.stroke();
-  }
-  drawSymbol(g, kind, card?.value, 0, 0, w * 0.58, wild ? CREAM : ink, { t });
-  // Corner marks, top left and (upside down) bottom right.
-  for (const flip of [0, Math.PI]) {
-    g.save();
-    g.rotate(flip);
-    const cx = -w / 2 + w * 0.17;
-    const cy = -h / 2 + w * 0.19;
-    if (kind === 'number') outlined(g, String(card.value), cx, cy, { size: w * 0.2, color: CREAM, stroke: INK, font: SERIF, line: Math.max(2, w * 0.035) });
-    else if (SHORT[kind]) outlined(g, SHORT[kind], cx + w * 0.02, cy, { size: w * 0.16, color: wild ? '#fff7dc' : CREAM, stroke: INK, line: Math.max(2, w * 0.03) });
-    else if (kind === 'wild') pinwheel(g, cx, cy, w * 0.09);
-    else drawSymbol(g, kind, null, cx, cy, w * 0.24, kind === 'swap' ? ink : CREAM, { small: true });
-    if (suit) suitIcon(g, suit, cx, cy + w * 0.2, w * 0.13, CREAM);
-    g.restore();
+    }
+  } else if (kind === 'stripes') {
+    g.lineWidth = 4 * k;
+    for (let d = -h; d < w + h; d += s) {
+      g.beginPath();
+      g.moveTo(x + d, y);
+      g.lineTo(x + d + h, y + h);
+      g.stroke();
+    }
+  } else if (kind === 'zigzag') {
+    g.lineWidth = 2.4 * k;
+    for (let yy = y + s * 0.5; yy < y + h + s; yy += s) {
+      g.beginPath();
+      for (let xx = x - s, i = 0; xx <= x + w + s; xx += s * 0.5, i++) g.lineTo(xx, yy + (i % 2 ? -s * 0.25 : s * 0.25));
+      g.stroke();
+    }
   }
   g.restore();
 }
 
-/** The back of a Shed! card: deep blue, a sunburst and the name on a gold seal. */
-export function drawBack(g, x, y, w, h, { rot = 0, shadow = true } = {}) {
+/** Display-font text with an ink outline. */
+function bold(g, str, x, y, size, fill, line) {
+  g.save();
+  g.font = canvasFont('display', Math.round(size));
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  if (line) {
+    g.strokeStyle = INK;
+    g.lineWidth = line;
+    g.strokeText(str, x, y);
+  }
+  g.fillStyle = fill;
+  g.fillText(str, x, y);
+  g.restore();
+}
+
+function goldStar(g, x, y, r, line) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const rr = i % 2 ? r * 0.45 : r;
+    g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  g.closePath();
+  g.fillStyle = '#c98f1c';
+  g.fill();
+  g.strokeStyle = INK;
+  g.lineWidth = line;
+  g.lineJoin = 'round';
+  g.stroke();
+}
+
+function stormCloud(g, x, y, s) {
+  g.save();
+  g.translate(x, y);
+  g.fillStyle = '#c9c3d8';
+  g.beginPath();
+  g.arc(-s * 0.55, 0, s * 0.45, 0, Math.PI * 2);
+  g.arc(0, -s * 0.25, s * 0.6, 0, Math.PI * 2);
+  g.arc(s * 0.6, 0, s * 0.45, 0, Math.PI * 2);
+  g.fill();
+  g.fillRect(-s * 0.95, 0, s * 1.9, s * 0.42);
+  g.fillStyle = '#ffe7a0';
+  g.beginPath();
+  g.moveTo(s * 0.05, s * 0.3);
+  g.lineTo(-s * 0.3, s * 1.0);
+  g.lineTo(0, s * 0.95);
+  g.lineTo(-s * 0.15, s * 1.5);
+  g.lineTo(s * 0.35, s * 0.75);
+  g.lineTo(s * 0.05, s * 0.8);
+  g.lineTo(s * 0.2, s * 0.3);
+  g.closePath();
+  g.fill();
+  g.restore();
+}
+
+/**
+ * A Shed! card face, w x h, centred on (x, y). card = { kind, value, color? } and hex = its suit
+ * colour (null for a Wild). chosen = the suit colour a played Wild was given (a ring round it).
+ * t animates the Reverse loop.
+ */
+export function drawFace(g, card, hex, x, y, w, h, { chosen = null, t = 0, rot = 0, glow = null, shadow = true } = {}) {
+  const kind = card?.kind ?? 'number';
+  const wild = isWildKind(kind);
+  const col = wild ? INK : hex ?? '#888888';
+  const suit = wild ? null : suitOf(card?.color) ?? suitOf(hex);
+  const r = w * 0.12;
+  const band = h * 0.4;
+  const paper = kind === 'storm' ? STORM_BG : PAPER;
+  const big = h >= 120;
   g.save();
   g.translate(x, y);
   if (rot) g.rotate(rot);
-  cardBody(g, w, h, {
-    top: '#2b3f73',
-    bottom: '#121a36',
-    shadow,
-    inside(g2, iw, ih) {
-      g2.fillStyle = 'rgba(255,255,255,.06)';
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2;
-        g2.beginPath();
-        g2.moveTo(0, 0);
-        g2.arc(0, 0, ih, a, a + Math.PI / 16);
-        g2.closePath();
-        g2.fill();
-      }
-      g2.strokeStyle = 'rgba(246,236,210,.25)';
-      g2.lineWidth = Math.max(1, iw * 0.015);
-      roundRect(g2, -iw / 2 + iw * 0.08, -ih / 2 + iw * 0.08, iw * 0.84, ih - iw * 0.16, iw * 0.06);
-      g2.stroke();
-    },
-  });
-  seal(g, 0, 0, w * 0.34, '#f2c14e', INK);
-  g.beginPath();
-  g.arc(0, 0, w * 0.27, 0, Math.PI * 2);
-  g.fillStyle = '#e8484d';
+  if (glow) {
+    g.save();
+    g.shadowColor = glow;
+    g.shadowBlur = w * 0.35;
+    g.fillStyle = glow;
+    roundRect(g, -w / 2, -h / 2, w, h, r);
+    g.fill();
+    g.restore();
+  }
+  if (shadow) {
+    g.fillStyle = 'rgba(0,0,0,.3)';
+    roundRect(g, -w / 2 + w * 0.02, -h / 2 + w * 0.05, w, h, r);
+    g.fill();
+  }
+  roundRect(g, -w / 2, -h / 2, w, h, r);
+  g.fillStyle = paper;
   g.fill();
-  g.strokeStyle = INK;
-  g.lineWidth = Math.max(1, w * 0.015);
-  g.stroke();
   g.save();
-  g.rotate(-0.22);
-  outlined(g, 'SHED!', 0, w * 0.01, { size: w * 0.19, color: CREAM, stroke: INK, font: SERIF, line: Math.max(2, w * 0.035) });
+  roundRect(g, -w / 2, -h / 2, w, h, r);
+  g.clip();
+  // The band: one suit with its pattern, or all four for a Wild.
+  if (wild) {
+    SUIT_ORDER.forEach((k, i) => {
+      g.fillStyle = SUITS[k];
+      g.fillRect(-w / 2 + (w / 4) * i, -h / 2, w / 4 + 0.5, band);
+    });
+  } else {
+    g.fillStyle = col;
+    g.fillRect(-w / 2, -h / 2, w, band);
+    if (suit) pattern(g, PATTERN[suit], -w / 2, -h / 2, w, band, 'rgba(255,246,234,.2)', Math.max(0.3, w / 140));
+  }
+  g.fillStyle = 'rgba(0,0,0,.14)';
+  g.fillRect(-w / 2, -h / 2 + band - h * 0.025, w, h * 0.025);
+  // The crimped edge, like a seed packet's.
+  g.fillStyle = paper;
+  const n = 7;
+  for (let i = 0; i < n; i++) {
+    g.beginPath();
+    g.arc(-w / 2 + (w / n) * (i + 0.5), -h / 2 + band, w / n / 2, Math.PI, Math.PI * 2);
+    g.fill();
+  }
+  // A darker foot along the bottom edge.
+  g.fillStyle = 'rgba(0,0,0,.1)';
+  g.fillRect(-w / 2, h / 2 - h * 0.035, w, h * 0.035);
   g.restore();
-  star(g, -w * 0.3, -h * 0.34, w * 0.05, '#f2c14e');
-  star(g, w * 0.3, h * 0.34, w * 0.05, '#f2c14e');
+  // Suit symbols on the band, and the corner index.
+  if (wild) SUIT_ORDER.forEach((k, i) => suitIcon(g, k, -w / 2 + (w / 4) * (i + 0.5), -h / 2 + band * 0.48, w * 0.2, PAPER, 'rgba(0,0,0,.3)'));
+  else if (suit) suitIcon(g, suit, 0, -h / 2 + band * 0.5, w * 0.36, PAPER, 'rgba(0,0,0,.3)');
+  if (w >= 56 && !wild) {
+    const idx = kind === 'number' ? String(card.value) : INDEX[kind];
+    const cx = -w / 2 + w * 0.15;
+    const cy = -h / 2 + h * 0.085;
+    if (idx) bold(g, idx, cx, cy, w * (idx.length > 1 ? 0.15 : 0.18), PAPER, null);
+    else drawSymbol(g, kind, null, cx, cy, w * 0.2, PAPER, { small: true });
+  }
+  // The big mark on the cream (or the storm's dark) below.
+  const my = -h / 2 + band + (h - band) * (big && kind !== 'number' ? 0.42 : 0.5);
+  const line = Math.max(2, w * 0.045);
+  if (kind === 'number') {
+    const str = String(card?.value ?? '?');
+    bold(g, str, 0, my + h * 0.02, h * 0.42, col, line);
+    if (str === '6' || str === '9') {
+      // An underline, so a 6 and a 9 can't be mixed up upside down.
+      g.fillStyle = col;
+      g.strokeStyle = INK;
+      g.lineWidth = Math.max(1, w * 0.02);
+      roundRect(g, -w * 0.13, my + h * 0.22, w * 0.26, h * 0.04, h * 0.02);
+      g.fill();
+      g.stroke();
+    }
+  } else if (kind === 'draw2') {
+    bold(g, '+2', 0, my + h * 0.02, h * 0.32, col, line);
+  } else if (kind === 'storm') {
+    stormCloud(g, 0, my - h * 0.08, w * 0.24);
+  } else if (kind === 'wild') {
+    goldStar(g, 0, my, w * 0.3, Math.max(1.5, w * 0.035));
+  } else {
+    drawSymbol(g, kind, null, 0, my, w * 0.66, col, { t });
+  }
+  if (big && NAME[kind]) {
+    g.save();
+    g.font = canvasFont('text', Math.max(18, Math.round(w * 0.14)), 700);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = kind === 'storm' ? '#ffe7a0' : wild ? INK : darken(col, 0.25);
+    g.fillText(kind === 'storm' ? 'Storm +4' : NAME[kind], 0, h / 2 - h * 0.09, w * 0.86);
+    g.restore();
+  } else if (kind === 'storm') {
+    bold(g, '+4', 0, h / 2 - h * 0.14, h * 0.2, '#ffe7a0', Math.max(2, w * 0.04));
+  }
+  // The keyline, then the chosen suit of a played Wild as a ring.
+  roundRect(g, -w / 2, -h / 2, w, h, r);
+  g.strokeStyle = 'rgba(29,16,32,.55)';
+  g.lineWidth = Math.max(1.2, w * 0.018);
+  g.stroke();
+  if (chosen && wild) {
+    roundRect(g, -w / 2 - 5, -h / 2 - 5, w + 10, h + 10, r + 5);
+    g.strokeStyle = INK;
+    g.lineWidth = Math.max(4, w * 0.07);
+    g.stroke();
+    g.strokeStyle = lighten(chosen, 0.35);
+    g.lineWidth = Math.max(2, w * 0.04);
+    g.stroke();
+  }
+  g.restore();
+}
+
+/** The back of a Shed! card: moss green with a cream garden trellis and a sprout on a round badge. */
+export function drawBack(g, x, y, w, h, { rot = 0, shadow = true } = {}) {
+  const r = w * 0.12;
+  g.save();
+  g.translate(x, y);
+  if (rot) g.rotate(rot);
+  if (shadow) {
+    g.fillStyle = 'rgba(0,0,0,.3)';
+    roundRect(g, -w / 2 + w * 0.02, -h / 2 + w * 0.05, w, h, r);
+    g.fill();
+  }
+  roundRect(g, -w / 2, -h / 2, w, h, r);
+  g.fillStyle = '#1f5a3f';
+  g.fill();
+  const m = w * 0.08;
+  g.save();
+  roundRect(g, -w / 2 + m, -h / 2 + m, w - m * 2, h - m * 2, r * 0.6);
+  g.clip();
+  g.fillStyle = '#287052';
+  g.fillRect(-w / 2, -h / 2, w, h);
+  g.strokeStyle = 'rgba(255,246,234,.45)';
+  g.lineWidth = Math.max(1, w * 0.025);
+  const step = w * 0.22;
+  for (let k = -6; k <= 6; k++) {
+    g.beginPath();
+    g.moveTo(-w / 2 + k * step, -h / 2);
+    g.lineTo(-w / 2 + k * step + h, h / 2);
+    g.moveTo(w / 2 - k * step, -h / 2);
+    g.lineTo(w / 2 - k * step - h, h / 2);
+    g.stroke();
+  }
+  g.restore();
+  g.beginPath();
+  g.arc(0, 0, w * 0.25, 0, Math.PI * 2);
+  g.fillStyle = PAPER;
+  g.fill();
+  g.strokeStyle = '#1f5a3f';
+  g.lineWidth = Math.max(1, w * 0.03);
+  g.stroke();
+  g.strokeStyle = '#2f8a5a';
+  g.fillStyle = '#2f8a5a';
+  g.lineWidth = Math.max(1.2, w * 0.04);
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(0, w * 0.15);
+  g.lineTo(0, -w * 0.04);
+  g.stroke();
+  g.beginPath();
+  g.ellipse(-w * 0.07, -w * 0.07, w * 0.08, w * 0.04, -0.6, 0, Math.PI * 2);
+  g.ellipse(w * 0.07, -w * 0.09, w * 0.08, w * 0.04, 0.6, 0, Math.PI * 2);
+  g.fill();
+  roundRect(g, -w / 2, -h / 2, w, h, r);
+  g.strokeStyle = 'rgba(29,16,32,.55)';
+  g.lineWidth = Math.max(1.2, w * 0.018);
+  g.stroke();
   g.restore();
 }
 

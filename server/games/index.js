@@ -54,6 +54,8 @@
 //     hand: {                              // tappable playing cards; sends { key, value: card.id }
 //       key: 'play', cards: [{ id, label, color, small?, playable?, dim?, selected? }],
 //       // playable:false = dimmed, not tappable; dim:true = dimmed but still tappable; selected:true = raised
+//       title?, lift?: true, locked?: true,  // title = a caption above; lift = playable cards rise (your turn);
+//                                          //   locked = not tappable but not greyed (a hand to plan with)
 //     },
 //     hands: [{ title?, key, cards }],     // instead of `hand`: several rows of cards, each with an
 //                                          //   optional caption (a market row above your own hand, say)
@@ -130,6 +132,7 @@
 //     },                                   //   with key, a tap sends { key, value: card.id }
 //     tally.look: 'steppers',              // the tally drawn as cards: tap to add one, − under each to take
 //                                          //   one back (same actions; group.hint replaces the help line)
+//     banner: { label, hot? },             // a big line by the thumb ("You're up in 3"); hot = cream (you're next)
 //     footer: 'Waiting for 3 more…',       // small muted text
 //     timer: { left: 12, limit: 60 },       // your-turn countdown pinned at the top; turns amber, then
 //                                          // red and pulsing (with a buzz) as it runs out

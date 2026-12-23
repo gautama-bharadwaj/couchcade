@@ -590,7 +590,7 @@ function renderScreen(screen) {
       if (h.note) t.append(el('span', '', h.note));
       wrap.append(t);
     }
-    const hand = el('div', `hand${h.cols ? ' cols' : ''}`);
+    const hand = el('div', `hand${h.cols ? ' cols' : ''}${h.locked ? ' locked' : ''}${h.lift ? ' lift' : ''}`);
     // cols = a fixed grid: the cards grow to fill the width (up to 96 px wide).
     let cw = 64;
     let ch = 92;
@@ -697,6 +697,7 @@ function renderScreen(screen) {
   else wheelNudge = null;
 
   if (screen.hint) wrap.append(el('div', 'hint', screen.hint));
+  if (screen.banner) wrap.append(el('div', `k-banner${screen.banner.hot ? ' hot' : ''}`, screen.banner.label));
   if (screen.actions?.length) {
     const acts = el('div', `acts${screen.actionsRow && screen.actions.length > 1 ? ' row2' : ''}`);
     for (const a of screen.actions) {

@@ -585,9 +585,10 @@ const plainLine = (line) => String(line).replace(/ \(bot\)/g, '');
 function sidePanel(ctx, s, now) {
   slab(ctx, 80, 40, 200, 78, 18, 'rgba(22,16,26,.9)', { lip: 5 });
   label(ctx, 'Shed!', 180, 80, { size: 46, font: 'display', color: K_CREAM });
-  slab(ctx, 1290, 40, 230, 78, 18, 'rgba(22,16,26,.9)', { lip: 5 });
+  // Clear of the top-right player's plate (which ends at x 1305).
+  slab(ctx, 1326, 40, 194, 78, 18, 'rgba(22,16,26,.9)', { lip: 5 });
   ctx.save();
-  ctx.translate(1336, 79);
+  ctx.translate(1362, 79);
   ctx.rotate((now / 1600) * s.dir);
   ctx.strokeStyle = K_CREAM;
   ctx.lineWidth = 5;
@@ -596,8 +597,8 @@ function sidePanel(ctx, s, now) {
   ctx.arc(0, 0, 18, 0.4, Math.PI * 2 - 0.4);
   ctx.stroke();
   ctx.restore();
-  label(ctx, 'Play goes', 1372, 64, { size: 22, color: K_CREAM, align: 'left' });
-  label(ctx, s.dir > 0 ? 'clockwise' : 'anticlockwise', 1372, 94, { size: 22, color: K_CREAM, align: 'left', maxW: 136 });
+  label(ctx, 'Play goes', 1394, 64, { size: 22, color: K_CREAM, align: 'left' });
+  label(ctx, s.dir > 0 ? 'clockwise' : 'anticlockwise', 1394, 94, { size: 22, color: K_CREAM, align: 'left', maxW: 116 });
 }
 
 // ---- Shows ------------------------------------------------------------------------------------
