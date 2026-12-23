@@ -140,7 +140,7 @@ The server logs joins, leaves, reconnects, game starts and finishes, errors (wit
 
 ## Releasing
 
-The downloads are built by `.github/workflows/release.yml`. Push a tag to build every platform, smoke test each binary and publish a GitHub Release with the files:
+The downloads are built by `.github/workflows/release.yml`. Push a tag to build every platform, smoke test each binary and publish a GitHub Release with the files. Each build adds its file to the release as soon as it passes, and npm doesn't wait for the builds, so a macOS runner that's slow to show up never holds up the rest. If a build fails or GitHub cancels it, re-run just that job (Actions > the run > Re-run failed jobs) and it adds its file to the same release:
 
 ```bash
 npm version minor        # bumps package.json and package-lock.json, commits, and tags v0.2.0
