@@ -1,6 +1,6 @@
 # Couchcade
 
-Party games on the big screen, with your phone as the controller. Any computer connected to the TV (or any big screen with a browser) shows the game; phones on the same Wi-Fi join by scanning a QR code. Nobody installs anything on their phone, there are no accounts, and nothing goes over the internet.
+Party games on the big screen, with your phone as the controller. Any computer connected to the TV (or any big screen with a browser) shows the game; phones on the same Wi-Fi join by scanning a QR code. Nobody installs anything on their phone, there are no accounts, and when you run it yourself nothing goes over the internet.
 
 <p align="center">
   <img src="docs/screenshots/lobby-tv.webp" alt="The Couchcade lobby on the TV: the game picker, the players and a QR code to join" width="640">
@@ -8,6 +8,10 @@ Party games on the big screen, with your phone as the controller. Any computer c
 </p>
 
 Twenty games for 2 to 10 players (some work solo), from card and board games played on your phone's screen to joystick brawlers. Bots can fill any empty seats. It runs on macOS, Windows and Linux, from a download, `npx couchcade`, Docker or the source.
+
+No computer to set up? Open [couchcade.app](https://couchcade.app) in the browser of a TV, laptop or iPad everyone can see, and host a game there. Phones join by scanning its QR code or typing its room code, on any network.
+
+Every game has its own page with a short clip from the real game and how to play: click its name below.
 
 **Contents:** [Games](#games) · [Run it](#run-it) · [Playing](#playing) · [Troubleshooting](#troubleshooting) · [Contributing](CONTRIBUTING.md)
 
@@ -17,120 +21,120 @@ The game picker has two tabs. **Board & Card** games are turn-based: your hand, 
 
 ### Board & Card
 
-#### Shed! · 2–8 players
-A suit-matching card game with four suits: Sun, Leaf, Ember and Moon. Your hand is on your phone: match the top card's suit or number, use Skip, Reverse, +2, Wilds and Storm +4, play a Swap to trade hands with anyone, stack +2s and +4s to pass the penalty along, and tap **Shed!** before someone catches you.
+#### [Shed!](docs/games/shed.md) · 2–8 players
+A suit-matching card game with four suits: Sun, Leaf, Ember and Moon. Your hand is on your phone: match the top card's suit or number, use Skip, Reverse, +2, Wilds and Storm +4, play a Swap to trade hands with anyone, stack +2s and +4s to pass the penalty along, and tap **Shed!** before someone catches you. [Watch it and see how to play →](docs/games/shed.md)
 
 <p>
   <img src="docs/screenshots/shed-tv.webp" alt="Shed! on the TV" width="560">
   <img src="docs/screenshots/shed-phone.webp" alt="Shed! hand on a phone" height="315">
 </p>
 
-#### Live Wire · 2–8 players
-A push-your-luck card game in a fireworks workshop. Play cards, then draw from the crate; draw a Bomb and you're out, unless you douse it with a Bucket (and secretly hide it back in the crate) or cut the right one of three wires. Peek, nudge, skip and pass the trouble along with 12 kinds of card. The TV shows the odds of a Bomb and a burning fuse as the turn timer. Last one standing wins.
+#### [Live Wire](docs/games/fuse.md) · 2–8 players
+A push-your-luck card game in a fireworks workshop. Play cards, then draw from the crate; draw a Bomb and you're out, unless you douse it with a Bucket (and secretly hide it back in the crate) or cut the right one of three wires. Peek, nudge, skip and pass the trouble along with 12 kinds of card. The TV shows the odds of a Bomb and a burning fuse as the turn timer. Last one standing wins. [Watch it and see how to play →](docs/games/fuse.md)
 
 <p>
   <img src="docs/screenshots/fuse-tv.webp" alt="Live Wire on the TV" width="560">
   <img src="docs/screenshots/fuse-phone.webp" alt="A Live Wire hand on a phone" height="315">
 </p>
 
-#### Midnight Gala · 4–8 players
-Hidden roles in a mansion. Secret Thieves steal gems at night; everyone picks a room, compares alibis and evidence in the morning, and votes someone out. Roles: Thief, Detective, Bodyguard (5+), Gossip (6+) and Guest.
+#### [Midnight Gala](docs/games/gala.md) · 4–8 players
+Hidden roles in a mansion. Secret Thieves steal gems at night; everyone picks a room, compares alibis and evidence in the morning, and votes someone out. Roles: Thief, Detective, Bodyguard (5+), Gossip (6+) and Guest. [Watch it and see how to play →](docs/games/gala.md)
 
 <p>
   <img src="docs/screenshots/gala-tv.webp" alt="Midnight Gala on the TV: a vote reveals the Detective" width="560">
   <img src="docs/screenshots/gala-phone.webp" alt="Voting on a phone in Midnight Gala" height="315">
 </p>
 
-#### Tint & Tell · 2–10 players
-A color-clue game around a big color wheel. The Teller picks a secret swatch and gives a one-word clue (no color names); everyone pins a guess on their phone's wheel. Then a two-word clue, and a chance to move. Closer pins score more, and the Teller scores the best guess.
+#### [Tint & Tell](docs/games/tint.md) · 2–10 players
+A color-clue game around a big color wheel. The Teller picks a secret swatch and gives a one-word clue (no color names); everyone pins a guess on their phone's wheel. Then a two-word clue, and a chance to move. Closer pins score more, and the Teller scores the best guess. [Watch it and see how to play →](docs/games/tint.md)
 
 <p>
   <img src="docs/screenshots/tint-tv.webp" alt="Tint & Tell on the TV" width="560">
   <img src="docs/screenshots/tint-phone.webp" alt="Placing a pin on the color wheel on a phone" height="315">
 </p>
 
-#### Dragon Hoard · 4–10 players in two teams, or 2–3 co-op
-A team word-clue game. 25 words on the TV each hide an Ember gem, a Frost gem, dust or the sleeping dragon. Each team's Keeper sees the key on their phone and gives one word and a number ("ocean 3"); teammates talk it over and vote on their phones. Find all your gems first, and don't wake the dragon. 1,628 words, and no word comes back until the whole list has been dealt.
+#### [Dragon Hoard](docs/games/hoard.md) · 4–10 players in two teams, or 2–3 co-op
+A team word-clue game. 25 words on the TV each hide an Ember gem, a Frost gem, dust or the sleeping dragon. Each team's Keeper sees the key on their phone and gives one word and a number ("ocean 3"); teammates talk it over and vote on their phones. Find all your gems first, and don't wake the dragon. 1,628 words, and no word comes back until the whole list has been dealt. [Watch it and see how to play →](docs/games/hoard.md)
 
 <p>
   <img src="docs/screenshots/hoard-tv.webp" alt="Dragon Hoard on the TV" width="560">
   <img src="docs/screenshots/hoard-phone.webp" alt="Voting for a word on a phone in Dragon Hoard" height="315">
 </p>
 
-#### Tune In · 2–10 players, co-op
-A radio-dial guessing game. Each card is a band between two opposites (Bland ↔ Spicy) with a secret station on it. The DJ gives a clue; everyone drags their own needle, and the red needle on the TV is the crowd's average, so talk it out. 423 original cards.
+#### [Tune In](docs/games/tunein.md) · 2–10 players, co-op
+A radio-dial guessing game. Each card is a band between two opposites (Bland ↔ Spicy) with a secret station on it. The DJ gives a clue; everyone drags their own needle, and the cream Crowd needle on the TV shows everyone's average, so talk it out. 423 original cards. [Watch it and see how to play →](docs/games/tunein.md)
 
 <p>
   <img src="docs/screenshots/tunein-tv.webp" alt="Tune In on the TV" width="560">
   <img src="docs/screenshots/tunein-phone.webp" alt="Tuning the dial on a phone" height="315">
 </p>
 
-#### Tidewake · 2–6 players
-An island trading board game. Settle a volcanic island that grows Driftwood, Coconut, Fish, Shell and Stone; roll, collect, trade with each other or the bank, and build Trails, Huts and Lighthouses from a map on your phone. Roll a 7 and the volcano erupts. The island is shuffled every game. First to 8 points.
+#### [Tidewake](docs/games/tidewake.md) · 2–6 players
+An island trading board game. Settle a volcanic island that grows Driftwood, Coconut, Fish, Shell and Stone; roll, collect, trade with each other or the bank, and build Trails, Huts and Lighthouses from a map on your phone. Roll a 7 and the volcano erupts. The island is shuffled every game. First to 8 points. [Watch it and see how to play →](docs/games/tidewake.md)
 
 <p>
   <img src="docs/screenshots/tidewake-tv.webp" alt="Tidewake on the TV" width="560">
   <img src="docs/screenshots/tidewake-phone.webp" alt="Choosing where to build on a phone in Tidewake" height="315">
 </p>
 
-#### Dive Log · 2 players
-A two-player card game across five dive sites: Coral Reef, Kelp Forest, Shipwreck, Ice Caves and The Abyss. Play numbered cards on your side of a site, always deeper (each card higher than the last), or discard them for your rival to pick up. Every dive you start costs 20 points, so only start the ones you can finish; Treasure Maps played first double or triple a dive, losses too. Three rounds, highest total wins.
+#### [Dive Log](docs/games/deepdive.md) · 2 players
+A two-player card game across five dive sites: Coral Reef, Kelp Forest, Shipwreck, Ice Caves and The Abyss. Play numbered cards on your side of a site, always deeper (each card higher than the last), or discard them for your rival to pick up. Every dive you start costs 20 points, so only start the ones you can finish; Treasure Maps played first double or triple a dive, losses too. Three rounds, highest total wins. [Watch it and see how to play →](docs/games/deepdive.md)
 
 <p>
   <img src="docs/screenshots/deepdive-tv.webp" alt="Dive Log on the TV: five dive sites with both players' dives" width="560">
   <img src="docs/screenshots/deepdive-phone.webp" alt="A Dive Log hand on a phone" height="315">
 </p>
 
-#### Bazaar · 2 players
-A trading duel between two merchants at one market. On your turn take a good, take all the bullock carts, swap cards with the market, or sell a set of one good for coins: the first sales of each good pay the most, and big sets earn bonus coins. Whoever has more bullock carts earns a bonus too. Win two rounds to win the bazaar.
+#### [Bazaar](docs/games/bazaar.md) · 2 players
+A trading duel between two merchants at one market. On your turn take a good, take all the bullock carts, swap cards with the market, or sell a set of one good for coins: the first sales of each good pay the most, and big sets earn bonus coins. Whoever has more bullock carts earns a bonus too. Win two rounds to win the bazaar. [Watch it and see how to play →](docs/games/bazaar.md)
 
 <p>
   <img src="docs/screenshots/bazaar-tv.webp" alt="Bazaar on the TV" width="560">
   <img src="docs/screenshots/bazaar-phone.webp" alt="Picking cards to sell on a phone in Bazaar" height="315">
 </p>
 
-#### Fox in the Henhouse · 5–10 players
-A hidden-team voting game. Most of you are hens; a few are foxes in chicken suits, and one is the Boss Fox. Each round the Rooster picks a Keeper and everyone votes on the pair. The Rooster draws three cards, secretly tosses one and passes two; the Keeper plays one, an Egg for the nest or a Tunnel under the fence, and then both say what they saw (foxes fib). Five eggs or chasing off the Boss Fox wins for the hens; six tunnels, or the Boss Fox voted in as Keeper after three, wins for the foxes. Tunnels give the Rooster powers: peek, sniff out a team, pick the next Rooster, or chase someone out.
+#### [Fox in the Henhouse](docs/games/henhouse.md) · 5–10 players
+A hidden-team voting game. Most of you are hens; a few are foxes in chicken suits, and one is the Boss Fox. Each round the Rooster picks a Keeper and everyone votes on the pair. The Rooster draws three cards, secretly tosses one and passes two; the Keeper plays one, an Egg for the nest or a Tunnel under the fence, and then both say what they saw (foxes fib). Five eggs or chasing off the Boss Fox wins for the hens; six tunnels, or the Boss Fox voted in as Keeper after three, wins for the foxes. Tunnels give the Rooster powers: peek, sniff out a team, pick the next Rooster, or chase someone out. [Watch it and see how to play →](docs/games/henhouse.md)
 
 <p>
   <img src="docs/screenshots/henhouse-tv.webp" alt="Fox in the Henhouse on the TV: the nest, the fence and the coop on its perch" width="560">
   <img src="docs/screenshots/henhouse-phone.webp" alt="Tossing one of three cards on a phone in Fox in the Henhouse" height="315">
 </p>
 
-#### Wreckers · 5–10 players
-Hidden loyalties at a lighthouse. Most of you are Keepers; two or three are secret Wreckers who know each other. Each night the Captain picks a crew, everyone votes Aye or Nay on their phone, and the crew secretly lights the lamp or douses it: one douse (two on the fourth ship with 7 or more) and the ship hits the rocks. Three ships home safe and the Keepers win; three wrecks, or five crews turned down in a row, and the Wreckers win. One Keeper is the Lookout, who knows the Wreckers, but if the Keepers win the Wreckers' Ringleader gets one guess at the Lookout to steal it.
+#### [Wreckers](docs/games/wreckers.md) · 5–10 players
+Hidden loyalties at a lighthouse. Most of you are Keepers; two or three are secret Wreckers who know each other. Each night the Captain picks a crew, everyone votes Aye or Nay on their phone, and the crew secretly lights the lamp or douses it: one douse (two on the fourth ship with 7 or more) and the ship hits the rocks. Three ships home safe and the Keepers win; three wrecks, or five crews turned down in a row, and the Wreckers win. One Keeper is the Lookout, who knows the Wreckers, but if the Keepers win the Wreckers' Ringleader gets one guess at the Lookout to steal it. [Watch it and see how to play →](docs/games/wreckers.md)
 
 <p>
   <img src="docs/screenshots/wreckers-tv.webp" alt="Wreckers on the TV: the crew's cards turn over and a ship hits the rocks" width="560">
   <img src="docs/screenshots/wreckers-phone.webp" alt="Choosing to light or douse the lamp on a phone in Wreckers" height="315">
 </p>
 
-#### Open Mic · 3–10 players
-A comedy club of funny answers. Everyone gets two prompts on their phone ("A terrible name for a hair salon") and types the funniest answer they can. Each prompt goes to two players, and their answers face off on the TV with no names on them while everyone else votes. Every vote scores; take every vote for a Mic Drop. Round 2 is worth double, and the final round, The Encore, has everyone answer the same prompt for triple points. 580 prompts, never repeated until they've all been played.
+#### [Open Mic](docs/games/openmic.md) · 3–10 players
+A comedy club of funny answers. Everyone gets two prompts on their phone ("A terrible name for a hair salon") and types the funniest answer they can. Each prompt goes to two players, and their answers face off on the TV with no names on them while everyone else votes. Every vote scores; take every vote for a Mic Drop. Round 2 is worth double, and the final round, The Encore, has everyone answer the same prompt for triple points. 580 prompts, never repeated until they've all been played. [Watch it and see how to play →](docs/games/openmic.md)
 
 <p>
   <img src="docs/screenshots/openmic-tv.webp" alt="Open Mic on the TV: two answers on cue cards and the votes for each" width="560">
   <img src="docs/screenshots/openmic-phone.webp" alt="Voting for the funnier answer on a phone in Open Mic" height="315">
 </p>
 
-#### Doodle Post · 4–10 players
-A drawing-and-guessing relay. Everyone picks a secret word for their own sketchbook; then the books go round the table. Draw the word on your phone, the next player writes what they think your drawing shows, the next draws that guess, and so on, each seeing only the page before theirs. At the end the TV opens the mail: every book, page by page, so you see what your word turned into. Matching guesses score for the guesser and the artist, and everyone votes for the best page in each book.
+#### [Doodle Post](docs/games/doodle.md) · 4–10 players
+A drawing-and-guessing relay. Everyone picks a secret word for their own sketchbook; then the books go round the table. Draw the word on your phone, the next player writes what they think your drawing shows, the next draws that guess, and so on, each seeing only the page before theirs. At the end the TV opens the mail: every book, page by page, so you see what your word turned into. Matching guesses score for the guesser and the artist, and everyone votes for the best page in each book. [Watch it and see how to play →](docs/games/doodle.md)
 
 <p>
   <img src="docs/screenshots/doodle-tv.webp" alt="Doodle Post on the TV: a book's drawing and the guess after it" width="560">
   <img src="docs/screenshots/doodle-phone.webp" alt="Drawing a word on a phone in Doodle Post" height="315">
 </p>
 
-#### Tall Tales · 3–10 players
-A bluffing trivia game. The TV shows a strange but true fact with a word missing ("A group of flamingos is called a ___"). Everyone types a fake answer that sounds true; then all the fakes go up with the real one, and everyone picks the one they believe. 1,000 points for finding the truth, 500 for every friend your fake fools. Over 400 original facts.
+#### [Tall Tales](docs/games/tales.md) · 3–10 players
+A bluffing trivia game. The TV shows a strange but true fact with a word missing ("A group of flamingos is called a ___"). Everyone types a fake answer that sounds true; then all the fakes go up with the real one, and everyone picks the one they believe. 1,000 points for finding the truth, 500 for every friend your fake fools. Over 400 original facts. [Watch it and see how to play →](docs/games/tales.md)
 
 <p>
   <img src="docs/screenshots/tales-tv.webp" alt="Tall Tales on the TV: the true answer stamped on the corkboard" width="560">
   <img src="docs/screenshots/tales-phone.webp" alt="Picking the answer you believe on a phone in Tall Tales" height="315">
 </p>
 
-#### Rajdhani · 2–5 players
-Link India by rail. The TV shows the whole country, from Srinagar and Amritsar down to Kochi and Kanyakumari, from Bhuj in the west to Guwahati and Imphal in the east, with six train lines between its cities. Collect line cards (a Tatkal card stands in for any line), then lay your train coaches on a route by paying cards of its line; longer routes score far more. Your phone holds your secret trips, like Delhi to Kolkata: join both cities with your own routes by the end to score them, or lose their points. The longest unbroken line earns 10 more.
+#### [Rajdhani](docs/games/rajdhani.md) · 2–5 players
+Link India by rail. The TV shows the whole country, from Srinagar and Amritsar down to Kochi and Kanyakumari, from Bhuj in the west to Guwahati and Imphal in the east, with six train lines between its cities. Collect line cards (a Tatkal card stands in for any line), then lay your train coaches on a route by paying cards of its line; longer routes score far more. Your phone holds your secret trips, like Delhi to Kolkata: join both cities with your own routes by the end to score them, or lose their points. The longest unbroken line earns 10 more. [Watch it and see how to play →](docs/games/rajdhani.md)
 
 <p>
   <img src="docs/screenshots/rajdhani-tv.webp" alt="Rajdhani on the TV: a rail map of India with routes being built" width="560">
@@ -145,15 +149,15 @@ In every arcade game the phone is a controller: drag anywhere on the left half t
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/stickup-tv.webp" alt="Stickup on the TV"><br><b>Stickup</b> · 2–8 players<br>A side-view stick-figure brawl. Grab weapons that parachute in (bat, pistol, shotgun, grenades, railgun) across Rooftops, a Factory and a Lava Pit. First to 5 rounds.</td>
-    <td width="50%"><img src="docs/screenshots/bumper-tv.webp" alt="Bumper Arena on the TV"><br><b>Bumper Arena</b> · 1–8 players<br>Dash into each other and shove everyone off a shrinking platform. Last one on wins the round; first to 3.</td>
+    <td width="50%"><img src="docs/screenshots/stickup-tv.webp" alt="Stickup on the TV"><br><b><a href="docs/games/stickup.md">Stickup</a></b> · 2–8 players<br>A side-view stick-figure brawl. Grab weapons that parachute in (bat, pistol, shotgun, grenades, railgun) across Rooftops, a Factory and a Lava Pit. First to 5 rounds.</td>
+    <td width="50%"><img src="docs/screenshots/bumper-tv.webp" alt="Bumper Arena on the TV"><br><b><a href="docs/games/bumper.md">Bumper Arena</a></b> · 1–8 players<br>Dash into each other and shove everyone off a shrinking platform. Last one on wins the round; first to 3.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/sumo-tv.webp" alt="Sumo Spin on the TV"><br><b>Sumo Spin</b> · 1–8 players<br>Push everyone off a spinning, tilting ring. Hold to charge a lunge, and dodge at the last moment to send the lunger stumbling.</td>
-    <td><img src="docs/screenshots/potato-tv.webp" alt="Hot Potato Pileup on the TV"><br><b>Hot Potato Pileup</b> · 2–8 players<br>Someone always holds a ticking bomb with a secret fuse. Tackle to pass it, hop to dodge, and don't be holding it when it blows.</td>
+    <td><img src="docs/screenshots/sumo-tv.webp" alt="Sumo Spin on the TV"><br><b><a href="docs/games/sumo.md">Sumo Spin</a></b> · 1–8 players<br>Push everyone off a spinning, tilting ring. Hold to charge a lunge, and dodge at the last moment to send the lunger stumbling.</td>
+    <td><img src="docs/screenshots/potato-tv.webp" alt="Hot Potato Pileup on the TV"><br><b><a href="docs/games/potato.md">Hot Potato Pileup</a></b> · 2–8 players<br>Someone always holds a ticking bomb with a secret fuse. Tackle to pass it, hop to dodge, and don't be holding it when it blows.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/pillowfort-tv.webp" alt="Pillow Fort Siege on the TV"><br><b>Pillow Fort Siege</b> · 2–8 players in two teams<br>Build a cushion fort around your teddy bear, then lob pillows to knock down the other team's walls and bonk their teddy.</td>
+    <td><img src="docs/screenshots/pillowfort-tv.webp" alt="Pillow Fort Siege on the TV"><br><b><a href="docs/games/pillowfort.md">Pillow Fort Siege</a></b> · 2–8 players in two teams<br>Build a cushion fort around your teddy bear, then lob pillows to knock down the other team's walls and bonk their teddy.</td>
     <td valign="top"><b>Sandbox</b> · 1–8 players<br>Steer a dot around. Handy for checking that every phone connects and for measuring lag.</td>
   </tr>
 </table>
