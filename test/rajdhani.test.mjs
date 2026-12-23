@@ -141,9 +141,14 @@ test('trips are scored at the end; the longest line earns 10; two coaches left s
   setHand(g, a, { rose: 2 });
   g._debug.build(a, route(g, 'jaipur', 'udaipur').id, 'rose');
   assert.equal(st.lastTurns, 2);
+  const tag = (id) => g.playerView(id).screen.tag?.label;
+  assert.equal(tag(b), 'Your last turn!');
+  assert.equal(tag(a), 'Your last turn is next');
   g.onAction(b, { key: 'take', value: 'deck' });
   g.onAction(b, { key: 'take', value: 'deck' });
   assert.equal(st.phase, 'play');
+  assert.equal(tag(a), 'Your last turn!');
+  assert.equal(tag(b), "Last round: you're done");
   g.onAction(a, { key: 'take', value: 'deck' });
   g.onAction(a, { key: 'take', value: 'deck' });
   assert.equal(st.phase, 'over');
