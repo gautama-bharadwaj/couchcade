@@ -429,17 +429,43 @@ function cleanGuess(text) {
 }
 
 const ARTICLES = new Set(['a', 'an', 'the', 'some']);
+// Other names for words in the list (bunny counts for rabbit). Matched word by word, after plurals.
+const SAME_AS = {
+  bunny: 'rabbit', plane: 'airplane', aeroplane: 'airplane', tv: 'television', telly: 'television',
+  burger: 'hamburger', doughnut: 'donut', bike: 'bicycle', telephone: 'phone', cellphone: 'phone',
+  moustache: 'mustache', ufo: 'flying saucer',
+};
 const norm = (s) =>
-  String(s ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w && !ARTICLES.has(w))
-    .map((w) => w.replace(/(ies)$/, 'y').replace(/(?<=[^s])s$/, '')).join(' ');
+  String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
+    .filter((w) => w && !ARTICLES.has(w))
+    .map((w) => w.replace(/(ies)$/, 'y').replace(/(?<=[^s])s$/, ''))
+    .map((w) => SAME_AS[w] ?? w).join(' ');
 
-/** Does a guess say the same thing as a word (ignoring case, a/the, plurals and one typo)? */
+// Real words that are one letter away from a word in the list. A guess that spells one of these
+// (or another word from the list, like "house" for "horse") meant something else: it's not a typo.
+const NEAR_WORDS = `
+  ample apply piazza share sharp spark stark shack while whole snarl slider shake stake snare moose mousse
+  money cattle bride bridle inland clout lighting plant dessert trail trait racket rocker track trunk truce
+  traitor shooter canon ferry glass crowd scare scary chain choir cloak click crock hamper lander bloom brook
+  cheat chess crest align showman heard metal sauce braid brawn scoring storing snorting tackle trickle tinkle
+  bullet ballot boring capping cramping clamping knotting printing pointing panting manic thick flight fright
+  sonar ellipse shouting blank block paddle parry patty welding weeding wishing wasting shipping stopping
+  packing parting meteor resolving revolting mommy genre fairly trill mobster defective friend freed caddy
+  battle babble bumble flaming squad hunted taster vocation beech bench bleach breach coach cough crouch broker
+  prance price massage jingle juggle udder swing string stink sling stung hoarse horde hose
+`;
+const REAL_WORDS = new Set([...WORDS, ...NEAR_WORDS.split(/\s+/)].flatMap((w) => norm(w).split(' ')).filter(Boolean));
+
+/** Does a guess say the same thing as a word (ignoring case, accents, a/the, plurals, other names
+ *  like "bunny", and one typo that doesn't spell a different real word)? */
 export function sameWords(a, b) {
   const x = norm(a);
   const y = norm(b);
   if (!x || !y) return false;
   if (x === y || x.replace(/ /g, '') === y.replace(/ /g, '')) return true;
-  return Math.min(x.length, y.length) >= 5 && editDistance(x, y) <= 1;
+  if (Math.min(x.length, y.length) < 5 || editDistance(x, y) > 1) return false;
+  const meant = new Set(y.split(' '));
+  return !x.split(' ').some((w) => !meant.has(w) && REAL_WORDS.has(w));
 }
 
 function editDistance(a, b) {

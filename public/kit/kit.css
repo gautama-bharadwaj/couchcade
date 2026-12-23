@@ -168,6 +168,15 @@ body.k-turn #screen .pcard.drawn.sel { box-shadow: 0 0 0 3px #fff6ea, 0 8px 18px
 #screen .opts.big .opt .d { opacity: .85; }
 body.k-turn #screen .opts.big .opt { background: var(--tile, var(--card)); color: #fff6ea; }
 
+/* Inside the turn flood, the drawing pad's brush sizes and tools (Erase, Undo, Clear) and typed
+   answers are cream card stock with ink text, so their labels never sink into the flood. */
+body.k-turn #screen .sketch .size, body.k-turn #screen .sketch .tool { background: var(--card); color: var(--ink); border-color: transparent; box-shadow: 0 2px 0 rgba(29, 16, 32, .25); }
+body.k-turn #screen .sketch .size i { background: var(--ink); }
+body.k-turn #screen .sketch .size.sel, body.k-turn #screen .sketch .tool.sel { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+body.k-turn #screen .sketch .tool.sel { background: var(--ink); color: var(--card); }
+body.k-turn #screen .row input { background: var(--card); color: var(--ink); border-color: transparent; }
+body.k-turn #screen .row input::placeholder { color: rgba(29, 16, 32, .55); }
+
 /* Arcade pad: the phone floods in your seat colour (soft stripes); the stick side is an inset panel and the
    buttons are cream discs with ink labels. Out of the round (you.out) it goes night blue; holding the bomb
    (you.hot) it goes charcoal with a hazard edge. */
