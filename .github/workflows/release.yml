@@ -34,6 +34,8 @@ jobs:
           - { name: Linux x64, os: ubuntu-latest }
           - { name: Linux arm64, os: ubuntu-24.04-arm } # also 64-bit Raspberry Pi OS
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write # attaches its file to the GitHub Release
     steps:
       - uses: actions/checkout@v7
       - name: Check the tag matches package.json
@@ -75,21 +77,12 @@ jobs:
           path: dist/release/*
           if-no-files-found: error
 
-  release:
-    name: Publish the release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          path: release
-          merge-multiple: true
-      - name: Checksums
-        run: cd release && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
-      - name: Create the release and attach the files
+      # Each build attaches its own file to the release as soon as it passes, so a slow platform
+      # (macOS runners can queue for a long time) never holds up the others or npm. If one build
+      # fails or never gets a runner, re-run just that job: it adds its file to the same release.
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -102,10 +95,19 @@ jobs:
           - **Linux:** couchcade-linux-x64 or couchcade-linux-arm64; \`chmod +x\` it, then run it.
 
           Intel Mac, or anything else with Node.js 20+: \`npx couchcade\` or run from source (see the README)."
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Couchcade $TAG" --notes "$notes" --generate-notes
-          fi
-          gh release upload "$TAG" release/* --repo "$GITHUB_REPOSITORY" --clobber
+          # Several builds can finish together: whichever creates the release first wins, the rest use it.
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Couchcade $TAG" --notes "$notes" --generate-notes ||
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null
+          gh release upload "$TAG" dist/release/* --repo "$GITHUB_REPOSITORY" --clobber
+          # Checksums of every file attached so far. Each build redoes this after its own upload,
+          # so the last one to finish lists them all.
+          mkdir -p "$RUNNER_TEMP/assets" && cd "$RUNNER_TEMP/assets"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'couchcade-*' --pattern 'Couchcade-*' --clobber
+          rm -f SHA256SUMS.txt
+          if command -v sha256sum > /dev/null; then sha256sum * > SHA256SUMS.txt; else shasum -a 256 * > SHA256SUMS.txt; fi
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
 
   # npm, for `npx couchcade`, by trusted publishing: npm checks this workflow's GitHub identity
   # (OIDC), so there's no npm token to store or renew, and every version gets provenance.
@@ -113,10 +115,10 @@ jobs:
   # Settings > Trusted publishing > GitHub Actions, repository gautama-bharadwaj/couchcade,
   # workflow release.yml. Until then (or if that version is already published) this job skips
   # with a note, so a release never fails over npm.
+  # It doesn't wait for the app builds (npm ships the source, not the apps); it runs the full check itself.
   npm:
     name: Publish to npm
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -128,6 +130,10 @@ jobs:
           node-version: ${{ env.NODE_VERSION }} # trusted publishing needs npm 11.5.1+, which Node 26 has
           registry-url: https://registry.npmjs.org
           cache: npm
+      - name: Check the tag matches package.json
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          [ "$v" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json ($v)."; exit 1; }
       - run: npm ci
       - run: npm run check
       - name: Publish
