@@ -21,6 +21,8 @@ import { ALL as WORDS } from './doodle-words.js';
 import { botGuess, doodleFor, drawDoodle } from './doodle-bots.js';
 import { MAX_CHARS, decodeInk } from '../../public/art/ink.js';
 
+import { phoneMode } from './phone-mode.js';
+
 const T = { pick: 25, draw: 80, guess: 35, vote: 15, tally: 6 };
 // Each page shows this long when its owner doesn't turn it sooner (a drawing draws itself first).
 const SHOW_S = { word: 4, draw: 8, guess: 5 };
@@ -375,7 +377,7 @@ export default {
           limit: st.limit,
           step: st.step + 1,
           steps: offsets.length,
-          players: roster.map((id) => ({ id, name: name(id), color: colorOf(id), connected: connected(id), bot: isBot(id), score: score.get(id), done: st.done.has(id) })),
+          players: roster.map((id) => ({ id, name: name(id), color: colorOf(id), seat: players.get(id)?.colorIndex, connected: connected(id), bot: isBot(id), score: score.get(id), done: st.done.has(id) })),
         };
         if (st.phase === 'pick' || st.phase === 'draw' || st.phase === 'guess') {
           // Where each book is now (nothing of what's in them).
@@ -398,7 +400,8 @@ export default {
       },
 
       playerView(id) {
-        return { screen: { art: 'doodle', ...screenFor(id) } }; // envelopes, pencils, stars (public/art/doodle.js)
+        const screen = screenFor(id);
+        return { screen: { art: 'doodle', ...screen, mode: st.over ? undefined : phoneMode(screen) } }; // envelopes, pencils, stars (public/art/doodle.js)
       },
 
       // Everyone picks, draws and guesses at once, so the table waits for anyone still going whose
