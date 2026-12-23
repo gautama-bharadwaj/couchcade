@@ -107,6 +107,7 @@ export default {
       safeWire: null,
       cutWire: null,
       nudgeCard: null,
+      turnLeft: 0, // turn clock saved while picking a Swipe or X-Ray target
       alive: new Set(order),
       outOrder: [], // ids in the order they exploded
       winner: null,
@@ -370,8 +371,11 @@ export default {
         case 'wires':
           return cutWire(id, WIRES[Math.floor(Math.random() * 3)].id);
         case 'nudge':
+          // Same as tapping Keep: the top card stays and the turn goes on.
+          say(`${name(id)} left the top card where it was`);
+          st.nudgeCard = null;
           st.phase = 'play';
-          st.left = TURN_SECONDS;
+          st.left = Math.max(st.left, 12);
           return;
         case 'target': {
           const t = targets(id, true);
@@ -624,6 +628,8 @@ export default {
             return;
           case 'target':
             if (key === 'cancel') {
+              // Back to the turn clock, minus the time spent picking, so cancelling can't buy time.
+              st.left = Math.max(0, st.turnLeft - (CHOICE_SECONDS - st.left));
               st.phase = 'play';
               st.targeting = null;
               return;
@@ -643,6 +649,7 @@ export default {
               if (TARGETED.has(card.kind)) {
                 st.targeting = card;
                 st.phase = 'target';
+                st.turnLeft = st.left;
                 st.left = CHOICE_SECONDS;
                 return;
               }
