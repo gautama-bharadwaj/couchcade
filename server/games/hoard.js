@@ -323,9 +323,9 @@ export default {
           const voted = st.phase === 'guess' ? votesOn(x.i) : [];
           return {
             id: String(x.i),
-            label: x.word.charAt(0).toUpperCase() + x.word.slice(1),
+            label: x.word.toUpperCase(),
             color: show ? ownerColor(x.owner) : PARCHMENT,
-            ink: x.revealed && (x.owner === 'dust' || x.owner === 'dragon') ? '#e7e1d4' : '#1b2019', // on the carved stone
+            ink: x.revealed ? (x.owner === 'dust' ? '#c8bca2' : '#fff6e0') : show && x.owner === 'dragon' ? '#ffd2d2' : INK,
             art: x.revealed ? x.owner : show ? `key:${x.owner}` : 'hidden',
             dim: false,
             mark: x.revealed ? (x.owner === 'dragon' ? 'DRAGON' : x.owner === 'dust' ? 'dust' : '✓ gem') : x.owner === 'dragon' && show ? 'DRAGON' : undefined, // shown only without art
@@ -395,7 +395,7 @@ export default {
             lines: ['One word and a number: how many of your words it points to.', ...(st.error ? [`⚠ ${st.error}`] : [])],
             input: { key: 'clue', placeholder: 'ocean 3', maxLength: 24, submitLabel: 'Send' },
             grid: grid({ key: true }),
-            footer: `${coop ? 'Gem = yours' : 'Flame gem = Ember, shard = Frost'}, heap = dust, eye = dragon · ${timer}`,
+            footer: `${coop ? 'Orange = gems' : t.key === 'ember' ? 'Orange = yours, blue = theirs' : 'Blue = yours, orange = theirs'}, tan = dust · ${timer}`,
           };
         }
         return {

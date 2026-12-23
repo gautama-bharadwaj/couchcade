@@ -1,8 +1,8 @@
-// Dragon Hoard TV: a torch-lit cave seen flat from above. 25 carved word stones lie on the floor
+// Dragon Hoard TV: a torch-lit cave seen flat from above. 25 word cards (the v0.6.0 cards) lie in a grid
 // between the two team halls (Ember left, Frost right: crest, gems found, Keeper and Seekers), the
 // clue hangs on a cream plaque over the board, and the dragon sleeps on its gold along the bottom.
-// Rules are in server/games/hoard.js. The cave, stones, gems and dragon are drawn by
-// public/art/cave.js; the how-to-play pictures and the team brief still use public/art/hoard.js.
+// Rules are in server/games/hoard.js. The cave, gems and dragon are drawn by
+// public/art/cave.js; the word cards, how-to-play pictures and team brief use public/art/hoard.js.
 //
 // Words turn over when a team agrees: a gem lifts off and flies to the team's hall, dust heaps up,
 // or the dragon wakes, lifts its head and breathes fire across the stones. Outcomes land on the
@@ -10,7 +10,7 @@
 
 import { text } from './util.js';
 import { drawCrest as oldCrest, drawCoins as oldCoins, drawDragonHead, drawDust, drawGem as oldGem, drawLantern, drawSleepingDragon, drawTile, sparkle, TEAM_COLOR } from '../../art/hoard.js';
-import { TEAM, drawFloor, drawCoins, drawStone, drawGem, drawGemSlot, drawCrest, drawTorch, drawDragon, drawSmoke, drawFire } from '../../art/cave.js';
+import { TEAM, drawFloor, drawCoins, drawGem, drawGemSlot, drawCrest, drawTorch, drawDragon, drawSmoke, drawFire } from '../../art/cave.js';
 import { CREAM, INK, canvasFont } from '../../kit/palette.js';
 import { drawBadge } from '../../kit/pawn.js';
 import { label, slab, ringArc, rng, ease as kease, seg, clamp, punch, burst, TAU } from '../../kit/fx.js';
@@ -19,9 +19,9 @@ import { seated, plain } from './look.js';
 const FLIP_MS = 560;
 const SERIF = 'Georgia, "Times New Roman", serif';
 const INK0 = '#2b2418';
-// Board: five loose rows of stones between the halls (from the mockup).
-const BX = 350, BY = 196, PITCH = 180, ROWH = 110, TH = 92;
-const LAY = Array.from({ length: 25 }, (_, i) => { const r = rng(500 + i * 11); const w = 156 + r() * 14; return { w, dx: (r() - 0.5) * 14 + (Math.floor(i / 5) % 2 ? 5 : -5), dy: (r() - 0.5) * 10, rot: (r() - 0.5) * 0.07 }; });
+// Board: a 5x5 grid of word cards between the halls (the v0.6.0 cards, drawTile in art/hoard.js).
+const BX = 350, BY = 194, PITCH = 180, ROWH = 107, TH = 95;
+const LAY = Array.from({ length: 25 }, () => ({ w: 170, dx: 0, dy: 0 }));
 const tileXY = (i) => { const L = LAY[i]; return [BX + (i % 5) * PITCH + (PITCH - L.w) / 2 + L.dx, BY + Math.floor(i / 5) * ROWH + L.dy]; };
 const tileC = (i) => { const [x, y] = tileXY(i); return [x + LAY[i].w / 2, y + TH / 2]; };
 const HALL = { y: 45, w: 250, h: 810, l: 80, r: 1270 };
@@ -64,6 +64,38 @@ function serif(ctx, str, x, y, size, color, align = 'center') {
   ctx.textAlign = align;
   ctx.textBaseline = 'alphabetic';
   ctx.fillText(str, x, y);
+}
+
+// One word card (the v0.6.0 look): cream stone face down with the word in capitals; turned over
+// it shows its team colour and gem, dust or the dragon. flip 0..1 turns it over; hot = votes on it.
+function drawCard(ctx, tile, i, x, y, w, h, flip, key, hot, T) {
+  const cx = x + w / 2, cy = y + h / 2;
+  const showFace = tile.revealed && flip >= 0.5;
+  const sx = tile.revealed && flip < 1 ? Math.abs(Math.cos(flip * Math.PI)) : 1;
+  const lift = tile.revealed && flip < 1 ? Math.sin(flip * Math.PI) * 14 : 0;
+  ctx.save();
+  ctx.translate(cx, cy - lift);
+  ctx.scale(Math.max(0.02, sx), 1 + lift / 200);
+  const word = String(tile.word).toUpperCase();
+  if (showFace) {
+    drawTile(ctx, tile.owner, 0, 0, w, h, { seed: i, t: T });
+    const dust = tile.owner === 'dust';
+    text(ctx, word, 0, h / 2 - 12, { size: fit(ctx, word, dust ? 22 : 18, w - (dust ? 80 : 20)), weight: 900, color: dust ? '#c8bca2' : '#fff6e0' });
+  } else {
+    drawTile(ctx, 'hidden', 0, 0, w, h, { seed: i, t: T, key });
+    text(ctx, word, 0, 12, { size: fit(ctx, word, 30, w - 30), weight: 900, color: key === 'dragon' ? '#ffd2d2' : INK0 });
+  }
+  ctx.restore();
+  if (hot) {
+    ctx.save();
+    ctx.globalAlpha = hot;
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = CREAM;
+    ctx.beginPath();
+    ctx.roundRect(x - 4, y - 4, w + 8, h + 8, 16);
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function fit(ctx, str, size, maxW, font = 'system-ui, -apple-system, sans-serif') {
@@ -204,7 +236,7 @@ export default {
       const jit = red && !tile.revealed && since < 1.5 ? Math.sin(T * 50 + i) * 2 * (1 - wake) : 0;
       const v = votes.get(i);
       const hot = v && !tile.revealed ? 0.6 + 0.4 * Math.sin(T * 5) : 0;
-      drawStone(ctx, x + jit, y, LAY[i].w, TH, { i, word: cap(tile.word), owner: tile.owner, revealed: tile.revealed }, T, { flip, rot: LAY[i].rot, key: s.phase === 'end' && !tile.revealed ? tile.owner : null, hot, dim: s.phase === 'end' && !tile.revealed ? 0.15 : 0 });
+      drawCard(ctx, tile, i, x + jit, y, LAY[i].w, TH, flip, s.phase === 'end' && !tile.revealed ? tile.owner : null, hot, T);
       if (v && !tile.revealed) {
         v.forEach((id, k) => {
           const p = byId.get(id);
