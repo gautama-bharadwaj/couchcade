@@ -7,7 +7,7 @@
 //             shows who you were with, plus any evidence you found.
 //   talk    → discuss out loud. The Gossip can post anonymous messages on the TV.
 //   vote    → everyone votes at once; votes are revealed together. Plurality (2+ votes, no tie)
-//             escorts that person out and reveals their role. Voting out an innocent
+//             escorts that person out; their role stays secret until the end. Voting out an innocent
 //             costs everyone who voted for them their vote next round.
 // Thieves win by stealing enough gems or lasting until dawn. Guests win by catching every Thief,
 // unless the last Thief caught names the Detective ("last guess").
@@ -18,19 +18,19 @@
 // All rules live here; the TV (public/tv/games/gala.js) only draws snapshot().
 
 const ROOMS = [
-  { id: 'library', label: 'Library', color: '#b36bff' },
-  { id: 'ballroom', label: 'Ballroom', color: '#ffc93c' },
-  { id: 'conservatory', label: 'Conservatory', color: '#4cd97b' },
-  { id: 'cellar', label: 'Wine Cellar', color: '#ff8c42' },
+  { id: 'library', label: 'Library', color: '#4a3d8f' },
+  { id: 'ballroom', label: 'Ballroom', color: '#8a6a1e' },
+  { id: 'conservatory', label: 'Conservatory', color: '#2f6b4f' },
+  { id: 'cellar', label: 'Wine Cellar', color: '#7a3a2a' },
 ];
 const roomById = new Map(ROOMS.map((r) => [r.id, r]));
 
 const ROLES = {
-  thief: { label: 'Thief', team: 'thieves', color: '#ff5a5f', blurb: 'Steal the gems without getting caught. Other Thieves are shown to you.' },
-  detective: { label: 'Detective', team: 'guests', color: '#3fa7ff', blurb: 'Every other night, secretly learn whether one guest is a Thief. Stay hidden: a caught Thief gets one guess at who you are.' },
-  bodyguard: { label: 'Bodyguard', team: 'guests', color: '#2ee6d6', blurb: 'Each night, guard a room. Any theft there is foiled.' },
-  gossip: { label: 'Gossip', team: 'guests', color: '#ff6fd8', blurb: 'During the talk, post anonymous messages on the TV.' },
-  guest: { label: 'Guest', team: 'guests', color: '#8a93a8', blurb: 'Watch who you share rooms with and find the Thieves.' },
+  thief: { label: 'Thief', team: 'thieves', color: '#7a1f3d', blurb: 'Steal the gems without getting caught. Other Thieves are shown to you.' },
+  detective: { label: 'Detective', team: 'guests', color: '#1f3b73', blurb: 'Every other night, secretly learn whether one guest is a Thief. Stay hidden: a caught Thief gets one guess at who you are.' },
+  bodyguard: { label: 'Bodyguard', team: 'guests', color: '#17473a', blurb: 'Each night, guard a room. Any theft there is foiled.' },
+  gossip: { label: 'Gossip', team: 'guests', color: '#55286a', blurb: 'During the talk, post anonymous messages on the TV.' },
+  guest: { label: 'Guest', team: 'guests', color: '#5c5257', blurb: 'Watch who you share rooms with and find the Thieves.' },
 };
 
 // Phase lengths in seconds. A phase ends early once everyone still in the game is done.
@@ -179,7 +179,7 @@ export default {
           for (const w of witnesses) {
             const decoys = inGame().filter((o) => o !== id && o !== w);
             const pair = shuffle([id, pick(decoys)].filter(Boolean));
-            note(w, 'Evidence: a gem vanished in your room', `It was ${pair.map(name).join(' or ')}.`, '#ffc93c', 'eye');
+            note(w, 'Evidence: a gem vanished in your room', `It was ${pair.map(name).join(' or ')}.`, '#8a6a1e', 'eye');
             for (const o of pair) suspect(w, o, 1);
           }
           // Nobody saw it: a random guest finds a dropped glove instead (true evidence).
@@ -210,7 +210,7 @@ export default {
       const finders = inGame().filter((o) => o !== ofId && roles.get(o) !== 'thief');
       const finder = pick(finders);
       if (!finder) return;
-      note(finder, 'Evidence: you found a glove', `It belongs to ${name(ofId)}.`, '#ffc93c', 'glove');
+      note(finder, 'Evidence: you found a glove', `It belongs to ${name(ofId)}.`, '#8a6a1e', 'glove');
       suspect(finder, ofId, 2);
       st.gloveFound = true; // the TV says "evidence turned up", never whether it was planted
     }
@@ -239,11 +239,10 @@ export default {
     function afterVerdict() {
       const v = st.verdict;
       if (v && !v.nobody && v.wasThief && thievesLeft().length === 0) {
-        if (roster.some((id) => roles.get(id) === 'detective')) {
-          st.lastGuessBy = v.id;
-          return enter('lastGuess');
-        }
-        return win('guests', 'Every Thief was caught.');
+        // The last Thief gets one guess at the Detective. Roles stay secret until the end,
+        // so a guest who was escorted out can still be named.
+        st.lastGuessBy = v.id;
+        return enter('lastGuess');
       }
       if (thievesLeft().length >= inGame().length - thievesLeft().length) return win('thieves', 'The Thieves outnumber the guests.');
       if (st.night >= MAX_NIGHTS) return win('thieves', 'Dawn broke and the Thieves slipped away.');
@@ -287,7 +286,7 @@ export default {
     }
 
     function others(id) {
-      return inGame().filter((o) => o !== id).map((o) => ({ id: o, label: name(o), color: color(o), art: `guest:${o}`, artColor: color(o) }));
+      return inGame().filter((o) => o !== id).map((o) => ({ id: o, label: name(o), color: color(o), seat: players.get(o)?.colorIndex, seatColor: color(o) }));
     }
 
     function screenFor(id) {
@@ -321,7 +320,7 @@ export default {
 
       if (st.phase === 'lastGuess') {
         if (id === st.lastGuessBy) {
-          return { title: 'Last guess!', tag, lines: ['Name the Detective. Get it right and the Thieves win.'], choose: { key: 'guess', options: roster.filter((o) => o !== id && !st.out.has(o)).map((o) => ({ id: o, label: name(o), color: color(o), art: `guest:${o}`, artColor: color(o) })) }, footer: `${st.left}s` };
+          return { title: 'Last guess!', tag, lines: ['Name the Detective. Get it right and the Thieves win.'], choose: { key: 'guess', cols: 2, options: roster.filter((o) => o !== id).map((o) => ({ id: o, label: st.out.has(o) ? `${name(o)} (out)` : name(o), color: color(o), seat: players.get(o)?.colorIndex, seatColor: color(o) })) }, footer: `${st.left}s` };
         }
         return { title: 'Last guess…', tag, lines: [`${name(st.lastGuessBy)} is guessing who the Detective is. Poker face!`] };
       }
@@ -335,7 +334,7 @@ export default {
           return {
             title: `Night ${st.night}`, tag,
             lines: ['Where do you spend the night?'],
-            choose: { key: 'room', options: ROOMS.map((r) => ({ id: r.id, label: r.label, color: r.color, art: `room:${r.id}` })) },
+            choose: { key: 'room', cols: 2, big: true, options: ROOMS.map((r) => ({ id: r.id, label: r.label, color: r.color, art: `room:${r.id}` })) },
             footer: `${st.left}s`,
           };
         }
@@ -356,10 +355,10 @@ export default {
           };
         }
         if (role === 'detective' && detectiveCanAct() && !st.investigate.has(id)) {
-          return { title: `Night ${st.night}`, tag, lines: [`You're in the ${here}. Who do you investigate?`], choose: { key: 'investigate', options: others(id) }, actions: [back] };
+          return { title: `Night ${st.night}`, tag, lines: [`You're in the ${here}. Who do you investigate?`], choose: { key: 'investigate', cols: 2, options: others(id) }, actions: [back] };
         }
         if (role === 'bodyguard' && !st.guard.has(id)) {
-          return { title: `Night ${st.night}`, tag, lines: [`You're in the ${here}. Which room do you guard?`], choose: { key: 'guard', options: ROOMS.map((r) => ({ id: r.id, label: r.label, color: r.color, art: `room:${r.id}` })) }, actions: [back] };
+          return { title: `Night ${st.night}`, tag, lines: [`You're in the ${here}. Which room do you guard?`], choose: { key: 'guard', cols: 2, big: true, options: ROOMS.map((r) => ({ id: r.id, label: r.label, color: r.color, art: `room:${r.id}` })) }, actions: [back] };
         }
         const extra = role === 'detective' && !detectiveCanAct() ? ' You rest tonight (you investigate every other night).' : '';
         return { title: `Night ${st.night}`, tag, lines: [`You're in the ${here}. Sleep tight.${extra}`], actions: [back], footer: waiting() };
@@ -385,14 +384,16 @@ export default {
         if (st.noVote.has(id)) return { title: 'Vote', tag, lines: ['You lost your vote this round.'], footer: waiting() };
         return {
           title: 'Vote', tag, lines: ['Who should be escorted out? Votes are revealed together.'],
-          choose: { key: 'vote', selected: st.votes.get(id), options: [...others(id), { id: 'nobody', art: 'nobody', label: 'Nobody', sub: 'Skip this round' }] },
+          choose: { key: 'vote', cols: 2, selected: st.votes.get(id), options: [...others(id), { id: 'nobody', art: 'nobody', label: 'Nobody' }] },
           footer: waiting(),
         };
       }
 
       if (st.phase === 'verdict') {
         const v = st.verdict;
-        return { title: v.nobody ? 'Nobody leaves' : `${name(v.id)} is out`, tag, ...(v.nobody ? {} : { hero: { art: `role:${v.role}`, small: true, flip: true, key: `out:${v.id}` } }), lines: [v.nobody ? v.reason : `${name(v.id)} was ${['thief', 'guest'].includes(v.role) ? 'a' : 'the'} ${ROLES[v.role].label}.`] };
+        // Roles stay secret until the end: nobody learns what the guest who left was (their own phone knows).
+        if (v.nobody) return { title: 'Nobody leaves', tag, lines: [v.reason] };
+        return { title: `${name(v.id)} is out`, tag, lines: [id === v.id ? 'You were escorted out. Keep your role to yourself until the end!' : `${name(v.id)} was escorted out. Their role stays secret until the end.`] };
       }
 
       return { title: '…', tag };
@@ -451,7 +452,7 @@ export default {
           return act('vote', top ?? (Math.random() < 0.4 ? 'nobody' : pick(others)));
         }
         case 'lastGuess':
-          return act('guess', pick(roster.filter((o) => o !== id && !st.out.has(o))));
+          return act('guess', pick(roster.filter((o) => o !== id)));
       }
     }
 
@@ -487,7 +488,7 @@ export default {
 
         if (key === 'ready' && ['intro', 'talk'].includes(st.phase) && (st.phase === 'intro' || !out)) st.ready.add(id);
         // The caught Thief is already out, but still makes the last guess.
-        if (st.phase === 'lastGuess' && key === 'guess' && id === st.lastGuessBy && roster.includes(value) && value !== id && !st.out.has(value)) {
+        if (st.phase === 'lastGuess' && key === 'guess' && id === st.lastGuessBy && roster.includes(value) && value !== id) {
           st.guess = value;
           resolveLastGuess();
         }
@@ -530,14 +531,14 @@ export default {
           players: roster.map((id) => ({
             id, name: name(id), color: color(id), connected: players.get(id)?.connected ?? false,
             out: st.out.has(id),
-            role: st.out.has(id) || st.phase === 'end' ? roles.get(id) : null,
+            role: st.phase === 'end' ? roles.get(id) : null, // secret until the end, even for guests who left
             done: done.has(id),
             noVote: st.noVote.has(id),
           })),
           last: st.phase === 'reveal' && nightLog ? { ...nightLog, evidence: !!st.gloveFound } : null,
           gossip: st.gossip,
           votes: ['verdict'].includes(st.phase) ? st.lastVotes : null,
-          verdict: ['verdict', 'lastGuess'].includes(st.phase) ? st.verdict : null,
+          verdict: ['verdict', 'lastGuess'].includes(st.phase) ? (st.verdict.nobody ? st.verdict : { id: st.verdict.id }) : null,
           lastGuessBy: st.phase === 'lastGuess' ? st.lastGuessBy : null,
           winner: st.winner,
           winReason: st.winReason,
@@ -546,7 +547,11 @@ export default {
       },
 
       playerView(id) {
-        return { status: '', screen: { ...screenFor(id), art: 'gala' } };
+        const screen = screenFor(id);
+        // Every phone looks the same at night (night blue, same layout), so a lit-up screen never
+        // says who has a power. Votes and the first look at your role flood in your seat colour.
+        const mode = st.phase === 'end' ? undefined : (st.phase === 'vote' && !st.noVote.has(id) && !st.out.has(id)) || (st.phase === 'intro' && !st.ready.has(id)) || (st.phase === 'lastGuess' && id === st.lastGuessBy) ? 'turn' : 'wait';
+        return { status: '', screen: { ...screen, mode, art: 'gala' } };
       },
 
       // Night picks, votes and the caught Thief's last guess get filled in for anyone who hasn't

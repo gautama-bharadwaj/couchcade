@@ -13,7 +13,7 @@ export const BARN = '#a8322c';
 export const EARTH = '#6b4226';
 export const FOX = '#e8732e';
 export const GRASS = '#5f9a3a';
-export const ROLE_COLOR = { hen: '#f2b33d', fox: '#e8632b', boss: '#b8323a' };
+export const ROLE_COLOR = { hen: '#17473a', fox: '#5c2a12', boss: '#7a1f3d' }; // deep tones, never a seat colour
 export const POWER_LABEL = { peek: 'Peek', sniff: 'Sniff', pick: 'Pick', chase: 'Chase' };
 
 function ink(g, w) {

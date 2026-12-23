@@ -1,5 +1,5 @@
-// Wreckers: hidden loyalties at a lighthouse, for 5–8 players (the tables below also cover 9 and 10,
-// for when the lobby holds more).
+// Wreckers: hidden loyalties at a lighthouse, for 5–10 players.
+//
 //
 // Most players are Keepers of the lighthouse. A few are secretly Wreckers, who want ships on the
 // rocks; they know each other. One Keeper is the Lookout and knows who the Wreckers are, and one
@@ -35,11 +35,13 @@ const TWO_DOUSE_NIGHT = 3; // night 4 (index 3) needs two douses with 7 or more 
 const STORM = 5; // crews turned down in a row
 const TO_WIN = 3;
 
+import { phoneMode } from './phone-mode.js';
+
 export const ROLES = {
-  keeper: { label: 'Keeper', team: 'keepers', color: '#f2c14e' },
-  lookout: { label: 'Lookout', team: 'keepers', color: '#4cc3ff' },
-  wrecker: { label: 'Wrecker', team: 'wreckers', color: '#ff5a4f' },
-  ringleader: { label: 'Ringleader', team: 'wreckers', color: '#ff2f6d' },
+  keeper: { label: 'Keeper', team: 'keepers', color: '#1f3b73' },
+  lookout: { label: 'Lookout', team: 'keepers', color: '#17473a' },
+  wrecker: { label: 'Wrecker', team: 'wreckers', color: '#5c2a12' },
+  ringleader: { label: 'Ringleader', team: 'wreckers', color: '#7a1f3d' },
 };
 
 // Phase lengths in seconds. Most end early once everyone is done.
@@ -52,7 +54,7 @@ export default {
   icon: '⚓',
   description: 'Hidden loyalties at the lighthouse. Pick a crew, vote on it, keep the lamp lit. Some of you want ships on the rocks.',
   minPlayers: 5,
-  maxPlayers: 8,
+  maxPlayers: 10,
   controller: { type: 'screens' },
   // How to play, shown on the TV at the start (host can skip). Pictures: public/tv/games/rules/wreckers.js.
   rules: [
@@ -75,6 +77,7 @@ export default {
     const connected = (id) => !!players.get(id)?.connected;
     const name = (id) => players.get(id)?.name ?? '?';
     const colorOf = (id) => players.get(id)?.color ?? '#888';
+    const seatOf = (id) => players.get(id)?.colorIndex;
 
     // ---- Roles ----------------------------------------------------------------------
     const role = new Map(roster.map((id) => [id, 'keeper']));
@@ -376,11 +379,12 @@ export default {
     function crewList(canPick) {
       return {
         key: 'crew',
+        cols: 2,
         locked: !canPick,
         options: roster.map((id) => {
           const on = st.crew.includes(id);
           const tags = [id === captainId() ? 'Captain' : '', on ? 'on the crew' : ''].filter(Boolean).join(' · ');
-          return { id, label: `${on ? '✓ ' : ''}${name(id)}`, sub: tags ? tags[0].toUpperCase() + tags.slice(1) : canPick ? 'Tap to add' : undefined, art: on ? 'aboard' : 'sailor', artColor: colorOf(id) };
+          return { id, label: `${on ? '✓ ' : ''}${name(id)}`, sub: tags ? tags[0].toUpperCase() + tags.slice(1) : canPick ? 'Tap to add' : undefined, seat: seatOf(id), seatColor: colorOf(id) };
         }),
       };
     }
@@ -426,7 +430,7 @@ export default {
             title: 'Find the Lookout',
             tag,
             lines: ['Three ships made it home, but one last chance: who has been steering the Keepers? Name the Lookout and the Wreckers win.'],
-            choose: { key: 'hunt', options: roster.filter((x) => !isWrecker(x)).map((x) => ({ id: x, label: name(x), art: 'sailor', artColor: colorOf(x) })) },
+            choose: { key: 'hunt', cols: 2, options: roster.filter((x) => !isWrecker(x)).map((x) => ({ id: x, label: name(x), seat: seatOf(x), seatColor: colorOf(x) })) },
             timer,
           };
         }
@@ -635,6 +639,7 @@ export default {
             id,
             name: name(id),
             color: colorOf(id),
+            seat: seatOf(id),
             bot: isBot(id),
             connected: connected(id),
             // Roles stay secret until the end; Wreckers show themselves for the hunt.
@@ -644,7 +649,8 @@ export default {
       },
 
       playerView(id) {
-        return { screen: { ...screenFor(id), art: 'wreckers' } };
+        const screen = screenFor(id);
+        return { screen: { ...screen, mode: st.phase === 'end' ? undefined : phoneMode(screen), art: 'wreckers' } };
       },
 
       // Whose move the game needs: the TV waits for these if their phone drops (votes are left out:

@@ -10,7 +10,7 @@ export const LAMP = '#ffd36b';
 export const NAVY = '#13223a';
 export const SEA = '#16405e';
 export const RED = '#ff5a4f';
-export const ROLE_COLOR = { keeper: '#f2c14e', lookout: '#4cc3ff', wrecker: '#ff5a4f', ringleader: '#ff2f6d' };
+export const ROLE_COLOR = { keeper: '#1f3b73', lookout: '#17473a', wrecker: '#5c2a12', ringleader: '#7a1f3d' }; // deep tones, never a seat colour
 export const ROLE_LABEL = { keeper: 'Keeper', lookout: 'Lookout', wrecker: 'Wrecker', ringleader: 'Ringleader' };
 const SKINS = ['#f1c8a5', '#e0a878', '#c68652', '#8d5a36', '#5e3a22', '#f6d9c0'];
 

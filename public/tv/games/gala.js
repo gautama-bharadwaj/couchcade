@@ -8,6 +8,9 @@
 // into a ballot box, and the guest who is escorted out has their role card turned over.
 
 import { text } from './util.js';
+import { CREAM, INK, SEMANTIC } from '../../kit/palette.js';
+import { label as klabel, slab } from '../../kit/fx.js';
+import { hudCard, statusCard, lineup, lineupPos, lineupSize, stamp as kstamp, landTitle, chipTag, plain, seated } from './hidden.js';
 import {
   GOLD, GOLD_DARK, ROLE_COLOR, ROLE_LABEL, SERIF,
   drawCardBack, drawEnvelope, drawGem, drawGlove, drawGuest, drawMagnifier, drawMoonDisc,
@@ -45,14 +48,15 @@ const LINES = {
 };
 
 // Layout on the 1600 x 900 canvas.
-const ROOM_W = 500;
-const ROOM_H = 205;
+const ROOM_W = 420;
+const ROOM_H = 178;
 const MX = 800 - ROOM_W - 8; // mansion's left inner edge
-const TOP_Y = 262;
+const TOP_Y = 250;
 const ROW2_Y = TOP_Y + ROOM_H + 14;
 const GROUND = ROW2_Y + ROOM_H;
-const ROSTER_Y = 790;
-const FLIP_AT = 2400; // ms into the verdict when the card turns (matches the drumroll)
+const ROSTER_Y = 836;
+const GEM = SEMANTIC.gold.mid; // gems are gold metal, never a seat colour
+const FLIP_AT = 3000; // ms into the verdict when the card turns (matches the drumroll)
 
 // Animation state (TV only).
 let lastSpokenTick = -1;
@@ -73,14 +77,13 @@ function roomRect(i) {
 }
 
 function rosterPos(s, i) {
-  const n = s.players.length;
-  const slot = Math.min(170, 1320 / n);
-  return [800 - (slot * (n - 1)) / 2 + i * slot, ROSTER_Y];
+  const p = lineupPos(s.players.length, i, { y: ROSTER_Y });
+  return [p.x, ROSTER_Y - lineupSize(s.players.length) * 0.6];
 }
 
 function gemSlot(s, i) {
-  const gap = 58;
-  return [800 - ((s.gemsToWin - 1) * gap) / 2 + i * gap, 84];
+  const gap = 66;
+  return [1190 + 34 + i * gap, 112];
 }
 
 function burst(x, y, n, color, { speed = 5, up = 2, life = 900, size = 4 } = {}) {
@@ -93,11 +96,8 @@ function burst(x, y, n, color, { speed = 5, up = 2, life = 900, size = 4 } = {})
 }
 
 function serif(ctx, str, x, y, size, color, align = 'center') {
-  ctx.font = `900 ${size}px ${SERIF}`;
-  ctx.fillStyle = color;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(str, x, y);
+  // The new look: titles in the display font, cream unless a colour is asked for.
+  klabel(ctx, str, x, y - size * 0.32, { size: size * 0.9, font: 'display', color: color === GOLD || color === '#fff3dc' ? CREAM : color, align, maxW: 1400 });
 }
 
 function fitSize(ctx, str, size, maxW, font = 'system-ui, sans-serif', weight = 800) {
@@ -170,7 +170,7 @@ export default {
           last.stolen.forEach((rid, k) => {
             const i = s.rooms.findIndex((r) => r.id === rid);
             const r = roomRect(i);
-            flights.push({ from: [r.x + r.w / 2, r.y + r.h * 0.8 - r.h * 0.34], slot: s.gems - last.stolen.length + k, at: now + 900 + k * 450, color: s.rooms[i]?.color ?? '#ff5a5f' });
+            flights.push({ from: [r.x + r.w / 2, r.y + r.h * 0.8 - r.h * 0.34], slot: s.gems - last.stolen.length + k, at: now + 900 + k * 450, color: s.rooms[i]?.color ?? GEM });
           });
           const rooms = [...new Set(last.stolen)].map(room);
           lines.push(`Morning. ${last.stolen.length === 1 ? 'A gem is' : `${last.stolen.length} gems are`} missing from the ${rooms.join(' and the ')}.`);
@@ -198,16 +198,10 @@ export default {
           say(pick(LINES.nobody), { interrupt: true });
           break;
         }
-        sfx.drumroll(2.2);
-        say(`${name(v.id)} is escorted out…`, { interrupt: true });
-        const role = s.roleInfo[v.role]?.label ?? v.role;
-        const article = ['thief', 'guest'].includes(v.role) ? 'a' : 'the';
-        setTimeout(() => {
-          if (v.wasThief) sfx.sting();
-          else sfx.sadTrombone();
-          burst(1110, 470, 40, ROLE_COLOR[v.role] ?? '#fff', { speed: 7, size: 5 });
-        }, FLIP_AT);
-        say(v.wasThief ? `…and was ${article} ${role}! Well done.` : `…and was ${article} ${role}. Oops.`, { delay: 2.6, pitch: v.wasThief ? 0.8 : 1 });
+        // Roles stay secret until the end, so the card stays face down.
+        sfx.drumroll(2.8);
+        say(`${name(v.id)} is escorted out. Their role stays secret until the end.`, { interrupt: true });
+        setTimeout(() => sfx.doorCreak?.(), FLIP_AT);
         break;
       }
       case 'lastGuess':
@@ -238,8 +232,6 @@ export default {
     mansion(ctx, s, T);
     lawn(ctx, s, W, H, T);
 
-    header(ctx, s, W, now, tnow);
-    if (PHASE_LABEL[s.phase]) ribbon(ctx, phaseLine(s), 800, 176);
 
     switch (s.phase) {
       case 'intro':
@@ -263,6 +255,13 @@ export default {
     }
 
     roster(ctx, s, T, since);
+    header(ctx, s, W, now, tnow);
+    const sinceS = since / 1000;
+    if (s.phase === 'night') landTitle(ctx, `Night ${s.night}`, 'Pick a room on your phone', sinceS, { y: 330 });
+    else if (s.phase === 'reveal') {
+      const n = s.last?.stolen.length ?? 0;
+      kstamp(ctx, n ? (n > 1 ? `${n} gems are gone!` : 'A gem is gone!') : s.last?.foiled?.length ? 'Foiled!' : 'A quiet night', 800, 650, sinceS, n ? 1.6 : 0.6, { size: 44 });
+    }
     drawFlights(ctx, s, tnow);
     drawParts(ctx, tnow);
   },
@@ -336,16 +335,16 @@ function mansion(ctx, s, T) {
   const x1 = MX + ROOM_W * 2 + 16 + 30;
   // chimneys and roof
   ctx.fillStyle = '#231b2e';
-  ctx.fillRect(MX + 60, 196, 40, 50);
-  ctx.fillRect(x1 - 130, 190, 40, 56);
+  ctx.fillRect(MX + 60, TOP_Y - 66, 40, 50);
+  ctx.fillRect(x1 - 130, TOP_Y - 72, 40, 56);
   ctx.fillStyle = '#3a2c44';
   ctx.beginPath();
   ctx.moveTo(x0 - 20, TOP_Y - 6);
-  ctx.lineTo(x0 + 90, 222);
-  ctx.lineTo(x1 - 90, 222);
+  ctx.lineTo(x0 + 90, TOP_Y - 40);
+  ctx.lineTo(x1 - 90, TOP_Y - 40);
   ctx.lineTo(x1 + 20, TOP_Y - 6);
   ctx.closePath();
-  const rg = ctx.createLinearGradient(0, 222, 0, TOP_Y);
+  const rg = ctx.createLinearGradient(0, TOP_Y - 40, 0, TOP_Y);
   rg.addColorStop(0, '#4a3a58');
   rg.addColorStop(1, '#2a2034');
   ctx.fillStyle = rg;
@@ -356,13 +355,14 @@ function mansion(ctx, s, T) {
   // slate lines
   ctx.strokeStyle = 'rgba(0,0,0,.25)';
   ctx.lineWidth = 2;
-  for (let y = 230; y < TOP_Y - 6; y += 10) {
+  for (let y = TOP_Y - 32; y < TOP_Y - 6; y += 10) {
     ctx.beginPath();
-    const f = (y - 222) / (TOP_Y - 6 - 222);
+    const f = (y - (TOP_Y - 40)) / 34;
     ctx.moveTo(x0 + 90 - 110 * f, y);
     ctx.lineTo(x1 - 90 + 110 * f, y);
     ctx.stroke();
   }
+  roofClock(ctx, s, 800, TOP_Y - 62);
   // walls
   ctx.fillStyle = '#2a2131';
   ctx.fillRect(x0, TOP_Y - 8, x1 - x0, GROUND - TOP_Y + 12);
@@ -390,16 +390,16 @@ function mansion(ctx, s, T) {
     drawRoom(ctx, r.id, R.x, R.y, R.w, R.h, { light: lightLevel, t: T + i, gem: stolenRooms.has(r.id) ? 'gone' : foiled ? 'safe' : 'gem' });
     // alarm glow
     if (stolen) {
-      const a = 0.2 + 0.15 * Math.sin(T * 8);
-      ctx.fillStyle = `rgba(255,60,70,${a})`;
+      const a = 0.25 + 0.1 * Math.sin(T * 6);
+      ctx.fillStyle = `rgba(20,12,16,${a})`;
       ctx.fillRect(R.x, R.y, R.w, R.h);
     }
-    ctx.strokeStyle = stolen ? '#ff5a5f' : foiled ? '#2ee6d6' : '#120e18';
+    ctx.strokeStyle = stolen || foiled ? CREAM : '#120e18';
     ctx.lineWidth = stolen || foiled ? 6 : 4;
     ctx.strokeRect(R.x, R.y, R.w, R.h);
     // brass name plate
     const label = r.label;
-    ctx.font = `900 22px ${SERIF}`;
+    ctx.font = '400 22px "Bagel Fat One", sans-serif';
     const tw = ctx.measureText(label).width + 56;
     const px = R.x + 16;
     const py = R.y + 14;
@@ -407,33 +407,54 @@ function mansion(ctx, s, T) {
     ctx.beginPath();
     ctx.roundRect(px, py, tw, 36, 18);
     ctx.fill();
-    ctx.strokeStyle = r.color;
+    ctx.strokeStyle = 'rgba(255,246,234,.35)';
     ctx.lineWidth = 2;
     ctx.stroke();
     roomIcon(ctx, r.id, px + 19, py + 18, 26, false);
-    serif(ctx, label, px + 36, py + 26, 22, r.color, 'left');
-    if (stolen) stamp(ctx, stolen > 1 ? `${stolen} GEMS STOLEN` : 'GEM STOLEN', R.x + R.w - 120, R.y + 40, '#ff5a5f');
-    else if (foiled) stamp(ctx, 'FOILED', R.x + R.w - 100, R.y + 40, '#2ee6d6');
+    klabel(ctx, label, px + 36, py + 19, { size: 22, font: 'display', color: CREAM, align: 'left' });
   });
 }
 
-function stamp(ctx, str, x, y, color) {
+function roofClock(ctx, s, x, y) {
+  // The clock on the roof creeps toward dawn, night by night.
+  const r = 30;
   ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(-0.08);
-  ctx.font = '900 22px system-ui, sans-serif';
-  const w = ctx.measureText(str).width + 24;
-  ctx.fillStyle = 'rgba(12,10,18,.85)';
+  ctx.fillStyle = '#3a2c44';
   ctx.beginPath();
-  ctx.roundRect(-w / 2, -18, w, 36, 6);
+  ctx.moveTo(x - r - 16, y + r + 26);
+  ctx.lineTo(x, y - r - 22);
+  ctx.lineTo(x + r + 16, y + r + 26);
+  ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = CREAM;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = INK;
   ctx.stroke();
-  ctx.fillStyle = color;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(str, 0, 1);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(a) * r * 0.72, y + Math.sin(a) * r * 0.72);
+    ctx.lineTo(x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  // midnight at night 1, nearly six at dawn
+  const q = s.phase === 'end' ? 1 : Math.max(0, (s.night || 1) - 1) / Math.max(1, s.maxNights);
+  const a = -Math.PI / 2 + q * Math.PI;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55);
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x, y - r * 0.75);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -479,39 +500,50 @@ function lawn(ctx, s, W, H, T) {
 
 // ---- Header: title, gems, clock ---------------------------------------------------------------
 
-function header(ctx, s, W, now, tnow) {
-  serif(ctx, 'Midnight Gala', 80, 84, 46, GOLD, 'left');
-  const sub = s.phase === 'intro' ? `${s.players.length} guests` : s.phase === 'end' ? 'The party is over' : `Night ${s.night} of ${s.maxNights}`;
-  text(ctx, sub, 82, 120, { size: 24, weight: 700, align: 'left', color: '#b8b0d0' });
+const HUD_TITLE = { intro: 'Secret roles', night: 'Pick a room', reveal: 'Morning', talk: 'Talk it over', vote: 'Vote', verdict: 'The verdict', lastGuess: 'Last guess', end: '' };
 
-  // Gem counter: a velvet tray; stolen gems glow red.
+function header(ctx, s, W, now, tnow) {
+  if (s.phase === 'end') return;
+  const live = s.players.filter((p) => !p.out);
+  const done = live.filter((p) => p.done).length;
+  const timed = !['reveal', 'verdict'].includes(s.phase);
+  let sub = '';
+  if (['intro', 'night', 'talk'].includes(s.phase)) sub = `${done} of ${live.length} ${s.phase === 'talk' ? 'ready to vote' : 'done'}`;
+  else if (s.phase === 'vote') {
+    const voters = live.filter((p) => !p.noVote);
+    sub = `${voters.filter((p) => p.done).length} of ${voters.length} votes in`;
+  } else if (s.phase === 'reveal') sub = phaseLine(s);
+  else if (s.phase === 'verdict') sub = 'Most votes leaves';
+  else if (s.phase === 'lastGuess') sub = 'Name the Detective to win';
+  let title = HUD_TITLE[s.phase];
+  if (s.phase === 'night' && done === live.length) title = 'Night moves';
+  hudCard(ctx, {
+    kicker: s.phase === 'intro' ? `${s.players.length} guests · Midnight Gala` : `Night ${s.night} of ${s.maxNights}`,
+    title,
+    sub,
+    left: timed ? s.left : null,
+    limit: phaseTotal,
+  });
+
+  // Gems stolen: a card top right with a slot per gem the Thieves need.
   const inFlight = flights.filter((f) => tnow < f.at + 1100).length;
   const shown = s.gems - inFlight;
-  const [ax] = gemSlot(s, 0);
-  const [bx] = gemSlot(s, s.gemsToWin - 1);
-  ctx.fillStyle = '#3a0f1c';
-  ctx.beginPath();
-  ctx.roundRect(ax - 40, 50, bx - ax + 80, 70, 35);
-  ctx.fill();
-  ctx.strokeStyle = GOLD_DARK;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  for (let i = 0; i < s.gemsToWin; i++) {
-    const [x, y] = gemSlot(s, i);
-    if (i < shown) drawGem(ctx, x, y, 42, '#ff5a5f', 0.5 + 0.5 * Math.sin(tnow / 300 + i));
-    else {
-      ctx.fillStyle = 'rgba(0,0,0,.35)';
+  statusCard(ctx, 'Gems stolen', (x, y, w, h) => {
+    for (let i = 0; i < s.gemsToWin; i++) {
+      const [gx, gy] = gemSlot(s, i);
+      ctx.fillStyle = 'rgba(255,246,234,.08)';
+      ctx.strokeStyle = 'rgba(255,246,234,.4)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash(i < shown ? [] : [5, 5]);
       ctx.beginPath();
-      ctx.ellipse(x, y + 4, 18, 8, 0, 0, Math.PI * 2);
+      ctx.roundRect(gx - 26, gy - 26, 52, 52, 10);
       ctx.fill();
-      ctx.globalAlpha = 0.25;
-      drawGem(ctx, x, y, 34, '#c8c0d8', 0);
-      ctx.globalAlpha = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (i < shown) drawGem(ctx, gx, gy, 40, GEM, 0.5 + 0.5 * Math.sin(tnow / 300 + i));
     }
-  }
-  text(ctx, `stolen · Thieves need ${s.gemsToWin}`, 800, 142, { size: 18, weight: 700, color: '#b8b0d0' });
-
-  if (s.phase !== 'end' && s.phase !== 'reveal' && s.phase !== 'verdict') clock(ctx, W - 130, 92, s.left, now);
+    klabel(ctx, `${s.gems} of ${s.gemsToWin} · Thieves win at ${s.gemsToWin}`, x + 20, y + h - 22, { size: 19, color: 'rgba(255,246,234,.86)', align: 'left' });
+  }, { x: 1170, y: 40, w: 360, h: 156 });
 }
 
 function clock(ctx, x, y, left, now) {
@@ -591,87 +623,49 @@ function ribbon(ctx, str, x, y) {
 
 function roster(ctx, s, T, since) {
   const showDone = ['intro', 'night', 'talk', 'vote'].includes(s.phase);
-  const n = s.players.length;
-  const size = n > 6 ? 80 : 92;
-  s.players.forEach((p, i) => {
-    const [x, y] = rosterPos(s, i);
-    ctx.save();
-    ctx.globalAlpha = p.connected ? 1 : 0.55;
-    // a little bob, like they're mingling
-    const bob = p.out ? 0 : Math.sin(T * 2 + i * 1.3) * 2;
-    // spotlight on the guest being escorted out, and on the last thief
-    const spot = (s.phase === 'verdict' && s.verdict?.id === p.id) || (s.phase === 'lastGuess' && s.lastGuessBy === p.id);
-    if (spot) {
-      const sg = ctx.createRadialGradient(x, y, 10, x, y, 110);
-      sg.addColorStop(0, 'rgba(255,240,200,.45)');
-      sg.addColorStop(1, 'rgba(255,240,200,0)');
-      ctx.fillStyle = sg;
-      ctx.fillRect(x - 110, y - 110, 220, 220);
-    }
-    ctx.fillStyle = 'rgba(0,0,0,.35)';
-    ctx.beginPath();
-    ctx.ellipse(x, y + size * 0.5, size * 0.42, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    drawGuest(ctx, x, y + bob, size, p.color, seedOf(p.id), { out: p.out });
-    // the role card of someone who is out (or everyone, at the end)
-    if (p.role && s.phase !== 'end') {
-      ctx.save();
-      ctx.translate(x + size * 0.42, y - size * 0.18);
-      ctx.rotate(0.15);
-      drawRoleCard(ctx, p.role, 0, 0, 40, 58);
-      ctx.restore();
-    }
-    // a card dealt to everyone at the start
-    if (s.phase === 'intro') {
+  const verdictOn = s.phase === 'verdict' && s.verdict && !s.verdict.nobody;
+  const counts = new Map();
+  if (s.phase === 'verdict') for (const v of s.votes ?? []) if (v.target !== 'nobody') counts.set(v.target, (counts.get(v.target) ?? 0) + 1);
+  const pos = lineup(ctx, s.players, T, (p) => {
+    const spot = (verdictOn && s.verdict.id === p.id) || (s.phase === 'lastGuess' && s.lastGuessBy === p.id);
+    let badge = null;
+    if (showDone && p.done && !p.out) badge = 'done';
+    else if (s.phase === 'vote' && p.noVote && !p.out) badge = 'novote';
+    let tag = null;
+    if (p.role && s.phase !== 'end') tag = s.roleInfo[p.role]?.label ?? p.role;
+    else if (!p.connected) tag = 'away';
+    else if (s.phase === 'verdict' && counts.get(p.id) && since > 2200) tag = `${counts.get(p.id)} vote${counts.get(p.id) > 1 ? 's' : ''}`;
+    return {
+      badge,
+      tag,
+      tagInk: !!p.role,
+      dim: p.out || !p.connected,
+      ring: spot,
+      pose: spot ? 'worried' : s.phase === 'end' && p.role && (p.role === 'thief') === (s.winner === 'thieves') ? 'cheer' : 'idle',
+    };
+  }, { y: ROSTER_Y });
+  // a card dealt to everyone at the start
+  if (s.phase === 'intro') {
+    pos.forEach((q0, i) => {
       const q = clamp01((since - 400 - i * 140) / 600);
-      if (q > 0) {
-        const sx = 800;
-        const sy = 470;
-        const ex = x + size * 0.42;
-        const ey = y - size * 0.2;
-        const k = ease(q);
-        ctx.save();
-        ctx.translate(sx + (ex - sx) * k, sy + (ey - sy) * k - Math.sin(k * Math.PI) * 120);
-        ctx.rotate((1 - k) * 4 + 0.15);
-        drawCardBack(ctx, 0, 0, 40, 58);
-        ctx.restore();
-      }
-    }
-    if (showDone && p.done) {
-      ctx.fillStyle = '#4cd97b';
-      ctx.beginPath();
-      ctx.arc(x - size * 0.4, y - size * 0.32, 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#0d0f14';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(x - size * 0.4 - 7, y - size * 0.32);
-      ctx.lineTo(x - size * 0.4 - 2, y - size * 0.32 + 6);
-      ctx.lineTo(x - size * 0.4 + 8, y - size * 0.32 - 6);
-      ctx.stroke();
-    }
-    ctx.restore();
-    ctx.globalAlpha = p.out ? 0.6 : 1;
-    text(ctx, p.name, x, y + size * 0.5 + 30, { size: 24, weight: 800, color: '#f2f4f8' });
-    let sub = null;
-    if (p.role && s.phase !== 'end') sub = [s.roleInfo[p.role]?.label ?? p.role, ROLE_COLOR[p.role]];
-    else if (!p.connected) sub = ['reconnecting', '#8a93a8'];
-    else if (p.noVote && s.phase === 'vote') sub = ['no vote', '#8a93a8'];
-    if (sub) text(ctx, sub[0], x, y + size * 0.5 + 54, { size: 18, weight: 800, color: sub[1] });
-    ctx.globalAlpha = 1;
-  });
+      if (q <= 0) return;
+      const k = ease(q);
+      const ex = q0.x + q0.size * 0.45;
+      const ey = q0.head;
+      ctx.save();
+      ctx.translate(800 + (ex - 800) * k, 470 + (ey - 470) * k - Math.sin(k * Math.PI) * 120);
+      ctx.rotate((1 - k) * 4 + 0.15);
+      drawCardBack(ctx, 0, 0, 34, 50);
+      ctx.restore();
+    });
+  }
+  return pos;
 }
 
 // ---- Phase overlays ---------------------------------------------------------------------------
 
 function panel(ctx, x, y, w, h, a = 0.86) {
-  ctx.fillStyle = `rgba(14,10,22,${a})`;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 22);
-  ctx.fill();
-  ctx.strokeStyle = GOLD_DARK;
-  ctx.lineWidth = 3;
-  ctx.stroke();
+  slab(ctx, x, y, w, h, 22, `rgba(16,10,22,${a})`, { lip: 5, stroke: 'rgba(255,246,234,.16)', lw: 2 });
 }
 
 function introOverlay(ctx, s, since, T) {
@@ -717,7 +711,7 @@ function gossip(ctx, s, T) {
     ctx.lineWidth = 2;
     ctx.strokeRect(-w / 2 + 8, -44, w - 16, 88);
     // a hat pin
-    ctx.fillStyle = ROLE_COLOR.gossip;
+    ctx.fillStyle = '#7a1f3d';
     ctx.beginPath();
     ctx.arc(-w / 2 + 30, -38, 9, 0, Math.PI * 2);
     ctx.fill();
@@ -730,7 +724,7 @@ function gossip(ctx, s, T) {
     ctx.fillText(str, 0, 2);
     ctx.restore();
   });
-  text(ctx, 'Anonymous whispers', 800, 268, { size: 22, weight: 900, color: '#ffd6f3' });
+  serif(ctx, 'The Morning Whisper', 800, 262, 30, CREAM);
 }
 
 function ballot(ctx, s, tnow, T) {
@@ -774,7 +768,7 @@ function ballot(ctx, s, tnow, T) {
   ctx.fillStyle = '#1a0e06';
   ctx.fillRect(bx - 40, by - bh / 2 - 19, 110, 9);
   // gold diamond emblem
-  drawGem(ctx, bx, by + 6, 56, '#ff5a5f', 0.3 + 0.3 * Math.sin(T * 2));
+  drawGem(ctx, bx, by + 6, 56, GEM, 0.3 + 0.3 * Math.sin(T * 2));
   // envelopes falling in
   for (const d of drops) {
     const q = clamp01((tnow - d.at) / 800);
@@ -794,83 +788,102 @@ function ballot(ctx, s, tnow, T) {
 }
 
 function verdict(ctx, s, since, T) {
-  ctx.fillStyle = 'rgba(8,6,14,.9)';
-  ctx.fillRect(0, 200, 1600, GROUND - 200 + 10);
+  // The house goes dark; every sealed envelope flies to the guest it names, trailing a thread in
+  // the voter's colour, so the room sees who accused whom. Then the accused's card turns over.
+  ctx.fillStyle = 'rgba(8,6,14,.72)';
+  ctx.fillRect(0, 0, 1600, GROUND + 10);
   const byId = new Map(s.players.map((p) => [p.id, p]));
-  // Votes: voter → target, revealed together.
+  const at = (id) => {
+    const i = s.players.findIndex((p) => p.id === id);
+    return rosterPos(s, i);
+  };
   const rows = s.votes ?? [];
-  serif(ctx, 'How everyone voted', 400, 262, 28, GOLD);
+  const tray = [1440, 650];
   rows.forEach((v, i) => {
-    const col = rows.length > 6 ? i % 2 : 0;
-    const row = rows.length > 6 ? Math.floor(i / 2) : i;
-    const x = 110 + col * 410;
-    const y = 304 + row * 64;
-    const q = clamp01((since - i * 120) / 300);
-    ctx.globalAlpha = q;
+    const t0 = 300 + i * 160;
+    const q = clamp01((since - t0) / 700);
+    if (q <= 0) return;
     const a = byId.get(v.voter);
-    const t = v.target === 'nobody' ? null : byId.get(v.target);
-    drawGuest(ctx, x, y, 48, a?.color ?? '#888', seedOf(v.voter));
-    text(ctx, a?.name ?? '?', x + 32, y + 8, { size: 22, weight: 800, align: 'left' });
-    drawEnvelope(ctx, x + 200, y, 30);
-    if (t) {
-      drawGuest(ctx, x + 250, y, 48, t.color, seedOf(t.id));
-      text(ctx, t.name, x + 282, y + 8, { size: 22, weight: 800, align: 'left' });
-    } else text(ctx, 'Nobody', x + 232, y + 8, { size: 22, weight: 800, align: 'left', color: '#8a93a8' });
-    ctx.globalAlpha = 1;
+    const from = at(v.voter);
+    const to = v.target === 'nobody' ? tray : at(v.target);
+    const k = ease(q);
+    const lift = 220;
+    const fade = 1 - clamp01((since - t0 - 1700) / 600);
+    if (fade > 0 && a) {
+      const p = seated(a);
+      ctx.save();
+      ctx.globalAlpha = fade * 0.9;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 4;
+      ctx.setLineDash((p.dash || []).map((d) => d * 4));
+      ctx.beginPath();
+      for (let j = 0; j <= 20; j++) {
+        const kk = (j / 20) * k;
+        const x = from[0] + (to[0] - from[0]) * kk;
+        const y = from[1] + (to[1] - from[1]) * kk - Math.sin(kk * Math.PI) * lift;
+        if (j) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (q < 1) {
+      ctx.save();
+      ctx.translate(from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k - Math.sin(k * Math.PI) * lift);
+      ctx.rotate((1 - k) * 2);
+      drawEnvelope(ctx, 0, 0, 44);
+      ctx.restore();
+    }
   });
+  const nobodyVotes = rows.filter((v) => v.target === 'nobody').length;
+  if (nobodyVotes && since > 900) chipTag(ctx, `Nobody · ${nobodyVotes}`, tray[0], tray[1] + 36, true);
 
   const v = s.verdict;
-  const cx = 1110;
-  const cy = 470;
-  // spotlight
-  const sg = ctx.createRadialGradient(cx, cy, 20, cx, cy, 300);
-  sg.addColorStop(0, 'rgba(255,240,200,.22)');
-  sg.addColorStop(1, 'rgba(255,240,200,0)');
-  ctx.fillStyle = sg;
-  ctx.fillRect(cx - 300, cy - 300, 600, 600);
   if (!v || v.nobody) {
-    serif(ctx, 'Nobody is escorted out', cx, cy - 10, 44, '#fff3dc');
-    if (v?.reason) text(ctx, v.reason, cx, cy + 40, { size: 24, weight: 700, color: '#c8c0d8' });
+    kstamp(ctx, 'Nobody leaves', 800, 380, since / 1000, 2.2, { size: 56 });
+    if (v?.reason && since > 2400) {
+      slab(ctx, 500, 440, 600, 50, 14, 'rgba(16,10,22,.9)', { lip: 0, cast: false });
+      klabel(ctx, v.reason, 800, 466, { size: 24, color: CREAM, maxW: 570 });
+    }
     return;
   }
   const p = byId.get(v.id);
-  const role = s.roleInfo[v.role];
-  serif(ctx, `${p?.name} is escorted out…`, cx, 262, 34, '#fff3dc');
-  // the card shakes during the drumroll, then turns over
-  const q = clamp01((since - FLIP_AT + 250) / 500);
-  const w = 230;
-  const h = 330;
+  const [ax, ay] = at(v.id);
+  // spotlight on the accused
+  const sg = ctx.createRadialGradient(ax, ay, 10, ax, ay, 220);
+  sg.addColorStop(0, 'rgba(255,246,234,.28)');
+  sg.addColorStop(1, 'rgba(255,246,234,0)');
+  ctx.fillStyle = sg;
+  ctx.fillRect(ax - 220, ay - 220, 440, 440);
+  if (since < 2000) return;
+  // Their card rises face down: roles stay secret until the end of the game.
+  const rise = ease(clamp01((since - 2000) / 500));
+  const cx = 800;
+  const cy = 360;
   ctx.save();
-  ctx.translate(cx, cy + 10);
-  if (q === 0) ctx.rotate(Math.sin(since / 40) * 0.02 * clamp01(since / 1500));
-  const sx = Math.abs(Math.cos(q * Math.PI));
-  ctx.scale(Math.max(0.02, sx), 1);
-  if (q < 0.5) drawCardBack(ctx, 0, 0, w, h, T);
-  else drawRoleCard(ctx, v.role, 0, 0, w, h, { seed: seedOf(v.id) });
+  ctx.translate(ax + (cx - ax) * rise, ay + (cy - ay) * rise);
+  ctx.scale(0.3 + 0.7 * rise, 0.3 + 0.7 * rise);
+  ctx.rotate(Math.sin(since / 300) * 0.03);
+  drawCardBack(ctx, 0, 0, 200, 288, T);
   ctx.restore();
-  if (q >= 1) {
-    const art = ['thief', 'guest'].includes(v.role) ? 'a' : 'the';
-    serif(ctx, `${art === 'a' ? 'A' : 'The'} ${role.label}!`, cx, cy + 222, 46, role.color);
-    text(ctx, v.wasThief ? 'Well caught!' : 'An innocent guest…', cx, cy + 256, { size: 22, weight: 700, color: '#c8c0d8' });
-    for (let i = 0; i < 4; i++) sparkle(ctx, cx + Math.cos(T * 1.5 + i * 1.6) * 150, cy + Math.sin(T * 1.5 + i * 1.6) * 190, 10 + 5 * Math.sin(T * 4 + i), shade(role.color, 0.5));
+  klabel(ctx, `${plain(p?.name)} is escorted out`, 800, 170, { size: 34, font: 'display', color: CREAM, stroke: INK, lw: 8 });
+  if (since > FLIP_AT) {
+    kstamp(ctx, 'Role stays secret', 800, 545, since / 1000, FLIP_AT / 1000, { size: 40, dark: true });
   }
 }
 
 function lastGuess(ctx, s, T) {
+  // The house goes dark and a magnifier drifts over the guests, looking for the Detective.
+  ctx.fillStyle = 'rgba(14,6,10,.55)';
+  ctx.fillRect(0, 0, 1600, GROUND + 10);
   const p = s.players.find((x) => x.id === s.lastGuessBy);
-  panel(ctx, 440, 290, 720, 360);
-  if (p) {
-    drawGuest(ctx, 640, 470, 190, p.color, seedOf(p.id));
-    ctx.save();
-    ctx.translate(640 + 110, 470 - 40);
-    ctx.rotate(0.12);
-    drawRoleCard(ctx, 'thief', 0, 0, 90, 130);
-    ctx.restore();
-  }
-  // the magnifying glass searches for the Detective
-  drawMagnifier(ctx, 1000 + Math.cos(T * 1.3) * 60, 460 + Math.sin(T * 2.1) * 40, 150);
-  serif(ctx, `${p?.name ?? 'The Thief'} was the last Thief…`, 800, 340, 32, '#fff3dc');
-  text(ctx, 'Name the Detective and the Thieves still win.', 800, 620, { size: 24, weight: 700, color: '#c8c0d8' });
+  const live = s.players.map((q, i) => [q, i]).filter(([q]) => !q.out);
+  const k = (Math.sin(T * 0.7) + 1) / 2;
+  const [mx, my] = rosterPos(s, live.length ? live[Math.min(live.length - 1, Math.floor(k * live.length))][1] : 0);
+  drawMagnifier(ctx, mx + Math.sin(T * 2.3) * 20, my - 150, 120);
+  panel(ctx, 430, 300, 740, 150);
+  serif(ctx, `${plain(p?.name ?? 'The Thief')} was the last Thief…`, 800, 360, 36, CREAM);
+  text(ctx, 'Name the Detective and the Thieves still win.', 800, 410, { size: 24, weight: 700, color: CREAM });
 }
 
 function ending(ctx, s, since, T) {
@@ -878,8 +891,8 @@ function ending(ctx, s, since, T) {
   ctx.fillStyle = 'rgba(8,6,14,.88)';
   ctx.fillRect(0, 160, 1600, GROUND - 160 + 10);
   // fireworks for the guests, a getaway under the moon for the thieves
-  if (!thieves && Math.random() < 0.06) burst(300 + Math.random() * 1000, 200 + Math.random() * 120, 40, ['#ffc93c', '#3fa7ff', '#ff6fd8', '#4cd97b'][Math.floor(Math.random() * 4)], { speed: 6, up: 0, life: 1300, size: 4 });
-  serif(ctx, thieves ? 'The Thieves win!' : 'The guests win!', 800, 250, 76, thieves ? '#ff5a5f' : '#7cc4ff');
+  if (!thieves && Math.random() < 0.06) burst(300 + Math.random() * 1000, 200 + Math.random() * 120, 40, [CREAM, SEMANTIC.gold.hi][Math.floor(Math.random() * 2)], { speed: 6, up: 0, life: 1300, size: 4 });
+  serif(ctx, thieves ? 'The Thieves win!' : 'The guests win!', 800, 250, 76, CREAM);
   text(ctx, s.winReason, 800, 296, { size: 26, weight: 700, color: '#f2f4f8' });
   // everyone's card, turning over one by one
   const n = s.players.length;
@@ -898,8 +911,8 @@ function ending(ctx, s, since, T) {
     ctx.restore();
     if (q >= 1 && p.role) {
       const won = (p.role === 'thief') === thieves;
-      text(ctx, ROLE_LABEL[p.role] ?? p.role, x, y + h / 2 + 30, { size: 20, weight: 800, color: ROLE_COLOR[p.role] });
-      if (won) text(ctx, '★', x, y - h / 2 - 12, { size: 26, weight: 900, color: GOLD });
+      text(ctx, ROLE_LABEL[p.role] ?? p.role, x, y + h / 2 + 30, { size: 20, weight: 800, color: CREAM });
+      if (won) text(ctx, '★', x, y - h / 2 - 12, { size: 26, weight: 900, color: SEMANTIC.gold.hi });
     }
   });
 }
@@ -912,14 +925,14 @@ function drawFlights(ctx, s, tnow) {
     const q = clamp01((tnow - f.at) / 1100);
     if (q <= 0) {
       // the gem trembles in its case before it goes
-      drawGem(ctx, f.from[0] + Math.sin(tnow / 30) * 2, f.from[1], 30, '#ff5a5f', 1);
+      drawGem(ctx, f.from[0] + Math.sin(tnow / 30) * 2, f.from[1], 30, GEM, 1);
       continue;
     }
     if (q >= 1) {
       if (!f.landed) {
         f.landed = true;
         const [x, y] = gemSlot(s, f.slot);
-        burst(x, y, 20, '#ff8c8c', { speed: 4, size: 3 });
+        burst(x, y, 20, SEMANTIC.gold.hi, { speed: 4, size: 3 });
       }
       continue;
     }
@@ -931,9 +944,9 @@ function drawFlights(ctx, s, tnow) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(q * 6);
-    drawGem(ctx, 0, 0, 30 + 14 * k, '#ff5a5f', 1);
+    drawGem(ctx, 0, 0, 30 + 14 * k, GEM, 1);
     ctx.restore();
-    if (Math.random() < 0.5) parts.push({ x, y, vx: (Math.random() - 0.5) * 2, vy: Math.random(), at: tnow, life: 400, color: '#ffb3b3', size: 3 });
+    if (Math.random() < 0.5) parts.push({ x, y, vx: (Math.random() - 0.5) * 2, vy: Math.random(), at: tnow, life: 400, color: SEMANTIC.gold.hi, size: 3 });
   }
 }
 
@@ -974,7 +987,7 @@ function drawRules(ctx, art, t, box, now) {
     const ids = ['library', 'ballroom', 'conservatory', 'cellar'];
     ids.forEach((id, i) => drawRoom(ctx, id, box.x + 20 + i * 245, cy - 110, 230, 190, { light: 0.15, t: T + i }));
     // guests slip into the rooms
-    const colors = ['#ff5a5f', '#3fa7ff', '#4cd97b', '#ffc93c', '#b36bff'];
+    const colors = [GEM, '#3fa7ff', '#4cd97b', '#ffc93c', '#b36bff'];
     colors.forEach((c, i) => {
       const room = [0, 2, 2, 3, 1][i];
       const q = ease(clamp01((t - 0.3 - i * 0.2) / 0.9));
@@ -1014,11 +1027,11 @@ function drawRules(ctx, art, t, box, now) {
   } else if (art === 'morning' || art === 'clues') {
     drawRoom(ctx, 'library', cx - 470, cy - 120, 440, 220, { light: 0.9, t: T, gem: 'gone' });
     drawRoom(ctx, 'conservatory', cx + 30, cy - 120, 440, 220, { light: 0.9, t: T, gem: 'safe' });
-    stamp(ctx, 'GEM STOLEN', cx - 250, cy - 80, '#ff5a5f');
-    stamp(ctx, 'FOILED', cx + 250, cy - 80, '#2ee6d6');
+    kstamp(ctx, 'Gem stolen', cx - 250, cy - 80, 1, 0, { size: 26 });
+    kstamp(ctx, 'Foiled', cx + 250, cy - 80, 1, 0, { size: 26 });
     drawGlove(ctx, cx, cy + 150 + Math.sin(T * 2) * 6, 70, '#ffe2a0');
   } else if (art === 'vote') {
-    const colors = ['#ff5a5f', '#3fa7ff', '#4cd97b', '#ffc93c', '#b36bff'];
+    const colors = [GEM, '#3fa7ff', '#4cd97b', '#ffc93c', '#b36bff'];
     colors.forEach((c, i) => {
       const x = cx + (i - 2) * 170;
       drawGuest(ctx, x, cy + 130, 90, c, i * 7 + 3);
@@ -1033,8 +1046,8 @@ function drawRules(ctx, art, t, box, now) {
     ctx.fillStyle = '#1a0e06';
     ctx.fillRect(cx - 45, cy - 80, 90, 8);
   } else if (art === 'win') {
-    for (let i = 0; i < 3; i++) drawGem(ctx, cx - 380 + i * 70, cy - 20, 56, '#ff5a5f', 0.5 + 0.5 * Math.sin(T * 3 + i));
-    serif(ctx, 'Thieves', cx - 310, cy + 90, 34, '#ff5a5f');
+    for (let i = 0; i < 3; i++) drawGem(ctx, cx - 380 + i * 70, cy - 20, 56, GEM, 0.5 + 0.5 * Math.sin(T * 3 + i));
+    serif(ctx, 'Thieves', cx - 310, cy + 90, 34, GEM);
     drawMoonDisc(ctx, cx - 120, cy - 100, 30, 0.2);
     const q = clamp01(((t % 4) - 1) / 0.5);
     ctx.save();

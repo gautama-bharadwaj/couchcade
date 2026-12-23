@@ -19,10 +19,11 @@
 // bigger games the Boss Fox doesn't know who the other foxes are.
 // The deck has 6 Eggs and 11 Tunnels; when fewer than 3 are left, the tossed cards are shuffled back.
 //
-// Designed for 5–10 players (TRACKS and FOXES cover 9 and 10). The lobby holds 8 for now, so
-// maxPlayers is 8; raise it here once the platform allows more.
+// Designed for 5–10 players (TRACKS and FOXES cover 9 and 10).
 // Bots (lobby "Add bot") play from the bot section below; they read the votes, the cards played
 // and everyone's claims, and foxes lie.
+
+import { phoneMode } from './phone-mode.js';
 
 export const EGGS_TO_WIN = 5;
 export const TUNNELS_TO_WIN = 6;
@@ -45,7 +46,7 @@ const T = { roles: 30, nominate: 75, vote: 45, rooster: 45, keeper: 45, bury: 25
 const AWAY_SECONDS = 8;
 
 export const ROLE_LABEL = { hen: 'Hen', fox: 'Fox', boss: 'Boss Fox' };
-export const ROLE_COLOR = { hen: '#f2b33d', fox: '#e8632b', boss: '#b8323a' };
+export const ROLE_COLOR = { hen: '#17473a', fox: '#5c2a12', boss: '#7a1f3d' }; // deep tones, never a seat colour
 const POWER_TEXT = {
   peek: 'Peek in the feed sack',
   sniff: 'Sniff test',
@@ -68,7 +69,7 @@ export default {
   icon: '🦊',
   description: 'Hens vote, foxes fib. Pass the cards, fill the nest, and find the Boss Fox.',
   minPlayers: 5,
-  maxPlayers: 8,
+  maxPlayers: 10,
   controller: { type: 'screens' },
   // How to play, shown on the TV at the start (host can skip). Pictures: public/tv/games/rules/henhouse.js.
   rules: [
@@ -687,8 +688,9 @@ export default {
           const ok = new Set(eligible());
           s.choose = {
             key: 'nominate',
+            cols: 2,
             options: aliveIds().filter((o) => o !== id).map((o) => ({
-              id: o, label: name(o), color: color(o), disabled: !ok.has(o),
+              id: o, label: name(o), color: color(o), seat: players.get(o)?.colorIndex, seatColor: color(o), disabled: !ok.has(o),
               sub: !ok.has(o) ? 'Just served, can\'t be Keeper' : st.cleared.has(o) ? 'Not the Boss Fox' : undefined,
             })),
           };
@@ -757,7 +759,7 @@ export default {
         if (isRooster) {
           s.title = POWER_TEXT[st.power];
           s.lines.push(st.power === 'sniff' ? 'Pick someone. Only you will see their team.' : st.power === 'pick' ? 'Pick who is the Rooster next round. Then it goes back round the table.' : 'Pick someone to chase out of the coop. They\'re out for good. If it\'s the Boss Fox, hens win.');
-          s.choose = { key: 'power', options: powerTargets().map((o) => ({ id: o, label: name(o), color: color(o), art: st.power, sub: st.cleared.has(o) ? 'Not the Boss Fox' : undefined })) };
+          s.choose = { key: 'power', cols: 2, options: powerTargets().map((o) => ({ id: o, label: name(o), color: color(o), seat: players.get(o)?.colorIndex, seatColor: color(o), sub: st.cleared.has(o) ? 'Not the Boss Fox' : undefined })) };
           timer();
         } else {
           s.title = POWER_TEXT[st.power];
@@ -877,7 +879,7 @@ export default {
           foxes: foxesFor(n),
           bossKnows,
           players: order.map((id) => ({
-            id, name: name(id), color: color(id), connected: online(id), alive: st.alive.has(id),
+            id, name: name(id), color: color(id), seat: players.get(id)?.colorIndex, bot: !!players.get(id)?.bot, connected: online(id), alive: st.alive.has(id),
             cleared: st.cleared.has(id), sniffed: st.sniffed.has(id), ready: st.ready.has(id),
             role: over ? roles.get(id) : null,
           })),
@@ -885,7 +887,8 @@ export default {
       },
 
       playerView(id) {
-        return { status: '', screen: screenFor(id) };
+        const screen = screenFor(id);
+        return { status: '', screen: { ...screen, mode: st.over ? undefined : phoneMode(screen) } };
       },
 
       isOver: () => st.over,
