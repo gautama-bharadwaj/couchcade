@@ -25,4 +25,4 @@ The TV plays this intro at the start (the host can skip it, and **? Rules** on a
 
 ---
 
-← [Tall Tales](tales.md) · [All games](../../README.md#games) · [Stickup](stickup.md) →
+← [Gatecrasher](crasher.md) · [All games](../../README.md#games) · [Stickup](stickup.md) →

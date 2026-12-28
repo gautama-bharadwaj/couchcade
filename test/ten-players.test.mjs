@@ -25,7 +25,7 @@ test('the lobby holds 10 players, each with their own colour', () => {
 });
 
 test('the party games and the hidden-team games allow 10', () => {
-  for (const id of ['openmic', 'tales', 'hoard', 'tunein', 'tint', 'doodle', 'henhouse', 'wreckers']) assert.equal(gamesById.get(id).maxPlayers, 10, id);
+  for (const id of ['openmic', 'tales', 'crasher', 'hoard', 'tunein', 'tint', 'doodle', 'henhouse', 'wreckers']) assert.equal(gamesById.get(id).maxPlayers, 10, id);
 });
 
 test('tint and tunein: everyone gets a turn with 9 or 10 players', () => {
