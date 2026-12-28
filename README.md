@@ -7,7 +7,7 @@ Party games on the big screen, with your phone as the controller. Any computer c
   <img src="docs/screenshots/lobby-phone.webp" alt="The host's phone picking a game" height="360">
 </p>
 
-Twenty games for 2 to 10 players (some work solo), from card and board games played on your phone's screen to joystick brawlers. Bots can fill any empty seats. It runs on macOS, Windows and Linux, from a download, `npx couchcade`, Docker or the source.
+Twenty-one games for 2 to 10 players (some work solo), from card and board games played on your phone's screen to joystick brawlers. Bots can fill any empty seats. It runs on macOS, Windows and Linux, from a download, `npx couchcade`, Docker or the source.
 
 No computer to set up? Open [couchcade.app](https://couchcade.app) in the browser of a TV, laptop or iPad everyone can see, and host a game there. Phones join by scanning its QR code or typing its room code, on any network.
 
@@ -131,6 +131,14 @@ A bluffing trivia game. The TV shows a strange but true fact with a word missing
 <p>
   <img src="docs/screenshots/tales-tv.webp" alt="Tall Tales on the TV: the true answer stamped on the corkboard" width="560">
   <img src="docs/screenshots/tales-phone.webp" alt="Picking the answer you believe on a phone in Tall Tales" height="315">
+</p>
+
+#### [Gatecrasher](docs/games/crasher.md) · 4–10 players
+A word-bluffing party game. The TV shows tonight's party theme ("Things that happen at 3 a.m.") and a guest list of twelve things that fit it. Everyone's invitation names one as the secret, except the gatecrasher's, which is blank. Take turns giving one word that fits the secret, then vote on who's bluffing; a caught gatecrasher still gets one guess at the secret. 33 original party themes. [See how to play →](docs/games/crasher.md)
+
+<p>
+  <img src="docs/screenshots/crasher-tv.webp" alt="Gatecrasher on the TV: the guest list and everyone's one-word clues" width="560">
+  <img src="docs/screenshots/crasher-phone.webp" alt="Voting for the gatecrasher on a phone" height="315">
 </p>
 
 #### [Rajdhani](docs/games/rajdhani.md) · 2–5 players

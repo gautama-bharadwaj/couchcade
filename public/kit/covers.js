@@ -14,6 +14,7 @@ export const COVER_BG = {
   hoard: ['#2f7d55', '#174a33'],
   openmic: ['#e2435a', '#8f1d3c'],
   tales: ['#6a4bc4', '#3a2577'],
+  crasher: ['#b23a6b', '#5a1838'],
   tint: ['#f6efe4', '#e2d5c3'],
   tunein: ['#2b2f5e', '#171a3a'],
   fuse: ['#8a5a3c', '#4e3020'],
@@ -147,6 +148,15 @@ const MOTIF = {
     for (const [x, y] of [[-0.12, 0], [0.06, 0.1], [0.12, -0.06]]) blob(c, x, y, 0.02, '#8a6232', null);
     line(c, [[0.2, -0.12], [0.3, -0.28]], '#c9a27a', 0.025); const f = 0.5 + 0.5 * Math.sin(t * 20); blob(c, 0.3, -0.29, 0.035 + 0.02 * f, '#ffcf3f', null); c.restore();
   },
+  crasher(c, t) {
+    // a velvet rope between two brass posts, and an invitation with a question mark floating over it
+    for (const x of [-0.3, 0.3]) { rr(c, x - 0.03, -0.02, 0.06, 0.3, 0.02); c.fillStyle = '#c98f1c'; c.fill(); c.lineWidth = 0.015; c.strokeStyle = INK; c.stroke(); blob(c, x, -0.04, 0.05, '#ffe7a0', INK, 0.015); }
+    c.beginPath(); c.moveTo(-0.3, 0.02); c.quadraticCurveTo(0, 0.2, 0.3, 0.02); c.strokeStyle = INK; c.lineWidth = 0.065; c.lineCap = 'round'; c.stroke(); c.strokeStyle = '#e2435a'; c.lineWidth = 0.04; c.stroke();
+    const b = Math.sin(t * 2) * 0.02; c.save(); c.translate(0.02, -0.24 + b); c.rotate(-0.12);
+    rr(c, -0.2, -0.12, 0.4, 0.24, 0.03); c.fillStyle = CARD; c.fill(); c.lineWidth = 0.02; c.strokeStyle = INK; c.stroke();
+    rr(c, -0.17, -0.09, 0.34, 0.18, 0.02); c.strokeStyle = '#c98f1c'; c.lineWidth = 0.012; c.stroke();
+    c.fillStyle = '#5a1838'; c.font = 'bold 0.2px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 0, 0.01); c.restore();
+  },
   pillowfort(c, t) {
     for (const [x, y, col] of [[-0.2, 0.18, '#fff6ea'], [0.06, 0.18, '#ff9fbf'], [-0.07, 0.02, '#ffe58a'], [0.2, 0.02, '#fff6ea']]) { rr(c, x - 0.13, y - 0.08, 0.26, 0.15, 0.06); c.fillStyle = col; c.fill(); c.lineWidth = 0.02; c.strokeStyle = INK; c.stroke(); }
     const q = (t * 0.6) % 1; c.save(); c.translate(-0.3 + q * 0.6, -0.3 + Math.sin(q * Math.PI) * -0.08); c.rotate(q * 6); rr(c, -0.07, -0.05, 0.14, 0.1, 0.04); c.fillStyle = '#a77bff'; c.fill(); c.stroke(); c.restore();
@@ -159,7 +169,7 @@ const MOTIF = {
 };
 
 // scene covers: which cast member stars on each box, and how they react (pawn-in-scene, not a pictogram)
-const STAR = { tidewake: [3, 'wave'], doodle: [4, 'thinking'], hoard: [1, 'hop'], openmic: [5, 'cheer'], tales: [6, 'thinking'], tint: [8, 'wave'], tunein: [2, 'idle'], fuse: [7, 'sad'], gala: [4, 'thinking'], henhouse: [3, 'hop'], shed: [0, 'cheer'], wreckers: [9, 'thinking'], rajdhani: [7, 'wave'], bazaar: [9, 'cheer'], deepdive: [1, 'wave'], bumper: [0, 'hop'], sumo: [2, 'cheer'], potato: [5, 'sad'], pillowfort: [6, 'cheer'], stickup: [3, 'hop'] };
+const STAR = { tidewake: [3, 'wave'], doodle: [4, 'thinking'], hoard: [1, 'hop'], openmic: [5, 'cheer'], tales: [6, 'thinking'], crasher: [4, 'thinking'], tint: [8, 'wave'], tunein: [2, 'idle'], fuse: [7, 'sad'], gala: [4, 'thinking'], henhouse: [3, 'hop'], shed: [0, 'cheer'], wreckers: [9, 'thinking'], rajdhani: [7, 'wave'], bazaar: [9, 'cheer'], deepdive: [1, 'wave'], bumper: [0, 'hop'], sumo: [2, 'cheer'], potato: [5, 'sad'], pillowfort: [6, 'cheer'], stickup: [3, 'hop'] };
 
 /** Paint game `id`'s cover into (0,0,w,h) of ctx. t = seconds (motifs idle-animate).
  *  scene: true (v2.1) turns the motif into a small scene: a floor, the motif as the set piece and one of
