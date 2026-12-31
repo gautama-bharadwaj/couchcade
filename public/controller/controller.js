@@ -683,6 +683,8 @@ function renderScreen(screen) {
   if (screen.wheel) wrap.append(buildWheel(screen.wheel, el, art));
   else wheelNudge = null;
 
+  if (screen.buzzer) wrap.append(buildBuzzer(screen.buzzer, el));
+
   if (screen.hint) wrap.append(el('div', 'hint', screen.hint));
   if (screen.banner) wrap.append(el('div', `k-banner${screen.banner.hot ? ' hot' : ''}`, screen.banner.label));
   if (screen.actions?.length) {
@@ -704,6 +706,23 @@ function renderScreen(screen) {
   // The hand fan sits along the bottom edge, under everything else (even the footer), and stays
   // there while a long screen scrolls.
   if (screen.fan) $('screenFan').append(buildFan(screen.fan, parts));
+}
+
+// One giant round button (screen.buzzer) for games that are a race to tap. It fires the moment a
+// finger lands (pointerdown), not on release like other buttons, and Space presses it too.
+function buildBuzzer(bz, el) {
+  const b = el('button', 'k-buzzer');
+  b.append(el('span', 'l', bz.label ?? 'Tap!'));
+  if (bz.sub) b.append(el('small', '', bz.sub));
+  b.disabled = !!bz.locked;
+  b.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (b.disabled) return;
+    b.classList.add('hit');
+    act(bz.key);
+  });
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+  return b;
 }
 
 // Read-only info tiles (screen.cards, and the notes inside a secret).
@@ -1602,6 +1621,11 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyH' && currentScreen?.secret && phase?.controller?.type === 'screens') return void startPeek();
   if (e.repeat) return;
+  if (e.code === 'Space' && currentScreen?.buzzer && phase?.controller?.type === 'screens') {
+    e.preventDefault();
+    if (!currentScreen.buzzer.locked) act(currentScreen.buzzer.key);
+    return;
+  }
   keys.add(e.code);
   sendInput();
 });

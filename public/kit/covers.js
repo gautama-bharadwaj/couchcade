@@ -14,6 +14,7 @@ export const COVER_BG = {
   hoard: ['#2f7d55', '#174a33'],
   openmic: ['#e2435a', '#8f1d3c'],
   tales: ['#6a4bc4', '#3a2577'],
+  finish: ['#1f7a8c', '#0e4552'],
   tint: ['#f6efe4', '#e2d5c3'],
   tunein: ['#2b2f5e', '#171a3a'],
   fuse: ['#8a5a3c', '#4e3020'],
@@ -147,6 +148,21 @@ const MOTIF = {
     for (const [x, y] of [[-0.12, 0], [0.06, 0.1], [0.12, -0.06]]) blob(c, x, y, 0.02, '#8a6232', null);
     line(c, [[0.2, -0.12], [0.3, -0.28]], '#c9a27a', 0.025); const f = 0.5 + 0.5 * Math.sin(t * 20); blob(c, 0.3, -0.29, 0.035 + 0.02 * f, '#ffcf3f', null); c.restore();
   },
+  finish(c, t) {
+    // a big round buzzer being slapped, and a shout bubble bursting out of it
+    const press = Math.max(0, Math.sin(t * 5)) ** 6 * 0.035;
+    c.beginPath(); c.ellipse(0.06, 0.24, 0.26, 0.08, 0, 0, TAU); c.fillStyle = '#3a3340'; c.fill(); c.lineWidth = 0.02; c.strokeStyle = INK; c.stroke();
+    rr(c, -0.2, 0.12, 0.52, 0.12, 0.02); c.fillStyle = '#3a3340'; c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(0.06, 0.12 + press, 0.2, 0.07, 0, 0, TAU); c.fillStyle = '#e8432f'; c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(0.06, 0.08 + press, 0.2, 0.07, 0, 0, TAU); c.fillStyle = '#ff6a4a'; c.fill(); c.stroke();
+    c.save(); c.translate(-0.12, -0.2); c.rotate(-0.12);
+    rr(c, -0.2, -0.13, 0.4, 0.22, 0.08); c.fillStyle = CARD; c.fill(); c.lineWidth = 0.022; c.strokeStyle = INK; c.stroke();
+    poly(c, [[0.02, 0.09], [0.12, 0.19], [0.1, 0.09]]); c.fill(); c.stroke();
+    rr(c, -0.02, -0.09, 0.04, 0.1, 0.02); c.fillStyle = INK; c.fill(); blob(c, 0, 0.05, 0.022, INK, null);
+    c.restore();
+    const k = 0.6 + 0.4 * Math.sin(t * 5);
+    c.globalAlpha = k; for (const a of [-0.5, -0.15, 0.2]) line(c, [[0.18 + Math.cos(a) * 0.12, -0.24 + Math.sin(a) * 0.12], [0.18 + Math.cos(a) * 0.2, -0.24 + Math.sin(a) * 0.2]], CARD, 0.025); c.globalAlpha = 1;
+  },
   pillowfort(c, t) {
     for (const [x, y, col] of [[-0.2, 0.18, '#fff6ea'], [0.06, 0.18, '#ff9fbf'], [-0.07, 0.02, '#ffe58a'], [0.2, 0.02, '#fff6ea']]) { rr(c, x - 0.13, y - 0.08, 0.26, 0.15, 0.06); c.fillStyle = col; c.fill(); c.lineWidth = 0.02; c.strokeStyle = INK; c.stroke(); }
     const q = (t * 0.6) % 1; c.save(); c.translate(-0.3 + q * 0.6, -0.3 + Math.sin(q * Math.PI) * -0.08); c.rotate(q * 6); rr(c, -0.07, -0.05, 0.14, 0.1, 0.04); c.fillStyle = '#a77bff'; c.fill(); c.stroke(); c.restore();
@@ -159,7 +175,7 @@ const MOTIF = {
 };
 
 // scene covers: which cast member stars on each box, and how they react (pawn-in-scene, not a pictogram)
-const STAR = { tidewake: [3, 'wave'], doodle: [4, 'thinking'], hoard: [1, 'hop'], openmic: [5, 'cheer'], tales: [6, 'thinking'], tint: [8, 'wave'], tunein: [2, 'idle'], fuse: [7, 'sad'], gala: [4, 'thinking'], henhouse: [3, 'hop'], shed: [0, 'cheer'], wreckers: [9, 'thinking'], rajdhani: [7, 'wave'], bazaar: [9, 'cheer'], deepdive: [1, 'wave'], bumper: [0, 'hop'], sumo: [2, 'cheer'], potato: [5, 'sad'], pillowfort: [6, 'cheer'], stickup: [3, 'hop'] };
+const STAR = { tidewake: [3, 'wave'], doodle: [4, 'thinking'], hoard: [1, 'hop'], openmic: [5, 'cheer'], tales: [6, 'thinking'], finish: [2, 'cheer'], tint: [8, 'wave'], tunein: [2, 'idle'], fuse: [7, 'sad'], gala: [4, 'thinking'], henhouse: [3, 'hop'], shed: [0, 'cheer'], wreckers: [9, 'thinking'], rajdhani: [7, 'wave'], bazaar: [9, 'cheer'], deepdive: [1, 'wave'], bumper: [0, 'hop'], sumo: [2, 'cheer'], potato: [5, 'sad'], pillowfort: [6, 'cheer'], stickup: [3, 'hop'] };
 
 /** Paint game `id`'s cover into (0,0,w,h) of ctx. t = seconds (motifs idle-animate).
  *  scene: true (v2.1) turns the motif into a small scene: a floor, the motif as the set piece and one of
