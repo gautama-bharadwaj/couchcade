@@ -132,6 +132,8 @@
 //     },                                   //   with key, a tap sends { key, value: card.id }
 //     tally.look: 'steppers',              // the tally drawn as cards: tap to add one, − under each to take
 //                                          //   one back (same actions; group.hint replaces the help line)
+//     buzzer: { key, label, sub?, locked? }, // one giant round button; sends { key } the instant a finger
+//                                          //   touches it (not on release), or on Space. locked = greyed
 //     banner: { label, hot? },             // a big line by the thumb ("You're up in 3"); hot = cream (you're next)
 //     footer: 'Waiting for 3 more…',       // small muted text
 //     timer: { left: 12, limit: 60 },       // your-turn countdown pinned at the top; turns amber, then
@@ -203,10 +205,11 @@ import openmic from './openmic.js';
 import doodle from './doodle.js';
 import tales from './tales.js';
 import rajdhani from './rajdhani.js';
+import finish from './finish.js';
 import sandbox from './sandbox.js';
 
 // Order within each tab is the order here. The first Board & Card game is picked when the server starts.
-export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, wreckers, openmic, doodle, tales, rajdhani, stickup, bumper, sumo, potato, pillowfort, sandbox];
+export const GAMES = [shed, fuse, gala, tint, hoard, tunein, tidewake, deepdive, bazaar, henhouse, wreckers, openmic, doodle, tales, finish, rajdhani, stickup, bumper, sumo, potato, pillowfort, sandbox];
 
 export const gamesById = new Map(GAMES.map((g) => [g.id, g]));
 

@@ -133,6 +133,9 @@ A bluffing trivia game. The TV shows a strange but true fact with a word missing
   <img src="docs/screenshots/tales-phone.webp" alt="Picking the answer you believe on a phone in Tall Tales" height="315">
 </p>
 
+#### Let Me Finish · 3–10 players
+A shouting race. The TV shows a category and a letter ("Things in a garden", F). Shout a word that fits and slap the big button on your phone: your name takes over the TV until someone else shouts one and takes it back. A buzzer goes off at a secret moment, and whoever has the last word scores. Bad word, a repeat, or no word at all? Anyone can challenge, and the room votes. 115 categories.
+
 #### [Rajdhani](docs/games/rajdhani.md) · 2–5 players
 Link India by rail. The TV shows the whole country, from Srinagar and Amritsar down to Kochi and Kanyakumari, from Bhuj in the west to Guwahati and Imphal in the east, with six train lines between its cities. Collect line cards (a Tatkal card stands in for any line), then lay your train coaches on a route by paying cards of its line; longer routes score far more. Your phone holds your secret trips, like Delhi to Kolkata: join both cities with your own routes by the end to score them, or lose their points. The longest unbroken line earns 10 more. [Watch it and see how to play →](docs/games/rajdhani.md)
 

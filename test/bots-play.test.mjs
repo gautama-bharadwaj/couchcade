@@ -59,6 +59,7 @@ function tapsOn(screen) {
     for (const g of screen.tally.groups) for (const r of g.rows) out.push({ key: screen.tally.key, value: `${g.id}:${r.id}:${pick(['+', '-'])}` });
   }
   screen.actions?.forEach((a) => !a.disabled && out.push({ key: a.key }));
+  if (screen.buzzer && !screen.buzzer.locked) out.push({ key: screen.buzzer.key });
   return out;
 }
 
