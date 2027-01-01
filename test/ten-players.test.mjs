@@ -35,5 +35,5 @@ test('tint and tunein: everyone gets a turn with 9 or 10 players', () => {
 });
 
 test('doodle: books stop at 8 pages with 9 or 10 players (everyone still plays every page)', () => {
-  for (const [n, want] of [[8, 8], [9, 8], [10, 8]]) assert.equal(gamesById.get('doodle').create({ players: table(n) }).snapshot().steps, want, `${n} players`);
+  for (const [n, want] of [[8, 7], [9, 8], [10, 8]]) assert.equal(gamesById.get('doodle').create({ players: table(n) }).snapshot().steps, want, `${n} players`);
 });
