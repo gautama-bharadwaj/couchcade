@@ -94,8 +94,8 @@ test('a drawing longer than 200 characters reaches the game', () => {
   }
 });
 
-test('books go round: every seat once, draw and guess in turn, ending on a guess', () => {
-  for (let n = 4; n <= 8; n++) {
+test('books go round: every other seat once, draw and guess in turn, never the owner', () => {
+  for (let n = 4; n <= 10; n++) {
     const players = new Map(Array.from({ length: n }, (_, i) => [String(i + 1), { id: String(i + 1), name: `P${i + 1}`, color: '#fff', connected: true, bot: true }]));
     const game = doodle.create({ players });
     // Play through the passing rounds; the show starts after them.
@@ -113,14 +113,13 @@ test('books go round: every seat once, draw and guess in turn, ending on a guess
     for (const [, pages] of seen) {
       assert.equal(pages[0].kind, 'word');
       const rest = pages.slice(1);
-      assert.equal(rest.length, n % 2 ? n - 1 : n, `n=${n} pages`);
+      assert.equal(rest.length, Math.min(n - 1, 8), `n=${n} pages`);
       rest.forEach((p, i) => assert.equal(p.kind, i % 2 ? 'guess' : 'draw'));
-      assert.equal(pages.at(-1).kind, 'guess');
-      // Nobody gets the same book twice (the owner only writes the word on odd tables).
+      assert.equal(pages.at(-1).kind, rest.length % 2 ? 'draw' : 'guess');
+      // Nobody gets the same book twice, and the owner only writes the word.
       const by = rest.map((p) => p.by);
       assert.equal(new Set(by).size, by.length);
-      if (n % 2) assert.ok(!by.includes(pages[0].by));
-      else assert.equal(by[0], pages[0].by);
+      assert.ok(!by.includes(pages[0].by), `n=${n} owner never draws or guesses in their own book`);
     }
     assert.ok(game.results().standings.length === n);
   }

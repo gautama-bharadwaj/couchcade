@@ -314,7 +314,9 @@ function drawRound(ctx, s, now) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(wob);
-    drawEnvelope(ctx, 0, 0, 96, owner?.color ?? '#888', { seal: !!holder?.done && s.phase !== 'pick', open: s.phase === 'pick' || holder?.done ? 0 : 0.6, letter: owner?.name.charAt(0).toUpperCase() });
+    // Whose book it is stays secret while it goes round: only at the pick does it show its owner.
+    const mine = s.phase === 'pick';
+    drawEnvelope(ctx, 0, 0, 96, mine ? owner?.color ?? '#888' : '#8a7a62', { seal: !!holder?.done && !mine, open: mine || holder?.done ? 0 : 0.6, letter: mine ? owner?.name.charAt(0).toUpperCase() : '' });
     ctx.restore();
     if (k < 1 || !holder) continue;
     if (holder.done) {
@@ -421,7 +423,8 @@ function drawShow(ctx, s, now) {
       const a = Math.min(1, (t - 1400) / 400);
       ctx.save();
       ctx.globalAlpha = a;
-      const msg = sh.home ? 'Made it home!' : `From “${sh.pages[0]?.text}” to “${cur.text ?? '…'}”`;
+      // A book with an odd number of pages (4, 6 or 8 players) ends on a drawing.
+      const msg = sh.home ? 'Made it home!' : cur.kind === 'draw' ? `“${sh.pages[0]?.text}” ended up like this!` : `From “${sh.pages[0]?.text}” to “${cur.text ?? '…'}”`;
       ctx.fillStyle = 'rgba(8,14,18,.75)';
       const size = fitSize(ctx, msg, 1100, 40, 22, 900, SERIF);
       ctx.font = `900 ${size}px ${SERIF}`;

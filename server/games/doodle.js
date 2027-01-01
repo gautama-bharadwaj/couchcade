@@ -4,9 +4,9 @@
 // Then the books go round the table, one seat at a time, all at once: whoever gets a book either
 // draws the last thing written in it, or (if the last page is a drawing) writes what they think
 // it shows. You only ever see the page just before yours. Pages alternate draw, guess, draw…
-// and every book ends on a guess:
-//   - an even number of players: you draw your own word first, then it goes round to everyone;
-//   - an odd number: your book starts with the next player drawing your word.
+// You never draw or guess in your own book: the next player draws your word, and the book goes
+// round everyone else. It ends on a guess when it has an even number of pages (odd tables, and 10
+// players), otherwise on a drawing. Nobody is told whose book they have until the mail is opened.
 // Then the mail is opened: on the TV, book by book, page by page (the owner turns the pages from
 // their phone), and everyone votes for their favourite page in it.
 //
@@ -14,7 +14,7 @@
 //   a guess that matches the word the drawing was meant to be: +1 to the guesser and +1 to the artist
 //   each vote a page gets: +1 (a gold star) to whoever made it; you can't vote for your own pages.
 //
-// With 10 players a book stops at 8 pages, so it doesn't reach the last two seats.
+// With 10 players a book stops at 8 pages, so it doesn't reach the last seat.
 // Bots draw from a small sketchbook of doodles (server/games/doodle-bots.js) and guess.
 
 import { ALL as WORDS } from './doodle-words.js';
@@ -42,8 +42,8 @@ export default {
   maxActionValue: MAX_CHARS, // drawings travel as a phone action (see public/art/ink.js)
   // How to play, shown on the TV at the start (host can skip). Pictures: public/tv/games/rules/doodle.js.
   rules: [
-    { art: 'word', title: 'A secret word', text: 'Everyone has a sketchbook. Pick a secret word for yours, then the books go round.' },
-    { art: 'draw', title: 'Draw it', text: 'Draw the word on your phone. No letters or numbers, just pictures!' },
+    { art: 'word', title: 'A secret word', text: 'Everyone has a sketchbook. Pick a secret word for yours, then pass your book on.' },
+    { art: 'draw', title: 'Draw it', text: 'Draw the word in the book you get, on your phone. No letters or numbers, just pictures!' },
     { art: 'pass', title: 'Pass it on', text: 'The next player sees only your drawing and writes what they think it is. The next one draws that guess, and so on.' },
     { art: 'reveal', title: 'Open the mail', text: 'At the end, every book is shown on the TV, page by page. The owner turns the pages.' },
     { art: 'score', title: 'Matches and stars', text: 'A guess that matches scores for the guesser and the artist. Then vote for the best page in each book: every vote is a gold star.' },
@@ -53,10 +53,10 @@ export default {
     const roster = shuffle([...players.values()].filter((p) => p.connected).map((p) => p.id));
     const n = roster.length;
     const seat = new Map(roster.map((id, i) => [id, i]));
-    // Which seat after the owner does each page: even tables start with the owner drawing.
-    // At most 8 pages a book (10 players), so the passing and the show don't drag. Every page count
-    // here is even, so every book still ends on a guess.
-    const offsets = (n % 2 === 0 ? [...Array(n).keys()] : [...Array(n).keys()].slice(1)).slice(0, MAX_PAGES);
+    // Which seat after the owner does each page: everyone but the owner, starting with the next
+    // seat. At most 8 pages a book (10 players), so the passing and the show don't drag. Odd tables
+    // (and 10 players) end on a guess, 4, 6 and 8 players on a drawing.
+    const offsets = [...Array(n).keys()].slice(1, MAX_PAGES + 1);
     const name = (id) => players.get(id)?.name ?? '?';
     const colorOf = (id) => players.get(id)?.color ?? '#888';
     const isBot = (id) => !!players.get(id)?.bot;
@@ -230,7 +230,7 @@ export default {
         const chosen = book.pages[0]?.text;
         return {
           title: chosen ? 'Your secret word' : 'Pick a secret word',
-          lines: [chosen ? 'Waiting for the others…' : offsets[0] === 0 ? 'You draw it first, then your book goes round.' : 'The next player will draw it.'],
+          lines: [chosen ? 'Waiting for the others…' : 'The next player will draw it.'],
           choose: { key: 'word', options: book.options.map((w) => ({ id: w, label: cap(w), art: 'envelope', artColor: colorOf(id) })), selected: chosen ?? null, locked: !!chosen },
           footer: chosen ? `${roster.filter((p) => !st.done.has(p)).length} still choosing` : '',
           timer: timer(),
@@ -240,13 +240,12 @@ export default {
       if (st.phase === 'draw' || st.phase === 'guess') {
         const b = bookOf(id, st.step);
         const book = books[b];
-        const owner = book.owner === id ? 'your own book' : `${name(book.owner)}'s book`;
         if (st.phase === 'draw') {
           const draft = st.drafts.get(id) ?? '';
           if (st.done.has(id)) return waiting('Sent!', { sketch: { id: `s${st.step}b${b}`, strokes: book.pages.at(-1)?.ink ?? '', locked: true, small: true } });
           return {
             title: `Draw: “${cap(promptOf(book))}”`,
-            lines: [`In ${owner}. No letters or numbers!`],
+            lines: ['No letters or numbers!'], // whose book it is stays secret until the mail is opened
             sketch: { key: 'sketch', id: `s${st.step}b${b}`, strokes: draft },
             actions: [{ key: 'done', label: 'Done, pass it on', disabled: !draft }],
             footer: stepLabel(),
@@ -257,7 +256,7 @@ export default {
         if (st.done.has(id)) return waiting('Sent!', { cards: [{ label: `“${cap(book.pages.at(-1)?.text ?? '…')}”`, sub: 'Your guess', color: colorOf(id), art: 'pencil', artColor: colorOf(id) }] });
         return {
           title: 'What is this?',
-          lines: [drawing?.ink ? `From ${owner}. Write what you think it shows.` : 'The artist ran out of ink! Make something up.'],
+          lines: [drawing?.ink ? 'Write what you think it shows.' : 'The artist ran out of ink! Make something up.'],
           sketch: { id: `s${st.step}b${b}`, strokes: drawing?.ink ?? '', locked: true },
           input: { key: 'guess', placeholder: 'Your guess', maxLength: GUESS_MAX, submitLabel: 'Send' },
           footer: stepLabel(),
