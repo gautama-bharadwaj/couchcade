@@ -4,10 +4,11 @@
 // server as ink text (public/art/ink.js), so time running out still hands in what's there.
 //
 // The drawing in progress lives here, not in the screen: when the screen is rebuilt with the same
-// page id (a timer tick, the server's echo) the same pad is put back, strokes and all. A finger
+// page id (a timer tick, the server's echo) the same pad is put back, strokes and all, and if the
+// server's copy in the screen is behind (a dropped connection lost a stroke) it's sent again. A finger
 // that's drawing holds back screen rebuilds until it lifts (sketchBusy).
 
-import { ERASER, MAX_CHARS, PAPER, PENS, SIZE, decodeInk, drawInk, encodeInk } from '../art/ink.js';
+import { ERASER, MAX_CHARS, MAX_STROKES, PAPER, PENS, SIZE, decodeInk, drawInk, encodeInk } from '../art/ink.js';
 
 let live = null; // the editable pad on screen: { id, key, box }
 let drawing = false;
@@ -24,7 +25,12 @@ export const sketchBusy = () => drawing;
  * @param {Function} o.release called when a finger lifts (to apply a held-back screen)
  */
 export function buildSketch(spec, { el, send, width, release }) {
-  if (!spec.locked && live && live.id === spec.id && live.key === spec.key) return live.box;
+  if (!spec.locked && live && live.id === spec.id && live.key === spec.key) {
+    // The screen carries the server's copy of this drawing. If it's behind (strokes drawn while
+    // the phone's connection was down were lost), send the drawing again.
+    if ((spec.strokes ?? '') !== live.ink()) live.save();
+    return live.box;
+  }
   const editable = !spec.locked && !!spec.key;
   const W = Math.round(spec.small ? Math.min(240, width * 0.62) : Math.min(420, width));
   const dpr = window.devicePixelRatio || 1;
@@ -95,7 +101,7 @@ export function buildSketch(spec, { el, send, width, release }) {
     const s = cur;
     cur = null;
     drawing = false;
-    if (encodeInk([...strokes, s]).length > MAX_CHARS) {
+    if (strokes.length >= MAX_STROKES || encodeInk([...strokes, s]).length > MAX_CHARS) {
       show();
       flash('The page is full! Undo something, or you’re done.');
     } else {
@@ -176,6 +182,6 @@ export function buildSketch(spec, { el, send, width, release }) {
   sizes.append(eraser, undo, clear);
   mark();
   box.append(pens, sizes, note);
-  live = { id: spec.id, key: spec.key, box };
+  live = { id: spec.id, key: spec.key, box, save, ink: () => encodeInk(strokes) };
   return box;
 }
